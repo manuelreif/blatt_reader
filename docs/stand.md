@@ -83,6 +83,16 @@ Beschriftungen in Abbildungen. Spalten werden in der richtigen Reihenfolge geles
 Anreicherung mit einer echten Claude-Antwort auf den Prompt der App: 7 von 7 gültig, Wörterbuch-Übersetzungen
 automatisch ersetzt („downstream“: „Abwärtsstrom“ → „nachgelagert“).
 
+**Neu (28.11.2026):** Touch-Auswahl überarbeitet, Anlass: am Handy gelang die Auswahl mehrerer Wörter „wie
+Zufall“, und ein Wort weit unten lag schon unter dem Popup. Jetzt: Bewegungen des ruhenden Fingers erreichen
+foliate und den Browser nicht mehr (vorher konnten sie die Seite verschieben oder Scrollen auslösen). Chromes eigenes
+Gedrückthalten (`contextmenu`, ab Android 12 nach 400 ms) startet die Auswahl auch, je nachdem, was zuerst kommt.
+Nach dem Loslassen hat die Auswahl zwei Griffe, mit denen man das Intervall sofort ohne Halten nachzieht; das
+Popup aktualisiert sich danach. Während des Ziehens ist das Popup ausgeblendet; steht der Text in der unteren
+Hälfte, kommt es oben, und es reicht nie über den Text (mindestens 30 % hoch). Geprüft nur in Unit-Tests und mit
+CDP-Touch in Headless-Chromium. Headless-Chromium schickt Bewegungen unter etwa 15 px gar nicht. **Ob das den
+„Zufall“ am Handy behebt, ist offen**: Die Ursachen sind aus dem Code abgeleitet, nicht am Gerät beobachtet.
+
 **Neu (28.11.2026):** Quiz nach dem ersten echten Durchgang überarbeitet. Drei Antwortknöpfe „Falsch“ /
 „Richtig, langsam“ / „Richtig, schnell“ (FSRS Again/Hard/Good, Tasten 1–3) statt vier. Sind mehr als 20 Karten
 fällig, lädt das Quiz ohne Pause nach. Danach kommt „Weiter üben“: bereits gelernte, noch nicht fällige Wörter, die
@@ -100,6 +110,10 @@ und automatisch mit Sicherung und Drive-Abgleich. Geprüft: Unit, E2E (Dev und P
 - [ ] Wort antippen: Popup passt auf den Bildschirm, Wörterbuch sofort, „+ DeepL“, speichern, Quizrunde
 - [ ] Übersetzen-Modus: Wort gedrückt halten → keine Google-Leiste, kein Menü „Kopieren/Websuche“; weiterziehen
       wählt mehrere Wörter, ein ganzer Satz öffnet das Satz-Popup, „+ Mit DeepL übersetzen“, „Markieren“
+- [ ] Mehrere Wörter auswählen klappt zuverlässig (zehnmal hintereinander, EPUB und PDF, auch hineingezoomt);
+      die Seite wackelt beim Halten nicht. Griffe an Anfang und Ende ziehen die Auswahl nach; das Popup ist beim
+      Ziehen weg und kommt bei einem Wort in der unteren Hälfte oben, ohne den Text zu verdecken. Bleibt es
+      zufällig: per USB-Remote-Debugging (`chrome://inspect`) die Touch-Ereignisse ansehen
 - [ ] „Speichern“ zeigt den grünen Haken „✓ Gespeichert“ und oben den Toast
 - [ ] Hineingezoomt (zwei Finger): Popup erscheint ganz und in normaler Größe; Tastatur im Übersetzungsfeld
       verdeckt das Popup nicht

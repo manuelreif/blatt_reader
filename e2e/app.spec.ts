@@ -153,6 +153,7 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
   await page.getByTestId('quiz-book').selectOption('')
   await expect(page).toHaveURL(/#\/quiz$/)
   await expect(page.getByText('Nichts fällig')).toBeVisible()
+
   // practice goes on with the learned cards that are not due yet
   await page.getByTestId('practice').click()
   await expect(page.getByTestId('quiz-progress')).toContainText('Freies Üben')
@@ -232,20 +233,39 @@ const highlightSize = (frame: Frame, name: string) =>
 test.describe('touch screen', () => {
   test.use({ hasTouch: true })
 
-  /** Presses `from`, holds it, drags to `to` and lifts the finger, as when selecting on a phone. */
-  async function pressAndDrag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  /**
+   * Presses `from`, holds it (`hold` ms; 0 for a handle), drags to `to` and lifts the finger, as
+   * when selecting on a phone; `whileDragging` runs before the finger lifts.
+   */
+  async function pressAndDrag(
+    page: Page,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    { hold = 700, whileDragging }: { hold?: number; whileDragging?: () => Promise<void> } = {},
+  ) {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
-    await page.waitForTimeout(700)
+    // (small moves of a resting finger never arrive here: headless Chromium holds back moves
+    // within its touch slop of about 15 px; the unit tests cover them)
+    if (hold) await page.waitForTimeout(hold)
     for (let i = 1; i <= 4; i++) {
       const point = { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] })
     }
+    await whileDragging?.()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await cdp.detach()
   }
 
-  test('EPUB: press and drag selects words without a native selection (no handles, no Touch to Search)', async ({ page }) => {
+  /** the middle of a handle of the touch selection, in page coordinates */
+  async function handlePoint(page: Page, end: 'start' | 'end') {
+    const handle = page.locator(`.selection-handle.${end}`)
+    await expect(handle).toBeVisible()
+    const b = (await handle.boundingBox())!
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  }
+
+  test('EPUB: press and drag selects words without a native selection (no native handles, no Touch to Search), its own handles adjust it', async ({ page }) => {
     await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
     const frame = await bookFrame(page, 'gave up')
     const nativeSelection = () => frame.evaluate(() => document.getSelection()!.toString())
@@ -257,7 +277,23 @@ test.describe('touch screen', () => {
     await expect(lookup).toContainText('Grundform: give up')
     expect(await nativeSelection()).toBe('')
     expect(await highlightSize(frame, 'vr-lookup')).toBe(1)
+
+    // the selection has handles: the start one drags back at once (no holding), the sheet
+    // steps aside meanwhile and then shows the longer phrase; long, it becomes a passage
+    await pressAndDrag(page, await handlePoint(page, 'start'), await wordPoint(frame, 'finally'), {
+      hold: 0,
+      whileDragging: () => expect(lookup).toBeHidden(),
+    })
+    await expect(lookup).toBeVisible()
+    await expect(lookup).toContainText('finally gave up')
+    await pressAndDrag(page, await handlePoint(page, 'start'), await wordPoint(frame, 'looked'), { hold: 0 })
+    await expect(page.getByTestId('passage-sheet')).toContainText('„looked the word up in a dictionary and finally gave up')
+    // and back to a phrase with the end handle
+    await pressAndDrag(page, await handlePoint(page, 'end'), await wordPoint(frame, 'word'), { hold: 0 })
+    await expect(lookup).toContainText('looked the word')
+    expect(await nativeSelection()).toBe('')
     await page.keyboard.press('Escape')
+    await expect(page.locator('.selection-handles')).toHaveCount(0)
     await expect(lookup).toHaveCount(0)
     await expect.poll(() => highlightSize(frame, 'vr-lookup')).toBe(0)
 
@@ -297,6 +333,42 @@ test.describe('touch screen', () => {
     await page.keyboard.press('l')
     await expect(page.getByTestId('mode-switch')).toContainText('Lesen')
     expect(await refused('touch')).toEqual([false, false])
+  })
+
+  test.describe('phone', () => {
+    test.use({ viewport: { width: 400, height: 560 } })
+
+    test('EPUB: the sheet goes on top for a word in the lower half, so it does not cover it', async ({ page }) => {
+      await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+      const frame = await bookFrame(page, 'details')
+      const layer = page.locator('.overlay-layer')
+      const lookup = page.getByTestId('lookup-sheet')
+      const tap = async (word: string) => {
+        const { x, y } = await wordPoint(frame, word)
+        await page.touchscreen.tap(x, y)
+        await expect(lookup).toContainText(word)
+        return y
+      }
+
+      const high = await tap('splendid')
+      expect(high).toBeLessThan(280)
+      await expect(layer).not.toHaveClass(/sheets-top/)
+      expect((await lookup.boundingBox())!.y).toBeGreaterThan(high)
+
+      // (the open sheet covers the lower half: close it first)
+      await page.keyboard.press('Escape')
+      await expect(lookup).toHaveCount(0)
+      const low = await tap('details')
+      expect(low).toBeGreaterThan(280)
+      await expect(layer).toHaveClass(/sheets-top/)
+      const box = (await lookup.boundingBox())!
+      expect(box.y).toBeLessThan(1)
+      expect(box.y + box.height).toBeLessThan(low)
+      // the toast moves down out of its way
+      await page.getByTestId('save-term').click()
+      const toast = (await page.getByTestId('reader-toast').boundingBox())!
+      expect(toast.y).toBeGreaterThan(box.y + box.height)
+    })
   })
 })
 

@@ -364,6 +364,12 @@ export interface ReaderHandlers {
   onTap(x: number): void
   /** two-finger tap */
   onCycleMode(): void
+  /** the range carrying the lookup highlight in this document (word, passage, pending mark), if any */
+  activeRange(): Range | null
+  /** an own touch selection starts (true) or ends (false); the sheets step aside meanwhile */
+  onSelecting(active: boolean): void
+  /** the last pointer was a finger (true) or a mouse/pen (false); called when it changes */
+  onTouchInput(touch: boolean): void
 }
 
 const touchSample = (e: TouchEvent): TouchSample => ({
@@ -372,12 +378,56 @@ const touchSample = (e: TouchEvent): TouchSample => ({
   t: e.timeStamp,
 })
 
-/** x of a point in the book frame, in the coordinates of the app window */
-function outerX(doc: Document, x: number): number {
+export interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** a box in the book frame, in the coordinates of the app window (its layout viewport) */
+export function outerRect(doc: Document, r: Box): Box {
   const win = doc.defaultView
   const frame = win?.frameElement?.getBoundingClientRect()
-  if (!win || !frame) return x
-  return frame.left + x * (win.innerWidth ? frame.width / win.innerWidth : 1)
+  if (!win || !frame) return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+  const s = win.innerWidth ? frame.width / win.innerWidth : 1
+  return {
+    left: frame.left + r.left * s,
+    top: frame.top + r.top * s,
+    right: frame.left + r.right * s,
+    bottom: frame.top + r.bottom * s,
+  }
+}
+
+/** x of a point in the book frame, in the coordinates of the app window */
+const outerX = (doc: Document, x: number) => outerRect(doc, { left: x, top: 0, right: x, bottom: 0 }).left
+
+/** how far from the edge of a selection a finger still takes its handle: on the line, and below it */
+const HANDLE_ON_LINE = 6
+const HANDLE_BELOW = 22
+/** the handles hang below the line, this far */
+export const HANDLE_DROP = 32
+
+/**
+ * Which end of a selection (its client rects, in order) a finger at x/y takes: the start (left edge
+ * of the first line) or the end (right edge of the last), where SelectionHandles draws the handles.
+ */
+export function edgeAt(rects: Box[], x: number, y: number): 'start' | 'end' | null {
+  const lines = rects.filter(r => r.right > r.left && r.bottom > r.top)
+  if (!lines.length) return null
+  const near = (edgeX: number, r: Box) => {
+    const dx = Math.abs(x - edgeX)
+    if (y >= r.top - 4 && y <= r.bottom) return dx <= HANDLE_ON_LINE ? dx : null
+    if (y > r.bottom && y <= r.bottom + HANDLE_DROP) return dx <= HANDLE_BELOW ? dx : null
+    return null
+  }
+  const first = lines[0]
+  const last = lines[lines.length - 1]
+  const toStart = near(first.left, first)
+  const toEnd = near(last.right, last)
+  if (toStart === null) return toEnd === null ? null : 'end'
+  if (toEnd === null) return 'start'
+  return toEnd <= toStart ? 'end' : 'start'
 }
 
 /** the element of an event target, which may be a text node (no instanceof: the book lives in an iframe) */
@@ -407,8 +457,18 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
   const ownSelection = () => touchInput && h.mode() !== 'read'
   const press = createPressTracker()
   let pressTimer: ReturnType<typeof setTimeout> | undefined
-  /** the own touch selection: section text, the word pressed first, the current range */
-  let touchSel: { bt: BlockText; anchor: { start: number; end: number }; range: Range } | null = null
+  /**
+   * the own touch selection: section text, the part that stays (the word pressed first, or the
+   * word at the end not being dragged), the current range and offsets, and for a dragged handle
+   * the offsets it started from
+   */
+  let touchSel: {
+    bt: BlockText
+    anchor: { start: number; end: number }
+    range: Range
+    span: { start: number; end: number }
+    from?: { start: number; end: number }
+  } | null = null
   /** this touch made an own selection, so its pointerup is no tap */
   let pressUsed = false
 
@@ -417,6 +477,15 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     if (!touchSel) return
     touchSel = null
     markRange(doc, null)
+    h.onSelecting(false)
+  }
+
+  const vibrate = () => {
+    try {
+      navigator.vibrate?.(10)
+    } catch {
+      // no vibration, no matter
+    }
   }
 
   const beginTouchSelection = (x: number, y: number) => {
@@ -426,15 +495,42 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     const w = bt && pos !== null ? wordNear(bt.text, pos) : null
     const range = bt && w && rangeFromOffsets(bt, w.start, w.end)
     if (!bt || !w || !range || !rangeContainsPoint(range, x, y)) return void press.cancel()
-    touchSel = { bt, anchor: w, range }
+    touchSel = { bt, anchor: w, range, span: w }
     pressUsed = true
     doc.getSelection()?.removeAllRanges()
     markRange(doc, range)
-    try {
-      navigator.vibrate?.(10)
-    } catch {
-      // no vibration, no matter
+    h.onSelecting(true)
+    vibrate()
+  }
+
+  /** a finger went down on a handle of the active selection: drag that end at once */
+  const grabHandle = (s: TouchSample): boolean => {
+    const active = h.mode() !== 'read' && doc.body ? h.activeRange() : null
+    const p = s.points[0]
+    if (!active || !p || s.touches !== 1) return false
+    const edge = edgeAt(Array.from(active.getClientRects()), p.x, p.y)
+    if (!edge) return false
+    const bt = buildBlockText(doc.body)
+    const start = offsetOf(bt, active.startContainer, active.startOffset)
+    const end = offsetOf(bt, active.endContainer, active.endOffset)
+    if (start === null || end === null || end <= start || !press.grab(s)) return false
+    // the word at the other end stays
+    let anchor: { start: number; end: number }
+    if (edge === 'end') {
+      const w = wordNear(bt.text, start)
+      const wordEnd = w && w.start <= start && w.end > start ? w.end : start + 1
+      anchor = { start, end: Math.min(end, wordEnd) }
+    } else {
+      const w = wordNear(bt.text, end - 1)
+      const wordStart = w && w.start < end && w.end >= end ? w.start : end - 1
+      anchor = { start: Math.max(start, wordStart), end }
     }
+    clearTimeout(pressTimer)
+    touchSel = { bt, anchor, range: active.cloneRange(), span: { start, end }, from: { start, end } }
+    pressUsed = true
+    doc.getSelection()?.removeAllRanges()
+    h.onSelecting(true)
+    return true
   }
 
   const extendTouchSelection = (x: number, y: number) => {
@@ -446,6 +542,7 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     const range = rangeFromOffsets(sel.bt, start, end)
     if (!range) return
     sel.range = range
+    sel.span = { start, end }
     markRange(doc, range)
   }
 
@@ -453,6 +550,9 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     const sel = touchSel
     touchSel = null
     if (!sel) return
+    h.onSelecting(false)
+    // a handle only touched, or dragged back to where it was: the sheet stays as it is
+    if (sel.from && sel.from.start === sel.span.start && sel.from.end === sel.span.end) return
     const mode = h.mode()
     if (mode === 'translate') {
       const hit = hitFromRange(sel.range)
@@ -471,9 +571,11 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     e => {
       const sample = touchSample(e)
       gesture.start(sample)
+      if (grabHandle(sample)) return
       const step = press.start(sample)
       if (step?.kind === 'cancel') dropTouchSelection()
-      if (step?.kind !== 'press' || h.mode() === 'read') return
+      if (step?.kind !== 'press') return
+      if (h.mode() === 'read') return void press.cancel()
       clearTimeout(pressTimer)
       pressTimer = setTimeout(() => {
         const at = press.fire()
@@ -483,13 +585,15 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     opts,
   )
   doc.addEventListener('touchmove', e => gesture.move(touchSample(e)), opts)
-  // ahead of foliate's own touch handlers on the document, which turn or scroll the page
+  // ahead of foliate's own touch handlers on the document, which turn or scroll the page; also
+  // while the finger rests (pending): foliate would move the page with its jitter, and the browser
+  // could start scrolling, after which the moves of the selecting finger cannot be held back
   doc.defaultView?.addEventListener(
     'touchmove',
     e => {
       const step = press.move(touchSample(e))
       if (step?.kind === 'cancel') clearTimeout(pressTimer)
-      if (!press.active) return
+      if (!press.active && !press.pending) return
       if (e.cancelable) e.preventDefault()
       e.stopPropagation()
       if (step?.kind === 'drag') extendTouchSelection(step.x, step.y)
@@ -523,14 +627,23 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
 
   // no native selection by finger outside read mode (programmatic selections and the mouse stay)
   const blockNative = (e: Event) => {
-    if (ownSelection()) e.preventDefault()
+    if (!ownSelection()) return
+    e.preventDefault()
+    // the browser's own long press may come before LONG_PRESS_MS: whichever is first starts
+    if (e.type === 'contextmenu' && press.pending) {
+      clearTimeout(pressTimer)
+      const at = press.fire()
+      if (at) beginTouchSelection(at.x, at.y)
+    }
   }
   doc.addEventListener('selectstart', blockNative)
   doc.addEventListener('contextmenu', blockNative)
 
   doc.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY, t: e.timeStamp }
-    touchInput = e.pointerType === 'touch'
+    const touch = e.pointerType === 'touch'
+    if (touch !== touchInput) h.onTouchInput(touch)
+    touchInput = touch
     pressUsed = false
   })
   doc.addEventListener('pointercancel', () => {

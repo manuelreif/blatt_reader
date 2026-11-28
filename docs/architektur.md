@@ -123,10 +123,26 @@ nach Änderungen hier nachtragen.
   kein Chrome „Touch to Search“). Stattdessen: Wort 450 ms gedrückt halten (`LONG_PRESS_MS`, Automat
   `createPressTracker`), dann ziehen; `extendSelection` erweitert wortweise im Sektionstext, gezeichnet mit dem
   Highlight `vr-lookup`. Der `touchmove`-Listener sitzt in der Capture-Phase am Fenster des Buchs und stoppt das
-  Ereignis, sonst blättert foliates Paginator mit. Loslassen → `hitFromRange` bzw. `passageFromRange` bzw.
-  `onMarkSelection(span)`. Maus, programmatische Auswahl und Lesemodus behalten die native Auswahl.
+  Ereignis (`preventDefault` + `stopPropagation`), sonst blättert foliates Paginator mit (er scrollt bei jeder
+  Ein-Finger-Bewegung). Das gilt schon, **während der Finger ruht** (`press.pending`): Sonst verschiebt das Zittern
+  die Seite, oder der Browser beginnt zu scrollen, und danach lassen sich die Bewegungen nicht mehr abbrechen.
+  Erst ab `PRESS_MOVE` gilt es als Wischen, und foliate bekommt die Ereignisse wieder. Chromes eigenes
+  Gedrückthalten (`contextmenu`, Android ab 12 schon nach 400 ms) startet die Auswahl ebenfalls; es zählt, was
+  zuerst kommt. Loslassen → `hitFromRange` bzw. `passageFromRange` bzw. `onMarkSelection(span)`. Maus,
+  programmatische Auswahl und Lesemodus behalten die native Auswahl.
   Welcher Bereich gerade `vr-lookup` trägt (Wort, Passage, wartende Markierung), setzt ein Effekt in
-  `ReaderView` aus dem Zustand, nicht die einzelnen Handler.
+  `ReaderView` aus dem Zustand, nicht die einzelnen Handler. Während eine Auswahl gezogen wird (`onSelecting`),
+  zeichnet `attachReaderHandlers` selbst, und der Effekt hält still.
+  **Griffe:** `SelectionHandles.tsx` zeichnet zwei Tropfen an Anfang und Ende dieses Bereichs (nur bei
+  Finger-Eingabe, `onTouchInput`), in einer festen Ebene in Layout-Viewport-Koordinaten (`outerRect` rechnet
+  vom Buch-Frame um). Sie sind **nur Bild** (`pointer-events: none`): Der Finger trifft das Buch, und
+  `attachReaderHandlers` erkennt per `edgeAt` an `activeRange()`, dass er auf einem Ende liegt. Dann zieht er
+  sofort (`press.grab`), mit dem Wort am anderen Ende als Anker von `extendSelection`. Unverändert losgelassen,
+  passiert nichts. So bleibt die ganze Touch-Logik in `selection.ts`.
+  **Sheets weichen aus:** `.overlay-layer.selecting` blendet sie beim Ziehen aus (`visibility`, bleiben
+  gemountet). `sheetPlacement` (`src/util/visualViewport.ts`) setzt sie nach oben (`sheets-top`, der Toast dann
+  nach unten), wenn der Bereich in der unteren Hälfte des sichtbaren Teils liegt. `--sheet-room` begrenzt ihre
+  Höhe auf den Platz bis zum Text (30–55 %, nur unter 1100 px Breite).
 - **Markierungen** (`src/reader/highlights.ts`, Tabelle `highlights`): verankert über Offsets im Text von
   `buildBlockText(doc.body)` der Sektion (PDF: Seite) plus `text`; passt der Text nicht mehr, gilt das nächste
   Vorkommen. `cfi` nur zum Hinspringen. Gezeichnet mit der CSS Custom Highlight API (`vr-hl-<farbe>`,

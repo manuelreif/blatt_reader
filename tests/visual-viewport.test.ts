@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { trackVisualViewport } from '../src/util/visualViewport'
+import { sheetPlacement, trackVisualViewport } from '../src/util/visualViewport'
 
 class FakeViewport extends EventTarget {
   offsetLeft = 0
@@ -41,5 +41,28 @@ describe('trackVisualViewport', () => {
     const root = document.createElement('div')
     trackVisualViewport(root, undefined)()
     expect(root.getAttribute('style')).toBeNull()
+  })
+})
+
+describe('sheetPlacement', () => {
+  const vv = { offsetTop: 0, height: 800 }
+  it('puts the sheets on top for text in the lower half of the part on screen', () => {
+    expect(sheetPlacement({ top: 290, bottom: 310 }, vv).top).toBe(false)
+    expect(sheetPlacement({ top: 490, bottom: 510 }, vv).top).toBe(true)
+    // pinch-zoomed in and panned down: the lower half of what is on screen counts
+    expect(sheetPlacement({ top: 490, bottom: 510 }, { offsetTop: 300, height: 400 }).top).toBe(false)
+    expect(sheetPlacement({ top: 540, bottom: 560 }, { offsetTop: 300, height: 400 }).top).toBe(true)
+    expect(sheetPlacement({ top: 490, bottom: 510 }, { offsetTop: 0, height: 0 })).toEqual({ top: false, room: 0.55 })
+  })
+
+  it('keeps the sheets out of the text near the middle, but not smaller than 30 %', () => {
+    // text far away: the usual 55 %
+    expect(sheetPlacement({ top: 50, bottom: 70 }, vv).room).toBe(0.55)
+    // just below the middle: the sheet on top ends 12 px above it
+    expect(sheetPlacement({ top: 420, bottom: 440 }, vv).room).toBeCloseTo(408 / 800)
+    // just above the middle: the sheet at the bottom starts 12 px below it
+    expect(sheetPlacement({ top: 360, bottom: 380 }, vv).room).toBeCloseTo(408 / 800)
+    // a tall passage across the middle: 30 % at least
+    expect(sheetPlacement({ top: 100, bottom: 760 }, vv).room).toBe(0.3)
   })
 })

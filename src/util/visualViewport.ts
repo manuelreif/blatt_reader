@@ -32,3 +32,20 @@ export function trackVisualViewport(
     for (const v of VARS) root.style.removeProperty(v)
   }
 }
+
+/**
+ * Where the sheets go for the text they belong to (its box in layout viewport coordinates): on top
+ * when it is in the lower half of the part on screen, so they do not cover it, and at most as high
+ * as the room left beside it (`room`, a fraction of the screen height: from 0.3 up to 0.55).
+ */
+export function sheetPlacement(
+  box: { top: number; bottom: number },
+  vv: { offsetTop: number; height: number } | null | undefined = globalThis.visualViewport,
+): { top: boolean; room: number } {
+  const offset = vv?.offsetTop ?? 0
+  const height = vv?.height ?? globalThis.innerHeight ?? 0
+  if (!(height > 0)) return { top: false, room: 0.55 }
+  const top = (box.top + box.bottom) / 2 - offset > height / 2
+  const free = top ? box.top - offset : offset + height - box.bottom
+  return { top, room: Math.max(0.3, Math.min(0.55, (free - 12) / height)) }
+}

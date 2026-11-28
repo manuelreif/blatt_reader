@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Emblem } from '../brand/Logo'
 import { db, type Book, type Highlight, type HighlightColor } from '../db/schema'
 import { LookupSheet } from '../lookup/LookupSheet'
@@ -7,19 +7,21 @@ import { PassageSheet } from '../lookup/PassageSheet'
 import type { LookupTarget } from '../lookup/lookupService'
 import { href } from '../router'
 import { getSettings, setSetting, useSettings } from '../settings/settings'
-import { trackVisualViewport } from '../util/visualViewport'
+import { sheetPlacement, trackVisualViewport } from '../util/visualViewport'
 import { flattenToc, loadFoliate, type FoliateView, type RelocateDetail } from './foliate'
 import { guardPdfLayers } from './pdfLayers'
 import { HighlightList } from './HighlightList'
 import { addHighlight, bookHighlights, drawnRange, highlightAt, paintHighlights } from './highlights'
 import { HighlightSheet } from './HighlightSheet'
 import { modeForKey, modeInfo, nextMode, tapZone, type ReaderMode } from './modes'
+import { SelectionHandles } from './SelectionHandles'
 import {
   attachReaderHandlers,
   hitFromRange,
   markFromRange,
   markFromSelection,
   markRange,
+  outerRect,
   prepareDocument,
   setDocumentMode,
   type LookupHit,
@@ -68,6 +70,12 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
   const [markSheet, setMarkSheet] = useState<MarkSheet | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const [toast, setToast] = useState('')
+  /** an own touch selection is being dragged: the sheets step aside */
+  const [selecting, setSelecting] = useState(false)
+  /** the last pointer in the book was a finger: the selection gets handles */
+  const [touchInput, setTouchInput] = useState(false)
+  /** where the sheets go so they do not cover the text they belong to (sheetPlacement) */
+  const [placement, setPlacement] = useState<{ top: boolean; room: number } | null>(null)
   const settings = useSettings()
   const mode = settings.readerMode
   const modeRef = useRef<ReaderMode>(mode)
@@ -115,16 +123,24 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
 
   // the word, passage or pending mark being worked on carries the lookup highlight; on touch
   // screens it is the only sign of the selection (no native one, see attachReaderHandlers)
+  const target = hit
+    ? { doc: hit.doc, range: hit.range }
+    : passage
+      ? { doc: passage.doc, range: passage.span.range }
+      : markSheet?.kind === 'pending'
+        ? { doc: markSheet.doc, range: markSheet.span.range }
+        : null
+  /** for attachReaderHandlers: its handles belong to this range */
+  const targetRef = useRef(target)
+  targetRef.current = target
   useEffect(() => {
-    const target = hit
-      ? { doc: hit.doc, range: hit.range }
-      : passage
-        ? { doc: passage.doc, range: passage.span.range }
-        : markSheet?.kind === 'pending'
-          ? { doc: markSheet.doc, range: markSheet.span.range }
-          : null
+    // while a touch selection is dragged, attachReaderHandlers draws it
+    if (selecting) return
     for (const doc of docs.current.keys()) markRange(doc, doc === target?.doc ? target.range : null)
-  }, [hit, passage, markSheet])
+    const box = target?.range.getBoundingClientRect()
+    setPlacement(target && box?.height ? sheetPlacement(outerRect(target.doc, box)) : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hit, passage, markSheet, selecting])
 
   // redraw the marks whenever they change (here or by a sync)
   useEffect(() => {
@@ -280,6 +296,9 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
             },
             onTap: onTurnTap,
             onCycleMode: () => switchMode(nextMode(modeRef.current)),
+            activeRange: () => (targetRef.current?.doc === doc ? targetRef.current.range : null),
+            onSelecting: setSelecting,
+            onTouchInput: setTouchInput,
           })
           doc.addEventListener('keydown', onKey)
         })
@@ -508,7 +527,14 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
         <span className="muted">{pageLabel}</span>
       </footer>
 
-      <div className="overlay-layer">
+      {touchInput && mode !== 'read' && target && !selecting && (
+        <SelectionHandles doc={target.doc} range={target.range} tick={loc} />
+      )}
+
+      <div
+        className={`overlay-layer${selecting ? ' selecting' : ''}${placement?.top ? ' sheets-top' : ''}`}
+        style={placement ? ({ '--sheet-room': `${Math.round(placement.room * 100)}%` } as CSSProperties) : undefined}
+      >
         {hit && book && (
           <LookupSheet target={hit} book={{ id: book.id, title: book.title }} onClose={closeLookup} onSaved={setToast} />
         )}

@@ -937,6 +937,74 @@ h2 {
   }
 }
 
+/* while a touch selection is dragged, the sheets step aside (they stay mounted) */
+.overlay-layer.selecting > .sheet {
+  visibility: hidden;
+}
+
+/* the sheets leave the text they belong to free (--sheet-room from sheetPlacement) */
+@media (max-width: 1099px) {
+  .overlay-layer > .sheet {
+    max-height: var(--sheet-room, 55%);
+  }
+}
+
+/* the text the sheet belongs to is in the lower half of the screen: the sheets go on top */
+.overlay-layer.sheets-top > .sheet {
+  top: 0;
+  bottom: auto;
+  border-top: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.18);
+  padding-top: env(safe-area-inset-top);
+}
+
+.overlay-layer.sheets-top > .reader-toast {
+  top: auto;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1100px) {
+  .overlay-layer.sheets-top > .sheet {
+    top: 4rem;
+    bottom: auto;
+    border-radius: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 0;
+  }
+}
+
+/* handles of the touch selection: only a picture, touches reach the book below (selection.ts) */
+.selection-handles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 19;
+  overflow: hidden;
+}
+
+.selection-handle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  background: rgb(230 140 0);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+
+/* a drop hanging from the corner of the selection, its tip at the text */
+.selection-handle.start {
+  border-radius: 50% 0 50% 50%;
+  margin-left: -16px;
+}
+
+.selection-handle.end {
+  border-radius: 0 50% 50% 50%;
+  margin-left: -2px;
+}
+
 @media (max-width: 600px) {
   .turn {
     display: none;

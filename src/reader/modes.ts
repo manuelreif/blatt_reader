@@ -133,6 +133,15 @@ export function createPressTracker() {
       origin = { x: p.x, y: p.y }
       return { kind: 'press' }
     },
+    /** one finger went down on a handle of the selection: it drags at once, without the timer */
+    grab(s: TouchSample): boolean {
+      if (s.touches !== 1 || s.points.length !== 1) return false
+      const p = s.points[0]
+      state = 'active'
+      id = p.id
+      origin = { x: p.x, y: p.y }
+      return true
+    },
     /** the timer expired: the selection starts at the returned point (null if the press is off) */
     fire(): { x: number; y: number } | null {
       if (state !== 'pending') return null
@@ -156,6 +165,10 @@ export function createPressTracker() {
     cancel: stop,
     get active() {
       return state === 'active'
+    },
+    /** the finger rests, the timer is running (its jitter must not scroll or turn the page) */
+    get pending() {
+      return state === 'pending'
     },
   }
 }

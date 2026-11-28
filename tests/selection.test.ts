@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { ReaderMode } from '../src/reader/modes'
 import { anchorIn } from '../src/reader/highlights'
 import {
+  attachReaderHandlers,
   blockOf,
   buildBlockText,
+  edgeAt,
   extendSelection,
   hitFromRange,
   hitFromSelection,
@@ -13,6 +16,7 @@ import {
   passageFromRange,
   passageFromSelection,
   rangeFromOffsets,
+  type ReaderHandlers,
 } from '../src/reader/selection'
 
 function setup(html: string) {
@@ -272,5 +276,103 @@ describe('own touch selection', () => {
     expect(p.context).toBe('It was late. … go under.')
     // the own selection is no native one
     expect(doc.getSelection()!.isCollapsed).toBe(true)
+  })
+
+  it('takes a handle at the start or end of the selection, on the line or below it', () => {
+    // two lines: "gave up the" | "word"
+    const rects = [
+      { left: 100, top: 50, right: 220, bottom: 70 },
+      { left: 0, top: 0, right: 0, bottom: 0 }, // empty rects of elements do not count
+      { left: 20, top: 80, right: 60, bottom: 100 },
+    ]
+    expect(edgeAt(rects, 102, 60)).toBe('start')
+    expect(edgeAt(rects, 90, 85)).toBe('start') // the handle hanging below the first line
+    expect(edgeAt(rects, 62, 90)).toBe('end')
+    expect(edgeAt(rects, 75, 120)).toBe('end')
+    // the middle of the selection, the line above, far below or to the side: no handle
+    expect(edgeAt(rects, 160, 60)).toBeNull()
+    expect(edgeAt(rects, 102, 30)).toBeNull()
+    expect(edgeAt(rects, 60, 140)).toBeNull()
+    expect(edgeAt(rects, 40, 90)).toBeNull()
+    // a tap on the next word right after the selection is a tap, not the handle
+    expect(edgeAt(rects, 70, 90)).toBeNull()
+    // the start handle hangs over the next line, and takes the finger there too
+    expect(edgeAt(rects, 85, 90)).toBe('start')
+    expect(edgeAt([], 10, 10)).toBeNull()
+  })
+
+  it('picks the nearer end on a short word', () => {
+    const up = [{ left: 100, top: 50, right: 116, bottom: 70 }]
+    expect(edgeAt(up, 101, 60)).toBe('start')
+    expect(edgeAt(up, 115, 60)).toBe('end')
+    expect(edgeAt(up, 120, 80)).toBe('end')
+  })
+})
+
+describe('attachReaderHandlers on touch screens', () => {
+  /** a touch event as attachReaderHandlers reads it (jsdom has no TouchEvent) */
+  const touch = (type: string, touches: number, x: number, y: number) => {
+    const e = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperties(e, {
+      touches: { value: Array.from({ length: touches }, () => ({})) },
+      changedTouches: { value: [{ identifier: 1, clientX: x, clientY: y }] },
+    })
+    return e
+  }
+
+  /** a fresh book document with its own window, like foliate's iframes */
+  function attach(mode: ReaderMode = 'translate') {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const doc = frame.contentDocument!
+    doc.body.innerHTML = '<p>He gave up.</p>'
+    const handlers: ReaderHandlers = {
+      mode: () => mode,
+      onLookup: vi.fn(),
+      onPassage: vi.fn(),
+      onMarkWord: vi.fn(),
+      onMarkSelection: vi.fn(),
+      onTapMark: () => false,
+      onTap: vi.fn(),
+      onCycleMode: vi.fn(),
+      activeRange: () => null,
+      onSelecting: vi.fn(),
+      onTouchInput: vi.fn(),
+    }
+    attachReaderHandlers(doc, handlers)
+    // foliate's paginator listens on the document and moves the page with every touchmove
+    const seen: Event[] = []
+    doc.addEventListener('touchmove', e => seen.push(e))
+    return { doc, seen }
+  }
+
+  it('holds back the jitter of a resting finger from foliate and the browser', () => {
+    vi.useFakeTimers()
+    try {
+      const { doc, seen } = attach()
+      doc.body.dispatchEvent(touch('touchstart', 1, 100, 100))
+      const jitter = touch('touchmove', 1, 106, 104)
+      doc.body.dispatchEvent(jitter)
+      expect(jitter.defaultPrevented).toBe(true)
+      expect(seen).toHaveLength(0)
+      // moving on is a swipe: foliate gets it (and turns the page)
+      const swipe = touch('touchmove', 1, 160, 100)
+      doc.body.dispatchEvent(swipe)
+      expect(swipe.defaultPrevented).toBe(false)
+      expect(seen).toEqual([swipe])
+      doc.body.dispatchEvent(touch('touchend', 0, 160, 100))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves the moves alone in read mode', () => {
+    const { doc, seen } = attach('read')
+    doc.body.dispatchEvent(touch('touchstart', 1, 100, 100))
+    const move = touch('touchmove', 1, 106, 104)
+    doc.body.dispatchEvent(move)
+    expect(move.defaultPrevented).toBe(false)
+    expect(seen).toEqual([move])
+    doc.body.dispatchEvent(touch('touchend', 0, 106, 104))
   })
 })

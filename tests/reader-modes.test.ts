@@ -103,6 +103,25 @@ describe('press tracker (own touch selection)', () => {
     expect(cancelled.cancel()).toBeNull()
   })
 
+  it('reports the waiting press, and grabs a handle at once', () => {
+    const p = createPressTracker()
+    expect(p.pending).toBe(false)
+    p.start(at(0, 1, [1, 100, 100]))
+    expect(p.pending).toBe(true)
+    p.fire()
+    expect(p.pending).toBe(false)
+    p.end(at(700, 0, [1, 100, 100]))
+
+    const handle = createPressTracker()
+    expect(handle.grab(at(0, 1, [4, 50, 60]))).toBe(true)
+    expect(handle.active).toBe(true)
+    expect(handle.pending).toBe(false)
+    expect(handle.move(at(30, 1, [4, 52, 60]))).toEqual({ kind: 'drag', x: 52, y: 60 })
+    expect(handle.end(at(80, 0, [4, 90, 60]))).toEqual({ kind: 'done', x: 90, y: 60 })
+    // not with a second finger on the screen
+    expect(createPressTracker().grab(at(0, 2, [5, 50, 60]))).toBe(false)
+  })
+
   it('only follows its own finger', () => {
     const p = createPressTracker()
     p.start(at(0, 1, [7, 100, 100]))
