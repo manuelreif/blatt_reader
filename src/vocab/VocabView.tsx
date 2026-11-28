@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
-import { booksWithWords, deleteTerm, setTermStatus, updateTerm } from '../db/repo'
+import { booksWithWords, deleteTerm, setTermStatus, termStats, updateTerm } from '../db/repo'
 import { db, STATUS_IGNORED, STATUS_KNOWN, type Term } from '../db/schema'
 import { href, navigate } from '../router'
 import { useSettings } from '../settings/settings'
@@ -52,6 +52,7 @@ function TermDetail({ id }: { id: string }) {
   const term = useLiveQuery(() => db.terms.get(id), [id])
   const contexts = useLiveQuery(() => db.contexts.where('termId').equals(id).reverse().sortBy('createdAt'), [id])
   const cards = useLiveQuery(() => db.cards.where('termId').equals(id).toArray(), [id])
+  const stats = useLiveQuery(() => termStats(id), [id])
   const settings = useSettings()
   if (term === undefined) return <p className="muted">Lade …</p>
   if (term === null) return <p className="muted">Wort nicht gefunden.</p>
@@ -104,6 +105,15 @@ function TermDetail({ id }: { id: string }) {
       {nextDue && (
         <p className="muted">
           Nächste Abfrage: {new Date(nextDue.due).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' })}
+        </p>
+      )}
+      {stats && (
+        <p className="muted" data-testid="term-stats">
+          {stats.total
+            ? `Abfragen: ${stats.total}× gefragt · ${stats.correct} richtig · ${stats.wrong} falsch · an ${stats.days} ${
+                stats.days === 1 ? 'Tag' : 'Tagen'
+              } · zuletzt ${new Date(stats.lastAt!).toLocaleDateString('de-AT', { dateStyle: 'medium' })}`
+            : 'Noch nicht abgefragt.'}
         </p>
       )}
       {term.dictSenses.length > 0 && (

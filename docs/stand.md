@@ -83,6 +83,14 @@ Beschriftungen in Abbildungen. Spalten werden in der richtigen Reihenfolge geles
 Anreicherung mit einer echten Claude-Antwort auf den Prompt der App: 7 von 7 gültig, Wörterbuch-Übersetzungen
 automatisch ersetzt („downstream“: „Abwärtsstrom“ → „nachgelagert“).
 
+**Neu (28.11.2026):** Quiz nach dem ersten echten Durchgang überarbeitet. Drei Antwortknöpfe „Falsch“ /
+„Richtig, langsam“ / „Richtig, schnell“ (FSRS Again/Hard/Good, Tasten 1–3) statt vier. Sind mehr als 20 Karten
+fällig, lädt das Quiz ohne Pause nach. Danach kommt „Weiter üben“: bereits gelernte, noch nicht fällige Wörter, die
+zuerst wieder fälligen vorn, beliebig lange, bis man „Beenden“ tippt (Bilanz der Runde). Neue Wörter bleiben beim
+Tageslimit, freie Antworten zählen für FSRS. Statistik pro Wort (gefragt, richtig, falsch, an wie vielen Tagen,
+zuletzt) im Wortdetail und kurz auf der Rückseite der Karte, berechnet aus `reviewLogs`, also ohne Schema-Update
+und automatisch mit Sicherung und Drive-Abgleich. Geprüft: Unit, E2E (Dev und Preview), Screenshot bei 400 px.
+
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:
 - [ ] Nach dem Anmelden erscheint „App installieren“ (leere Bibliothek bzw. Einstellungen → App) und öffnet
@@ -95,6 +103,8 @@ automatisch ersetzt („downstream“: „Abwärtsstrom“ → „nachgelagert�
 - [ ] „Speichern“ zeigt den grünen Haken „✓ Gespeichert“ und oben den Toast
 - [ ] Hineingezoomt (zwei Finger): Popup erscheint ganz und in normaler Größe; Tastatur im Übersetzungsfeld
       verdeckt das Popup nicht
+- [ ] Quiz: drei Antwortknöpfe passen nebeneinander, nach „Geschafft!“ geht „Weiter üben“ beliebig lange,
+      „Beenden“ zeigt die Bilanz; Statistik im Wortdetail stimmt und kommt per Abgleich auf das andere Gerät
 - [ ] Reader-Leiste läuft nicht über den Rand
 - [ ] Nach einem Deploy: App aus dem Hintergrund zurückholen → lädt kurz neu und zeigt die neue Version
 - [ ] Lesemodus: Blättern per Tippen links/rechts

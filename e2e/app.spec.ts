@@ -153,6 +153,20 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
   await page.getByTestId('quiz-book').selectOption('')
   await expect(page).toHaveURL(/#\/quiz$/)
   await expect(page.getByText('Nichts fällig')).toBeVisible()
+  // practice goes on with the learned cards that are not due yet
+  await page.getByTestId('practice').click()
+  await expect(page.getByTestId('quiz-progress')).toContainText('Freies Üben')
+  await page.getByTestId('reveal').click()
+  await expect(page.getByTestId('card-stats')).toHaveText('Bisher 2× gefragt, 2 richtig, an 1 Tag')
+  await expect(page.getByTestId('rate-again')).toContainText('Falsch')
+  await page.getByTestId('rate-again').click()
+  await page.getByTestId('quiz-stop').click()
+  await expect(page.getByTestId('quiz-summary')).toHaveText('1 Karte · 0 richtig · 1 falsch')
+  await expect(page.getByTestId('practice')).toBeVisible()
+
+  // the word's statistics in the vocabulary list
+  await page.goto('/#/vocab/estimator')
+  await expect(page.getByTestId('term-stats')).toContainText('3× gefragt · 2 richtig · 1 falsch · an 1 Tag')
 })
 
 test('EPUB: selecting a phrase looks up the phrase', async ({ page }) => {

@@ -10,6 +10,7 @@ import {
   type Term,
 } from './schema'
 import { newCard, review, statusFromStability } from '../quiz/scheduler'
+import { summarizeReviews, type TermStats } from '../quiz/stats'
 
 export function termKey(lemma: string): string {
   return lemma.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -262,15 +263,34 @@ export async function nextDueAt(bookId?: string): Promise<number | null> {
   return first?.due ?? null
 }
 
+/** Learned cards (not new, not suspended) that are not due yet: what "Weiter üben" asks. */
+async function practiceCards(now: Date, bookId?: string): Promise<CardRow[]> {
+  const terms = bookId ? await termIdsForBook(bookId) : null
+  return db.cards
+    .where('due')
+    .above(now.getTime())
+    .filter(c => !c.suspended && !isNewCard(c) && (!terms || terms.has(c.termId)))
+    .sortBy('due')
+}
+
+/** Number of cards "Weiter üben" could ask right now. */
+export async function countPractice(bookId?: string, now = new Date()): Promise<number> {
+  return (await practiceCards(now, bookId)).length
+}
+
 /**
  * Due reviews first, then new cards up to the daily limit. With `bookId` only words saved
  * from that book; the learning state and the daily limit for new cards stay shared.
+ * With `extra` ("Weiter üben") the rest up to `limit` are learned cards that are not due yet,
+ * the ones due soonest (most likely forgotten) first, skipping `exclude` unless nothing else is left.
  */
 export async function loadQuizSession(opts: {
   limit: number
   newPerDay: number
   bookId?: string
   now?: Date
+  extra?: boolean
+  exclude?: Set<string>
 }): Promise<QuizItem[]> {
   const now = opts.now ?? new Date()
   const due = await dueCards(now, opts.bookId)
@@ -285,7 +305,12 @@ export async function loadQuizSession(opts: {
   const reviews = due.filter(c => !isNewCard(c))
   const fresh = due.filter(isNewCard).slice(0, newBudget)
   const cards = [...reviews, ...fresh].slice(0, opts.limit)
-  // don't show two cards of the same word back to back if avoidable
+  if (opts.extra && cards.length < opts.limit) {
+    const pool = await practiceCards(now, opts.bookId)
+    const exclude = opts.exclude
+    const others = exclude ? pool.filter(c => !exclude.has(c.id)) : pool
+    cards.push(...(others.length ? others : pool).slice(0, opts.limit - cards.length))
+  }
   const items: QuizItem[] = []
   for (const card of cards) {
     const term = await db.terms.get(card.termId)
@@ -297,6 +322,7 @@ export async function loadQuizSession(opts: {
     const context = contexts.length ? contexts[Math.floor(Math.random() * contexts.length)] : undefined
     items.push({ card, term, context })
   }
+  // don't show two cards of the same word back to back if avoidable
   return spreadSiblings(items)
 }
 
@@ -318,6 +344,11 @@ export async function countDue(now = new Date(), bookId?: string): Promise<numbe
     .belowOrEqual(now.getTime())
     .filter(c => !c.suspended && (!terms || terms.has(c.termId)))
     .count()
+}
+
+/** Quiz statistics of one word over all its cards. */
+export async function termStats(termId: string): Promise<TermStats> {
+  return summarizeReviews(await db.reviewLogs.where('termId').equals(termId).toArray())
 }
 
 /** Applies a rating, logs it and updates the word's learning status. */

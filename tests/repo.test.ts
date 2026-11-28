@@ -4,6 +4,7 @@ import {
   applyContextTranslation,
   booksWithWords,
   countDue,
+  countPractice,
   deleteTerm,
   loadQuizSession,
   nextDueAt,
@@ -11,6 +12,7 @@ import {
   recordReview,
   saveLookup,
   setTermStatus,
+  termStats,
 } from '../src/db/repo'
 import { db, STATUS_IGNORED } from '../src/db/schema'
 import { Rating, type Grade } from '../src/quiz/scheduler'
@@ -176,5 +178,70 @@ describe('quiz per book', () => {
     expect(await nextDueAt('b2')).toBeGreaterThan(Date.now())
     expect(await nextDueAt('b1')).toBeLessThanOrEqual(Date.now())
     expect(await nextDueAt('b3')).toBeNull()
+  })
+})
+
+describe('quiz without end', () => {
+  const t0 = Date.now() - 10_000
+  const words = ['alpha', 'beta', 'gamma', 'delta']
+
+  async function save(lemma: string, i: number, bookRef = { id: 'b1', title: 'Testbuch' }) {
+    await saveLookup({ ...base, lemma, surface: lemma, sentence: `The ${lemma} was here.`, book: bookRef, cardTypes: ['en-de'], now: t0 + i })
+  }
+
+  it('loads the due cards beyond the batch size in the next call', async () => {
+    for (const [i, w] of words.entries()) await save(w, i)
+    const first = await loadQuizSession({ limit: 3, newPerDay: 20 })
+    expect(first).toHaveLength(3)
+    for (const i of first) await recordReview(i.card, Rating.Good as Grade)
+    const second = await loadQuizSession({ limit: 3, newPerDay: 20 })
+    expect(second.map(i => i.term.id)).toEqual(['delta'])
+  })
+
+  it('"Weiter üben" asks learned cards that are not due, the soonest due first', async () => {
+    for (const [i, w] of words.entries()) await save(w, i)
+    await save('variance', 9, { id: 'b2', title: 'Zweites Buch' })
+    const now = new Date()
+    // alpha: good, beta: easy (due later), gamma: suspended, delta and variance stay new
+    const card = async (w: string) => (await db.cards.get(`${w}|en-de`))!
+    await recordReview(await card('alpha'), Rating.Good as Grade, { now })
+    await recordReview(await card('beta'), Rating.Easy as Grade, { now })
+    await recordReview(await card('gamma'), Rating.Good as Grade, { now })
+    await setTermStatus('gamma', STATUS_IGNORED, ['en-de'])
+    expect(await countPractice()).toBe(2)
+    expect(await countPractice('b2')).toBe(0)
+
+    // the daily limit for new cards is used up, so only the learned cards come
+    const later = new Date(now.getTime() + 1000)
+    const opts = { limit: 20, newPerDay: 3, now: later }
+    expect(await loadQuizSession(opts)).toHaveLength(0)
+    const practice = await loadQuizSession({ ...opts, extra: true })
+    expect(practice.map(i => i.term.id)).toEqual(['alpha', 'beta'])
+    // the cards just asked wait, unless nothing else is left
+    expect((await loadQuizSession({ ...opts, extra: true, exclude: new Set(['alpha|en-de']) })).map(i => i.term.id)).toEqual(['beta'])
+    expect(await loadQuizSession({ ...opts, extra: true, exclude: new Set(['alpha|en-de', 'beta|en-de']) })).toHaveLength(2)
+    // book filter
+    expect(await loadQuizSession({ ...opts, extra: true, bookId: 'b2' })).toHaveLength(0)
+  })
+
+  it('fills up with practice only after the due and new cards', async () => {
+    for (const [i, w] of words.entries()) await save(w, i)
+    await recordReview((await db.cards.get('alpha|en-de'))!, Rating.Good as Grade)
+    const s = await loadQuizSession({ limit: 20, newPerDay: 20, extra: true, now: new Date(Date.now() + 1000) })
+    expect(s.map(i => i.term.id).slice(-1)).toEqual(['alpha'])
+    expect(s).toHaveLength(4)
+  })
+
+  it('counts the answers of a word over all its cards and days', async () => {
+    await saveLookup(base)
+    expect(await termStats('estimator')).toMatchObject({ total: 0, correct: 0, wrong: 0, days: 0 })
+    const day1 = new Date(2026, 10, 20, 23, 50)
+    const day2 = new Date(2026, 10, 21, 0, 10)
+    let en = (await db.cards.get('estimator|en-de'))!
+    await recordReview(en, Rating.Again as Grade, { now: day1 })
+    en = (await db.cards.get('estimator|en-de'))!
+    await recordReview(en, Rating.Hard as Grade, { now: new Date(day1.getTime() + 60_000) })
+    await recordReview((await db.cards.get('estimator|cloze'))!, Rating.Good as Grade, { now: day2 })
+    expect(await termStats('estimator')).toEqual({ total: 3, correct: 2, wrong: 1, days: 2, lastAt: day2.getTime() })
   })
 })

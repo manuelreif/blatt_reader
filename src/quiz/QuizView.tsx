@@ -1,22 +1,33 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { countDue, loadQuizSession, nextDueAt, quizBooks, recordReview, type QuizItem } from '../db/repo'
+import { countDue, countPractice, loadQuizSession, nextDueAt, quizBooks, recordReview, termStats, type QuizItem } from '../db/repo'
 import { db } from '../db/schema'
 import { syncDrive } from '../drive/driveSync'
 import { href, navigate } from '../router'
-import { useSettings } from '../settings/settings'
+import { getSettings } from '../settings/settings'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
 import { formatInterval, preview, Rating, type Grade } from './scheduler'
 
 const SESSION_SIZE = 20
 
+// Three answers instead of FSRS's four: "Easy" is left out, its bonus would stretch the intervals too fast
 const BUTTONS: { grade: Grade; label: string; key: string; cls: string }[] = [
-  { grade: Rating.Again as Grade, label: 'Nochmal', key: '1', cls: 'again' },
-  { grade: Rating.Hard as Grade, label: 'Schwer', key: '2', cls: 'hard' },
-  { grade: Rating.Good as Grade, label: 'Gut', key: '3', cls: 'good' },
-  { grade: Rating.Easy as Grade, label: 'Einfach', key: '4', cls: 'easy' },
+  { grade: Rating.Again as Grade, label: 'Falsch', key: '1', cls: 'again' },
+  { grade: Rating.Hard as Grade, label: 'Richtig, langsam', key: '2', cls: 'hard' },
+  { grade: Rating.Good as Grade, label: 'Richtig, schnell', key: '3', cls: 'good' },
 ]
+
+/** One line on how the word did so far, shown with the answer. */
+function PastStats({ termId }: { termId: string }) {
+  const stats = useLiveQuery(() => termStats(termId), [termId])
+  if (!stats?.total) return null
+  return (
+    <p className="muted card-stats" data-testid="card-stats">
+      Bisher {stats.total}× gefragt, {stats.correct} richtig, an {stats.days} {stats.days === 1 ? 'Tag' : 'Tagen'}
+    </p>
+  )
+}
 
 /** Sentence for a cloze card: the reading context, else Claude's example sentence. */
 function clozeSource(item: QuizItem): { sentence: string; answer: string } | null {
@@ -89,6 +100,7 @@ function Back({ item }: { item: QuizItem }) {
       )}
       {term.exampleEn && <p className="muted">Beispiel: {term.exampleEn}</p>}
       {term.mnemonic && <p className="muted">Eselsbrücke: {term.mnemonic}</p>}
+      <PastStats termId={term.id} />
     </div>
   )
 }
@@ -117,58 +129,110 @@ function BookPicker({ bookId }: { bookId?: string }) {
   )
 }
 
+type Mode = 'due' | 'practice'
+
+interface EndInfo {
+  dueLeft: number
+  practice: number
+  nextDue: number | null
+}
+
+const fmtDate = (ms: number) => new Date(ms).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' })
+
+/**
+ * Due cards first, loaded in batches until none are left; then "Weiter üben" goes on with
+ * learned cards that are not due yet, batch after batch, until the user taps "Beenden".
+ */
 export function QuizView({ bookId }: { bookId?: string }) {
-  const settings = useSettings()
   const [items, setItems] = useState<QuizItem[] | null>(null)
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
-  const [done, setDone] = useState(0)
+  const [mode, setMode] = useState<Mode>('due')
+  const [end, setEnd] = useState<EndInfo | null>(null)
+  const [round, setRound] = useState({ done: 0, correct: 0, wrong: 0 })
   const shownAt = useRef(Date.now())
-  const [nextDue, setNextDue] = useState<number | null>(null)
+  const unsynced = useRef(0)
+  const busy = useRef(false)
 
-  const load = useCallback(async () => {
-    const session = await loadQuizSession({ limit: SESSION_SIZE, newPerDay: settings.newCardsPerDay, bookId })
-    setItems(session)
+  const sync = useCallback(() => {
+    if (!unsynced.current) return
+    unsynced.current = 0
+    // the round's reviews go to the other devices right away
+    void syncDrive()
+  }, [])
+
+  const finish = useCallback(async () => {
+    const [dueLeft, practice, nextDue] = await Promise.all([countDue(new Date(), bookId), countPractice(bookId), nextDueAt(bookId)])
+    setItems([])
     setIndex(0)
-    setRevealed(false)
-    shownAt.current = Date.now()
-    if (!session.length) setNextDue(await nextDueAt(bookId))
-  }, [settings.newCardsPerDay, bookId])
+    setEnd({ dueLeft, practice, nextDue })
+    sync()
+  }, [bookId, sync])
+
+  /** Next batch; an empty one ends the round. */
+  const load = useCallback(
+    async (m: Mode, exclude?: Set<string>) => {
+      const { newCardsPerDay } = await getSettings()
+      const batch = await loadQuizSession({ limit: SESSION_SIZE, newPerDay: newCardsPerDay, bookId, extra: m === 'practice', exclude })
+      setMode(m)
+      setRevealed(false)
+      shownAt.current = Date.now()
+      if (!batch.length) return finish()
+      setEnd(null)
+      setItems(batch)
+      setIndex(0)
+    },
+    [bookId, finish],
+  )
 
   useEffect(() => {
-    void load()
+    setItems(null)
+    setRound({ done: 0, correct: 0, wrong: 0 })
+    void load('due')
   }, [load])
 
+  // leaving the quiz in the middle of a round still syncs its reviews
+  useEffect(() => sync, [sync])
+
   const item = items?.[index]
-  const finished = !!items && !item && done > 0
-  useEffect(() => {
-    // the round's reviews go to the other devices right away
-    if (finished) void syncDrive()
-  }, [finished])
   const intervals = useMemo(() => (item ? preview(item.card.fsrs) : null), [item])
 
   const rate = useCallback(
     async (grade: Grade) => {
-      if (!item || !revealed) return
-      await recordReview(item.card, grade, { answerMs: Date.now() - shownAt.current })
-      setDone(d => d + 1)
-      const rest = items!.slice(index + 1)
-      // "Nochmal" brings the card back at the end of this session
-      if (grade === Rating.Again) {
-        const fresh = await db.cards.get(item.card.id)
-        if (fresh) rest.push({ ...item, card: fresh })
+      if (!item || !revealed || busy.current) return
+      busy.current = true
+      try {
+        await recordReview(item.card, grade, { answerMs: Date.now() - shownAt.current })
+        unsynced.current++
+        const wrong = grade === Rating.Again
+        setRound(r => ({ done: r.done + 1, correct: r.correct + (wrong ? 0 : 1), wrong: r.wrong + (wrong ? 1 : 0) }))
+        const rest = items!.slice(index + 1)
+        // "Falsch" brings the card back at the end of this batch
+        if (wrong) {
+          const fresh = await db.cards.get(item.card.id)
+          if (fresh) rest.push({ ...item, card: fresh })
+        }
+        if (!rest.length) {
+          // batch done: go on without a stop (the cards just asked wait for a later batch)
+          if (mode === 'practice') sync()
+          await load(mode, new Set(items!.map(x => x.card.id)))
+          return
+        }
+        setItems([...items!.slice(0, index + 1), ...rest])
+        setIndex(i => i + 1)
+        setRevealed(false)
+        shownAt.current = Date.now()
+      } finally {
+        busy.current = false
       }
-      setItems([...items!.slice(0, index + 1), ...rest])
-      setIndex(i => i + 1)
-      setRevealed(false)
-      shownAt.current = Date.now()
     },
-    [item, revealed, items, index],
+    [item, revealed, items, index, mode, load, sync],
   )
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return
+      if (!item) return
       if (!revealed && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault()
         setRevealed(true)
@@ -179,26 +243,44 @@ export function QuizView({ bookId }: { bookId?: string }) {
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [revealed, rate])
+  }, [item, revealed, rate])
 
   if (!items) return <p className="muted">Lade …</p>
 
-  if (!item)
+  if (!item) {
+    const { done, correct, wrong } = round
+    const info = end ?? { dueLeft: 0, practice: 0, nextDue: null }
+    const nothing = !info.dueLeft && !info.practice && !done
     return (
       <section className="quiz-done">
         <BookPicker bookId={bookId} />
-        <h1>{done ? 'Geschafft!' : 'Nichts fällig'}</h1>
-        {done > 0 && <p>{done} Karten wiederholt.</p>}
-        {nextDue && <p className="muted">Nächste Karte fällig: {new Date(nextDue).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' })}</p>}
-        {!nextDue && !done && (
+        <h1>{done ? (info.dueLeft ? 'Pause' : 'Geschafft!') : 'Nichts fällig'}</h1>
+        {done > 0 && (
+          <p data-testid="quiz-summary">
+            {done} {done === 1 ? 'Karte' : 'Karten'} · {correct} richtig · {wrong} falsch
+          </p>
+        )}
+        {info.dueLeft > 0 ? (
+          <p className="muted">Noch {info.dueLeft} fällig.</p>
+        ) : (
+          info.nextDue && <p className="muted">Nächste Karte fällig: {fmtDate(info.nextDue)}</p>
+        )}
+        {nothing && !info.nextDue && (
           <p className="muted">
             {bookId ? 'Aus diesem Buch sind noch keine Wörter im Quiz.' : 'Noch keine Karten.'} Speichere beim{' '}
             <a href={href({ name: 'library' })}>Lesen</a> ein paar Wörter.
           </p>
         )}
-        <button onClick={() => void load()}>Erneut prüfen</button>
+        {info.dueLeft > 0 || info.practice > 0 ? (
+          <button className="primary" data-testid="practice" onClick={() => void load(info.dueLeft ? 'due' : 'practice')}>
+            Weiter üben
+          </button>
+        ) : (
+          <button onClick={() => void load('due')}>Erneut prüfen</button>
+        )}
       </section>
     )
+  }
 
   const remaining = items.length - index
   return (
@@ -206,9 +288,12 @@ export function QuizView({ bookId }: { bookId?: string }) {
       <header className="page-head">
         <h1>Quiz</h1>
         <BookPicker bookId={bookId} />
-        <span className="muted">
-          noch {remaining} · {done} erledigt
+        <span className="muted" data-testid="quiz-progress">
+          {mode === 'practice' ? 'Freies Üben' : `noch ${remaining}`} · {round.done} erledigt
         </span>
+        <button className="quiz-stop" onClick={() => void finish()} data-testid="quiz-stop">
+          Beenden
+        </button>
       </header>
       <div className="quiz-card">
         <Front item={item} />

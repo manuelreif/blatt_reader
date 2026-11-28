@@ -187,6 +187,22 @@ nach Änderungen hier nachtragen.
     Hintergrundlauf nur `needsLogin`, dann zeigt `DriveBar` in der Bibliothek den Knopf.
 - **Quiz:** `src/quiz/scheduler.ts` (ts-fsrs, Retention 0.9, Fuzz an), Kartentypen `en-de`, `de-en`,
   `cloze`. Term-Status 1–5 ergibt sich aus der kleinsten Stabilität der Karten; 0 = ignoriert, 6 = bekannt.
+  - **Antworten:** drei Knöpfe, „Falsch“ = `Again`, „Richtig, langsam“ = `Hard`, „Richtig, schnell“ = `Good`.
+    `Easy` gibt es im Quiz nicht mehr (der Bonus vergrößert die Abstände sprunghaft), alte Logs mit Rating 4
+    bleiben gültig und zählen als richtig. Unter jedem Knopf steht der Abstand, den FSRS daraus macht.
+  - **Ohne Ende:** `QuizView` lädt in Stapeln zu 20 (`loadQuizSession`). Ist ein Stapel durch, kommt sofort der
+    nächste. „Geschafft!“ erscheint erst, wenn nichts mehr fällig ist. „Weiter üben“ lädt mit `extra: true`:
+    erst Fälliges, dann gelernte, nicht fällige Karten (`practiceCards`: `state !== 0`, nicht gesperrt,
+    `due > now`, nach `due` aufsteigend, also die am ehesten vergessenen zuerst). `exclude` = Karten des letzten
+    Stapels, damit dieselben nicht gleich wieder kommen; bleibt sonst nichts, werden sie doch genommen. Neue
+    Wörter bleiben beim Tageslimit (Wunsch des Nutzers). Freie Antworten laufen ganz normal durch FSRS: bei hoher
+    Abrufwahrscheinlichkeit wächst die Stabilität kaum, ein „Falsch“ holt das Wort zurück. Drive-Abgleich nach
+    jedem Übungsstapel, beim Beenden und beim Verlassen der Seite, wenn neue Antworten da sind.
+  - **Statistik pro Wort:** `termStats(termId)` → `summarizeReviews` (`src/quiz/stats.ts`) über alle
+    `reviewLogs` des Wortes (alle Kartentypen): gefragt, richtig (alles außer `Again`), falsch, Anzahl lokaler
+    Kalendertage, zuletzt. Kein eigenes Feld: die Logs sind schon in Sicherung und Drive-Abgleich
+    (`mergeBackup`, doppelte über `cardId + reviewedAt` erkannt) und verschwinden mit dem Wort. Anzeige im
+    Wortdetail (`term-stats`) und als Zeile auf der Kartenrückseite (`card-stats`).
 - **Quiz pro Buch:** Route `#/quiz/<bookId>`. Ein Wort gehört zu einem Buch, wenn es dort einen Kontext hat
   (`termIdsForBook`, Index `contexts.bookId`, kein eigenes Feld, also kein Schema-Update). Nur ein Filter:
   Karten, FSRS-Stand und Tageslimit für neue Karten bleiben gemeinsam. `quizBooks()` liefert Bücher mit
