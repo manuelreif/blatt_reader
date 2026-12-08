@@ -1604,6 +1604,19 @@ h2 {
   }
 }
 
+/* backup reminder in the library (src/library/BackupReminder.tsx) */
+.backup-reminder {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid color-mix(in srgb, #e0a800 55%, var(--line));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, #e0a800 10%, var(--surface));
+}
+
+.backup-reminder p {
+  margin: 0 0 0.4rem;
+}
+
 /* --- google drive ------------------------------------------------------ */
 
 .drive-bar {

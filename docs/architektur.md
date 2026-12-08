@@ -263,6 +263,13 @@ nach Änderungen hier nachtragen.
   `{"words": [...]}` aus. Fehlertexte (429 Kontingent, Key, Modell) auf Deutsch in `gemini.ts`. Bewusst kein
   Server-Key: Googles Bedingungen verlangen für Apps mit Nutzern im EWR den bezahlten Tarif. CSP `connect-src`
   und die Datenschutzseiten (`server/pages.ts`) sind ergänzt.
+- **Sicherungs-Erinnerung** (`src/vocab/backupReminder.ts`, Anzeige `src/library/BackupReminder.tsx`): in der
+  Bibliothek, wenn Drive auf diesem Gerät nicht verbunden ist, Wörter gespeichert sind (ohne ignorierte) und die
+  letzte Sicherung mindestens 30 Tage alt ist; ohne Sicherung zählt das erste gespeicherte Wort, sonst käme der
+  Hinweis gleich am ersten Tag. „Später“ setzt `backupSnoozedUntil` (7 Tage). `downloadBackup()` in `export.ts`
+  (Knopf im Hinweis und in den Einstellungen) setzt `lastBackupAt`. Beide Zeitpunkte in `LOCAL_SETTING_KEYS`:
+  Eine Sicherung auf dem Tablet sagt nichts über die Daten am Handy. Gilt für beide Ausgaben; privat ist Drive
+  meist verbunden, dann bleibt der Hinweis weg.
 - **Sicherung/Merge:** `src/vocab/export.ts`. `backupJson` (Format `version: 1`, optional `tombstones` und
   `bookProgress`), `mergeBackup` (neueres `updatedAt` gewinnt, Karte mit späterem `last_review` gewinnt,
   Kontexte/Reviews vereinigt, Grabstein neuer als `updatedAt` → Wort samt Zeilen weg, `suspended` folgt dem

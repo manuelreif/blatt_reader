@@ -18,7 +18,7 @@ import { DeeplKeyHelp, GeminiKeyHelp } from '../onboarding/KeyHelp'
 import { LegalLinks } from '../legal/LegalLinks'
 import { restartOnboarding } from '../onboarding/Onboarding'
 import { countPendingTranslations, retryPendingTranslations } from '../translate/pending'
-import { backupJson, download, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
+import { download, downloadBackup, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
 import { setSetting, useSettings, type DeeplMode } from './settings'
 
 const CARD_LABEL: Record<CardType, string> = {
@@ -284,10 +284,16 @@ export function SettingsView({ section }: { section?: string } = {}) {
       <p className="muted">
         Alles liegt lokal in diesem Browser{storage ? ` (${storage})` : ''}. Sicherungen enthalten Vokabeln, Kontexte und
         Lernstand, aber keine Bücher. So kannst du den Stand auch auf ein anderes Gerät übertragen.
+        {' '}
+        <span data-testid="backup-last">
+          {s.lastBackupAt
+            ? `Letzte Sicherung von diesem Gerät: ${new Date(s.lastBackupAt).toLocaleDateString('de-AT')}.`
+            : 'Von diesem Gerät noch keine Sicherung.'}
+        </span>
       </p>
       <PersistentStorage />
       <div className="row">
-        <button onClick={() => void backupJson().then(j => download(`vokabeln-backup-${today()}.json`, j, 'application/json'))}>
+        <button onClick={() => void downloadBackup()} data-testid="backup-download">
           Sicherung herunterladen
         </button>
         <button onClick={() => restoreInput.current?.click()}>Sicherung einspielen</button>

@@ -10,7 +10,7 @@ import {
   type Term,
   type Tombstone,
 } from '../db/schema'
-import { LOCAL_SETTING_KEYS } from '../settings/settings'
+import { LOCAL_SETTING_KEYS, setSetting } from '../settings/settings'
 
 export function toCsv(rows: (string | number | undefined | null)[][]): string {
   const cell = (v: string | number | undefined | null) => {
@@ -77,6 +77,12 @@ export interface Backup {
   bookProgress?: BookProgress[]
   /** marks in books, deleted ones included (optional: older backups lack it) */
   highlights?: Highlight[]
+}
+
+/** Downloads a backup file and notes when, for the reminder in the library (backupReminder.ts). */
+export async function downloadBackup(save: typeof download = download, now = Date.now()) {
+  save(`vokabeln-backup-${new Date(now).toISOString().slice(0, 10)}.json`, await backupJson(), 'application/json')
+  await setSetting('lastBackupAt', now)
 }
 
 export async function backupJson(): Promise<string> {

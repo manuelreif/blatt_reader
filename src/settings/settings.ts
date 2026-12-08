@@ -39,6 +39,10 @@ export interface AppSettings {
   onboardingDone: boolean
   /** step the setup assistant is on, so it goes on there after installing the app mid-way */
   onboardingStep: number
+  /** last backup file downloaded on this device (src/vocab/backupReminder.ts), 0 = never */
+  lastBackupAt: number
+  /** the library's backup reminder stays away until then ("Später") */
+  backupSnoozedUntil: number
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -58,6 +62,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   quizStyle: 'cards',
   onboardingDone: false,
   onboardingStep: 0,
+  lastBackupAt: 0,
+  backupSnoozedUntil: 0,
 }
 
 /**
@@ -65,7 +71,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
  * never overwritten by one (open enrichment batch, Google Drive connection, reader mode:
  * reading on the tablet, translating on the desktop is fine; own DeepL and Gemini keys: secrets,
  * never written to a backup file or Google Drive; library filter and quiz style: what this device shows;
- * setup assistant: keys and installation are per device, so every device is set up on its own).
+ * setup assistant: keys and installation are per device, so every device is set up on its own;
+ * backup reminder: a backup made on one device says nothing about another's data).
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
   'enrichBatch',
@@ -77,6 +84,8 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
   'quizStyle',
   'onboardingDone',
   'onboardingStep',
+  'lastBackupAt',
+  'backupSnoozedUntil',
 ])
 
 export async function getSettings(): Promise<AppSettings> {

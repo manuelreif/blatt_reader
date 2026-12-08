@@ -219,3 +219,36 @@ test('legal pages: static files, linked from the app, every license text there',
   await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
 })
 
+
+test('backup reminder: after a month without a backup, until one is downloaded', async ({ page }) => {
+  await skipSetup(page)
+  await expect(page.getByTestId('backup-reminder')).toHaveCount(0)
+  // a word saved 40 days ago, written straight into the app's database
+  await page.evaluate(
+    ([days]) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('vokabel-reader')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const at = Date.now() - days * 24 * 60 * 60 * 1000
+          const tx = open.result.transaction('terms', 'readwrite')
+          tx.objectStore('terms').put({ id: 'bank', lemma: 'bank', forms: ['bank'], translation: 'Ufer', dictSenses: [], status: 1, tags: [], createdAt: at, updatedAt: at })
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    [40],
+  )
+  await page.reload()
+  const reminder = page.getByTestId('backup-reminder')
+  await expect(reminder).toContainText('Dein Wort und dein Lernstand liegen nur in diesem Browser, bisher ohne Sicherung')
+
+  await reminder.getByRole('button', { name: 'Später' }).click()
+  await expect(reminder).toHaveCount(0)
+  await page.goto('/#/settings')
+  await expect(page.getByTestId('backup-last')).toHaveText('Von diesem Gerät noch keine Sicherung.')
+  const download = page.waitForEvent('download')
+  await page.getByTestId('backup-download').click()
+  expect((await download).suggestedFilename()).toMatch(/^vokabeln-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  await expect(page.getByTestId('backup-last')).toContainText('Letzte Sicherung von diesem Gerät:')
+})

@@ -124,7 +124,8 @@ und dort fehlen die Secrets, also auch der Passwortschutz.
 **Auf Android installieren:** die `https://…`-Adresse in Chrome öffnen, anmelden → Menü →
 „App installieren“. Bücher und Vokabeln liegen pro Gerät im Browser-Speicher; abgleichen geht
 automatisch über [Google Drive](#google-drive-optional) oder von Hand mit
-**Einstellungen → Sicherung herunterladen / einspielen**.
+**Einstellungen → Sicherung herunterladen / einspielen**. Ohne Drive erinnert die Bibliothek nach 30 Tagen
+ohne Sicherung daran (gezählt ab dem ersten gespeicherten Wort, „Später“ schiebt um eine Woche).
 Die Daten hängen an der Adresse: Wer später von `….pages.dev` auf eine eigene Domain wechselt,
 nimmt den Lernstand per Sicherung mit.
 

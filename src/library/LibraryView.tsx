@@ -9,6 +9,7 @@ import { useDriveState } from '../drive/driveSync'
 import { booksBySource } from '../drive/syncBooks'
 import { href, navigate } from '../router'
 import { setSetting, useSettings } from '../settings/settings'
+import { BackupReminder } from './BackupReminder'
 import { libraryGroups, type LibraryGroup } from './groups'
 import { importBook } from './importBook'
 
@@ -122,6 +123,7 @@ export function LibraryView() {
         />
       </header>
       <DriveBar />
+      <BackupReminder />
       {showFilter && books && <GroupFilter total={books.length} groups={groups} active={activeGroup?.key ?? ''} />}
       {error && <p className="error">{error}</p>}
       {books && books.length === 0 && (

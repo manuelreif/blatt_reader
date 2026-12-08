@@ -159,7 +159,11 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       lokalen Links liefern Dateien, nicht die App, auch mit Service Worker), privat Preview (ohne Sitzung
       erreichbar, `/impressum` nicht), Deploy-Probelauf mit und ohne Angaben. **Noch offen:** Texte vom Besitzer
       gegenlesen lassen (keine Rechtsberatung), `IMPRESSUM_*` in `.env.public` eintragen.
-- [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung
+- [x] Sicherungs-Erinnerung in der Bibliothek (ohne Drive, ab 30 Tagen ohne Sicherung, „Später“ = 7 Tage),
+      „Letzte Sicherung von diesem Gerät“ in den Einstellungen (beide Ausgaben). Geprüft: Unit (Regeln, Zählung ohne
+      ignorierte Wörter, Download setzt den Zeitpunkt, nichts davon in der Sicherung), E2E öffentlich (Wort von vor
+      40 Tagen → Hinweis, Später, Download).
+- [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt und vorher einen Test am Handy)
 - [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten
 
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
