@@ -8,6 +8,8 @@ export type Route =
   | { name: 'enrich' }
   /** section: id of a part of the settings to scroll to (e.g. 'deepl') */
   | { name: 'settings'; section?: string }
+  /** setup assistant (public edition: also shown on first start, src/onboarding/Onboarding.tsx) */
+  | { name: 'setup' }
 
 export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
@@ -24,6 +26,8 @@ export function parseHash(hash: string): Route {
       return { name: 'enrich' }
     case 'settings':
       return parts[1] ? { name: 'settings', section: parts[1] } : { name: 'settings' }
+    case 'setup':
+      return { name: 'setup' }
     default:
       return { name: 'library' }
   }

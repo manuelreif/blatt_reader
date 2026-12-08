@@ -16,4 +16,9 @@ describe('router', () => {
     expect(href({ name: 'settings', section: 'deepl' })).toBe('#/settings/deepl')
     expect(parseHash('#/settings/deepl')).toEqual({ name: 'settings', section: 'deepl' })
   })
+
+  it('has a route for the setup assistant', () => {
+    expect(href({ name: 'setup' })).toBe('#/setup')
+    expect(parseHash('#/setup')).toEqual({ name: 'setup' })
+  })
 })

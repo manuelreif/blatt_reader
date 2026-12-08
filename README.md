@@ -45,6 +45,10 @@ Aus demselben Code entstehen zwei Ausgaben, jede als eigenes Cloudflare-Projekt:
 - **öffentlich** (`npm run build:public` → `dist-public/`): für alle, auf einer eigenen Domain, ohne Passwort;
   jedes Gerät bringt seinen eigenen DeepL-/Gemini-Key mit, Drive nur über Googles Auswahlfenster.
 
+Die öffentliche Ausgabe startet auf jedem neuen Gerät mit einem **Einrichtungs-Assistenten**: Er erklärt die App,
+hilft Schritt für Schritt mit Links zum kostenlosen DeepL- und Gemini-Key (beide freiwillig) und bietet zum
+Schluss die Installation an. In den Einstellungen lässt er sich erneut starten.
+
 `npm run deploy` baut beide und lädt sie hoch. Warum das so ist und wie man die öffentliche Ausgabe Schritt für
 Schritt einrichtet: [`docs/veroeffentlichen.md`](docs/veroeffentlichen.md). Im Code unterscheidet
 `src/edition.ts` die Ausgaben.
@@ -322,6 +326,8 @@ src/brand/                   Logo-Komponenten (rund, Schriftzug, Blatt)
 src/reader/                  foliate-js einbinden, Wort/Satz unter dem Finger finden, Modi, Markierungen
 src/dict/                    Wörterbuch nachschlagen, komplett offline speichern
 src/lookup/                  Popup: Wörterbuch + DeepL, Speichern
+src/onboarding/              Einrichtungs-Assistent (öffentlich), Anleitungen zum DeepL-/Gemini-Key
+src/pwa/                     Installieren (Knopf, Anleitung je Browser), automatische Updates
 src/translate/               DeepL-Client, offline gespeicherte Wörter nachübersetzen
 src/drive/                   Google-Login, Drive-Client, Bücher laden, Lernstand abgleichen
 src/enrich/                  Prompt bauen, Claude-Antwort prüfen und übernehmen, optional Gemini

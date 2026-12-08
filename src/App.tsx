@@ -4,8 +4,10 @@ import { APP_NAME, Lockup } from './brand/Logo'
 import { countDue } from './db/repo'
 import { db } from './db/schema'
 import { syncDrive } from './drive/driveSync'
+import { features } from './edition'
 import { EnrichView } from './enrich/EnrichView'
 import { LibraryView } from './library/LibraryView'
+import { Onboarding } from './onboarding/Onboarding'
 import { QuizView } from './quiz/QuizView'
 import { ReaderView } from './reader/ReaderView'
 import { href, useRoute, type Route } from './router'
@@ -55,7 +57,23 @@ export function App() {
     window.addEventListener('online', retry)
     return () => window.removeEventListener('online', retry)
   }, [])
+  // public edition: the setup assistant on the first start of a device (undefined while loading, so the
+  // library does not flash first; the private edition knows the answer without asking the database)
+  const setupDone = useLiveQuery(
+    async () => !features.onboarding || (await getSettings()).onboardingDone,
+    [],
+    features.onboarding ? undefined : true,
+  )
   if (route.name === 'read') return <ReaderView key={route.bookId} bookId={route.bookId} cfi={route.cfi} />
+  if (setupDone === undefined) return null
+  if (route.name === 'setup' || !setupDone)
+    return (
+      <div className="app">
+        <main className="page">
+          <Onboarding />
+        </main>
+      </div>
+    )
   return (
     <div className="app">
       <Nav route={route} />

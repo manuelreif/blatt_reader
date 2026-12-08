@@ -15,6 +15,7 @@ import {
 import { DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
 import { features } from '../edition'
 import { DeeplKeyHelp, GeminiKeyHelp } from '../onboarding/KeyHelp'
+import { restartOnboarding } from '../onboarding/Onboarding'
 import { countPendingTranslations, retryPendingTranslations } from '../translate/pending'
 import { backupJson, download, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
 import { setSetting, useSettings, type DeeplMode } from './settings'
@@ -211,6 +212,14 @@ export function SettingsView({ section }: { section?: string } = {}) {
 
       <h2>App</h2>
       <InstallSection />
+      {features.onboarding && (
+        <div className="row">
+          <button onClick={() => void restartOnboarding()} data-testid="setup-restart">
+            Einrichtung erneut starten
+          </button>
+          <span className="muted">Keys und Installation Schritt für Schritt, wie beim ersten Start.</span>
+        </div>
+      )}
 
       <h2 id="deepl">Übersetzung</h2>
       <DeeplKeyHelp />

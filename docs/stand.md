@@ -139,7 +139,13 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       Bedingungen korrigiert (EWR: keine Nutzung zur Produktverbesserung). Geprüft: Unit, E2E (Einstellungen,
       DeepL- und Gemini-Tests mit gestubbten Diensten). **Noch offen:** echte Anmeldung bei DeepL und Google AI Studio
       nach der Anleitung am Handy (stimmen Menünamen und Links?)
-- [ ] Einrichtungs-Assistent beim ersten Start
+- [x] Einrichtungs-Assistent beim ersten Start (öffentlich): Start → DeepL → Gemini → App → Fertig, „Später“ und
+      „Überspringen“ überall, erneut startbar in den Einstellungen; Install-Schritt mit Knopf oder Menüanleitung je
+      Browser (auch in den Einstellungen, ohne „erst nach dem Anmelden“ in der öffentlichen Ausgabe); `meta
+      description` und `noscript`. Geprüft: Unit (`clampStep`, Fortschritt nie in der Sicherung), E2E öffentlich bei
+      400 px (kein Querscrollen, Keys testen, Zurück/Weiter, Install-Knopf, Neuladen bleibt im Schritt, Fertig,
+      erneut starten), Screenshots hell/dunkel. **Noch offen am Gerät:** Menünamen in `InstallHelp` je Browser,
+      erscheint der Install-Knopf nach den Key-Schritten wirklich?
 - [ ] Manifest (`id`, `screenshots`), rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung
 - [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten

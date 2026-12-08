@@ -1,13 +1,110 @@
 // The public edition (src/edition.ts): `E2E_EDITION=public npm run e2e`, against the production build
 // with `npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e`. The private edition's
 // tests (password gate, folder sync …) are in app.spec.ts.
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { bookFrame, clickWord, fixture } from './helpers'
 
-test('opens without a password', async ({ page }) => {
+/** A fresh device starts in the setup assistant; most tests skip it. */
+async function skipSetup(page: Page) {
+  await page.goto('/')
+  await page.getByTestId('setup-skip').click()
+  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+}
+
+const noSideScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+
+test('opens without a password, in the setup assistant', async ({ page }) => {
   const response = await page.goto('/')
   expect(response?.status()).toBe(200)
   expect(page.url()).not.toContain('/login')
+  await expect(page.getByRole('heading', { name: 'Willkommen beim Blatt-Reader' })).toBeVisible()
+})
+
+test('setup assistant: keys with guides, install help, finish; again from the settings', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 })
+  const deepl: (string | undefined)[] = []
+  await page.route('**/api/translate', async route => {
+    deepl.push(route.request().headers()['x-deepl-key'])
+    await route.fulfill({ json: { translation: 'Ufer', billedCharacters: 4, keySource: 'own' } })
+  })
+  const gemini: (string | undefined)[] = []
+  await page.route('https://generativelanguage.googleapis.com/**', async route => {
+    gemini.push(route.request().headers()['x-goog-api-key'])
+    await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: 'Ufer' }] } }] } })
+  })
+
+  await page.goto('/')
+  const steps = page.locator('.setup-steps')
+  await expect(steps).toHaveAttribute('aria-label', 'Schritt 1 von 5')
+  await expect(page.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/datenschutz')
+  expect(await noSideScroll(page)).toBe(true)
+  await page.getByTestId('setup-next').click()
+
+  // DeepL: the guide is open, its links open in a new tab
+  await expect(page.getByRole('heading', { name: 'Übersetzung mit DeepL' })).toBeVisible()
+  await expect(steps).toHaveAttribute('aria-label', 'Schritt 2 von 5')
+  const deeplGuide = page.getByTestId('deepl-help').locator('details')
+  await expect(deeplGuide).toHaveAttribute('open', '')
+  await expect(deeplGuide.getByRole('link', { name: 'deepl.com/pro-api' })).toHaveAttribute('target', '_blank')
+  await expect(deeplGuide.getByRole('link', { name: 'Konto → API-Schlüssel' })).toHaveAttribute(
+    'href',
+    'https://www.deepl.com/your-account/keys',
+  )
+  await expect(page.getByTestId('setup-next')).toHaveText('Später')
+  expect(await noSideScroll(page)).toBe(true)
+  await page.getByTestId('deepl-key').fill('1234abcd-ef:fx')
+  await page.getByTestId('deepl-test').click()
+  await expect(page.getByTestId('deepl-test-result')).toHaveText('OK: „bank“ → „Ufer“ (abgerechnet: 4 Zeichen, eigener Key)')
+  expect(deepl).toEqual(['1234abcd-ef:fx'])
+  await expect(page.getByTestId('setup-next')).toHaveText('Weiter')
+  await page.getByTestId('setup-next').click()
+
+  // Gemini: test with the key, then go back and forth (the keys stay)
+  await expect(page.getByRole('heading', { name: 'Live-KI mit Gemini' })).toBeVisible()
+  await expect(page.getByTestId('gemini-help').getByRole('link', { name: 'aistudio.google.com/apikey' })).toBeVisible()
+  await page.getByTestId('gemini-key').fill('AIza-test')
+  await page.getByTestId('gemini-test').click()
+  await expect(page.getByTestId('gemini-test-result')).toHaveText('OK: „bank“ → „Ufer“')
+  expect(gemini).toEqual(['AIza-test'])
+  await page.getByTestId('setup-back').click()
+  await expect(page.getByTestId('deepl-key')).toHaveValue('1234abcd-ef:fx')
+  await page.getByTestId('setup-next').click()
+  await page.getByTestId('setup-next').click()
+
+  // install: headless Chromium does not offer installation, so the menu guide is open
+  await expect(page.getByRole('heading', { name: 'App installieren' })).toBeVisible()
+  await expect(page.getByTestId('install-hint')).toHaveAttribute('open', '')
+  await expect(page.getByTestId('install-hint')).toContainText('Im Browser öffnen')
+  await expect(page.getByTestId('install-hint')).not.toContainText('Anmelden')
+  expect(await noSideScroll(page)).toBe(true)
+  // the browser offers it after all (Chrome's engagement check passed): the button appears right here
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true }) as Event & Record<string, unknown>
+    e.prompt = async () => {}
+    e.userChoice = Promise.resolve({ outcome: 'accepted' })
+    window.dispatchEvent(e)
+  })
+  await page.getByTestId('install-app').click()
+  await expect(page.getByTestId('setup-installed')).toBeVisible()
+
+  // a reload (like opening the installed app) stays on this step
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'App installieren' })).toBeVisible()
+  await page.getByTestId('setup-next').click()
+  await expect(page.getByTestId('setup-summary')).toContainText('✓ DeepL: eigener Key eingetragen')
+  await expect(page.getByTestId('setup-summary')).toContainText('✓ Gemini: eigener Key eingetragen')
+  await expect(page.getByTestId('setup-skip')).toHaveCount(0)
+  await page.getByTestId('setup-finish').click()
+  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+
+  await page.goto('/#/settings')
+  await page.getByTestId('setup-restart').click()
+  await expect(page).toHaveURL(/#\/setup$/)
+  await expect(page.getByRole('heading', { name: 'Willkommen beim Blatt-Reader' })).toBeVisible()
+  await page.getByTestId('setup-skip').click()
   await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
 })
 
@@ -18,6 +115,7 @@ test('the DeepL proxy never uses a server key: without an own key it asks for on
 })
 
 test('Google Drive stays hidden until the picker mode exists', async ({ page }) => {
+  await skipSetup(page)
   await page.goto('/#/settings')
   await expect(page.getByRole('heading', { name: 'Google Drive' })).toBeVisible()
   await expect(page.getByText('Mit Google verbinden')).toHaveCount(0)
@@ -29,7 +127,7 @@ test('without an own DeepL key the popups offer to enter one; with a key DeepL w
     sent.push(route.request().headers()['x-deepl-key'])
     await route.fulfill({ json: { translation: 'Schätzer', billedCharacters: 9, keySource: 'own' } })
   })
-  await page.goto('/')
+  await skipSetup(page)
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
   await expect(page).toHaveURL(/#\/read\//)
   const frame = await bookFrame(page, 'unbiased estimator')

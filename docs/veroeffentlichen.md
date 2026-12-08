@@ -184,6 +184,13 @@ CF_PAGES_PROJECT_PUBLIC=<öffentlich>
 Beide schreibt das Vite-Plugin `pages-files` (`vite.config.ts`) beim Build ins Ausgabeverzeichnis. Die private
 Ausgabe bekommt nur `_headers`, mit zusätzlich `X-Robots-Tag: noindex`.
 
+Beim ersten Start auf einem Gerät zeigt die öffentliche Ausgabe den **Einrichtungs-Assistenten**: Willkommen,
+DeepL-Key, Gemini-Key, App installieren, Fertig. Jeder Schritt lässt sich mit „Später“ übergehen, der ganze
+Assistent mit „Überspringen“; in den Einstellungen startet ihn „Einrichtung erneut starten“. Die Installation
+kommt absichtlich zuletzt: Chrome bietet sie erst an, wenn man auf der Seite getippt und etwas Zeit verbracht hat.
+Ein QR-Code kann deshalb nie sofort den Installationsdialog öffnen; nach den Key-Schritten ist der Knopf meist da,
+sonst erklärt die App den Weg über das Browsermenü.
+
 Die Google-Client-ID der öffentlichen Ausgabe heißt in `.env`/`.env.public` `VITE_PUBLIC_GOOGLE_CLIENT_ID`.
 `vite.config.ts` setzt sie im öffentlichen Build an die Stelle von `VITE_GOOGLE_CLIENT_ID`, so landet die
 private Client-ID nie im öffentlichen Build. Bis das Auswahlfenster gebaut ist, bleibt Drive in der

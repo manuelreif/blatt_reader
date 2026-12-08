@@ -127,6 +127,20 @@ nach Änderungen hier nachtragen.
   nur einmal existiert. Links: `DEEPL_SIGNUP_URL`, `DEEPL_KEYS_URL` (laut DeepL-Quickstart), `GEMINI_KEYS_URL`.
   Die Texte vermeiden unsichere Zahlen (DeepL-Kontingent „bisher 500.000 Zeichen“, Zahlungsdaten „falls DeepL
   fragt“), Stand der geprüften Fakten in `docs/veroeffentlichen.md`.
+- **Einrichtungs-Assistent** (`src/onboarding/Onboarding.tsx`, nur öffentlich, `features.onboarding`): fünf
+  Schritte Start → DeepL → Gemini → App → Fertig, mit „Zurück“, „Weiter“ bzw. „Später“ (ohne Key) und
+  „Überspringen“. `App.tsx` zeigt ihn statt der normalen Seiten, solange `onboardingDone` fehlt (nicht im Reader),
+  und immer unter der Route `#/setup` („Einrichtung erneut starten“ in den Einstellungen setzt den Schritt auf 0
+  und springt dorthin). Bis die Einstellung gelesen ist, rendert `App` nichts, sonst blitzte die Bibliothek auf;
+  die private Ausgabe fragt die Datenbank dafür gar nicht (Startwert `true`).
+  **Warum die Installation zuletzt kommt:** Chrome feuert `beforeinstallprompt` erst nach einem Tippen und etwas Zeit
+  auf der Seite. Nach den Key-Schritten ist das meist erfüllt, der Knopf erscheint dann direkt im Schritt „App“
+  (`useInstallPrompt` ist reaktiv). Bietet der Browser nichts an, ist `InstallHelp` (`src/pwa/InstallButton.tsx`,
+  auch in den Einstellungen) aufgeklappt: Menüwege für Chrome, Edge, Samsung Internet, Firefox, In-App-Ansichten
+  und iPhone. Der Hinweis „erst nach dem Anmelden“ steht nur in der privaten Ausgabe (`features.passwordGate`).
+  **Fortschritt** (`onboardingStep`, `onboardingDone`) liegt in `LOCAL_SETTING_KEYS`: Keys und Installation gelten pro
+  Gerät, und wer mittendrin installiert, landet in der App wieder im selben Schritt (gleiche Herkunft, gleiche
+  IndexedDB). `clampStep` fängt kaputte oder alte Werte ab.
 - **App installieren:** `src/pwa/install.ts` fängt `beforeinstallprompt` ab (`initInstallPrompt()` in `main.tsx`,
   vor dem ersten Render, sonst ist das Ereignis schon vorbei), unterdrückt damit Chromes eigenes Banner und spielt
   den Dialog per Knopf ab (`InstallButton`: leere Bibliothek, Einstellungen → „App“). Ein Ereignis taugt nur für einen

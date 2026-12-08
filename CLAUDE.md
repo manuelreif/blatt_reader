@@ -66,6 +66,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Google Drive | `src/drive/` (`googleAuth.ts`, `driveApi.ts`, `driveSync.ts`, `syncBooks.ts`, `syncVocab.ts`) |
 | Quiz | `src/quiz/scheduler.ts` (ts-fsrs), `QuizView.tsx` (Weiche Karten/Kacheln), `TileQuiz.tsx` + `tiles.ts`, `QuizParts.tsx` |
 | Einstellungen | `src/settings/settings.ts` (`db.settings`) |
+| Einrichtung, Key-Hilfen | `src/onboarding/` (`Onboarding.tsx` öffentlich beim ersten Start, `KeyHelp.tsx` auch in den Einstellungen) |
 | Logo | `images/*.svg` → `scripts/make-icons.mjs` → `src/brand/logoPaths.ts` (generiert), `src/brand/Logo.tsx` |
 
 ## Regeln, die man nicht aus dem Code sieht

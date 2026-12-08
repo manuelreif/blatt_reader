@@ -35,6 +35,10 @@ export interface AppSettings {
   libraryFilter: string
   /** quiz one card after the other or as tiles to sort (per device) */
   quizStyle: QuizStyle
+  /** setup assistant finished or skipped on this device (public edition, src/onboarding/Onboarding.tsx) */
+  onboardingDone: boolean
+  /** step the setup assistant is on, so it goes on there after installing the app mid-way */
+  onboardingStep: number
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -52,13 +56,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   highlightColor: 'yellow',
   libraryFilter: '',
   quizStyle: 'cards',
+  onboardingDone: false,
+  onboardingStep: 0,
 }
 
 /**
  * Rows in db.settings that belong to this device only: never part of a backup and
  * never overwritten by one (open enrichment batch, Google Drive connection, reader mode:
  * reading on the tablet, translating on the desktop is fine; own DeepL and Gemini keys: secrets,
- * never written to a backup file or Google Drive; library filter and quiz style: what this device shows).
+ * never written to a backup file or Google Drive; library filter and quiz style: what this device shows;
+ * setup assistant: keys and installation are per device, so every device is set up on its own).
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
   'enrichBatch',
@@ -68,6 +75,8 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
   'geminiKey',
   'libraryFilter',
   'quizStyle',
+  'onboardingDone',
+  'onboardingStep',
 ])
 
 export async function getSettings(): Promise<AppSettings> {
