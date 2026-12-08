@@ -252,3 +252,13 @@ test('backup reminder: after a month without a backup, until one is downloaded',
   expect((await download).suggestedFilename()).toMatch(/^vokabeln-backup-\d{4}-\d{2}-\d{2}\.json$/)
   await expect(page.getByTestId('backup-last')).toContainText('Letzte Sicherung von diesem Gerät:')
 })
+
+test('production build: scripts inside an EPUB are blocked by the CSP', async ({ page }) => {
+  test.skip(!process.env.E2E_PREVIEW, 'CSP is only set in the production build')
+  await skipSetup(page)
+  await page.setInputFiles('[data-testid=book-input]', fixture('scripted.epub'))
+  await expect(page).toHaveURL(/#\/read\//)
+  await bookFrame(page, 'unbiased estimator')
+  await page.waitForTimeout(500) // time for the book's inline script, if it ran
+  expect(await page.evaluate(() => document.body.dataset.pwned)).toBeUndefined()
+})
