@@ -219,6 +219,44 @@ nach Änderungen hier nachtragen.
     Kalendertage, zuletzt. Kein eigenes Feld: die Logs sind schon in Sicherung und Drive-Abgleich
     (`mergeBackup`, doppelte über `cardId + reviewedAt` erkannt) und verschwinden mit dem Wort. Anzeige im
     Wortdetail (`term-stats`) und als Zeile auf der Kartenrückseite (`card-stats`).
+- **Kacheln** (`src/quiz/TileQuiz.tsx`, reine Logik in `tiles.ts`): zweite Quiz-Art neben den Karten,
+  Umschalter „Karten | Kacheln“ im Quiz, Setting `quizStyle` pro Gerät (`LOCAL_SETTING_KEYS`). `QuizView` ist nur
+  die Weiche und liest `quizStyle` per `getSettings()` (mit `useSettings()` liefe kurz das Karten-Quiz an);
+  gemeinsame Teile (`Back`, `BookPicker`, Endbildschirm `QuizEnd`, `StyleSwitch`) in `QuizParts.tsx`.
+  - **Runde:** 8 Kacheln am Handy (≤ 600 px, 2 × 4), sonst 12 (4 × 3), Zeilenhöhe aus `100dvh`, damit die Runde
+    ohne Scrollen passt. Abgelegte Kacheln lassen eine leere Stelle, damit nichts nachrutscht.
+  - **Nur `en-de`:** Vorderseite = Lemma, Rückseite = Übersetzung und IPA. Lückentext-Sätze sind für eine
+    Kachel zu lang. Dafür haben `loadQuizSession`, `countDue`, `countPractice`, `nextDueAt` und `quizBooks`
+    einen optionalen Filter `types`. Der Endbildschirm nennt fällige Karten anderer Art („Im Karten-Modus
+    weiter“).
+  - **Bewertung:** „Kenn ich“ = `Good`, „Kenn ich nicht“ = `Again`, das Umdrehen kostet nichts (Wunsch des
+    Nutzers: Nachprüfen soll nicht bestraft werden). Gespeichert wird sofort beim Ablegen, in einer
+    Warteschlange (`queue`), damit „Rückgängig“ auf die Schreibvorgänge wartet. Logs tragen `via: 'tiles'`
+    (nicht indiziert, keine neue Version), für spätere Statistik.
+  - **Rückgängig:** `recordReview` gibt `{ next, undo }` zurück, `undoReview(undo)` stellt Karte, Log und
+    Wortstatus wieder her (mit neuem `updatedAt`). Schrittweise bis zum Rundenanfang, auch noch in der
+    Sekunde „Runde n: …“, danach ist die Runde fest. Ein Drive-Abgleich sperrt alles bis dahin (`locked`):
+    die Gegenseite hätte die Antwort schon und brächte sie beim nächsten Abgleich zurück. Bekannte Lücke: ein
+    Abgleich, den nicht das Quiz startet (`online`-Ereignis), sperrt nicht.
+  - **Nächste Runde:** ohne Tippen. Die „Kenn ich nicht“-Wörter der Runde (frisch aus der DB, `recordReview`
+    rechnet vom übergebenen Kartenstand) plus neue aus `loadQuizSession`, zufällig gemischt (`nextRound`).
+    Drive-Abgleich beim Rundenwechsel erst ab 20 Antworten (etwa ein Stapel des Karten-Quiz), sonst beim
+    Beenden und beim Verlassen.
+  - **Ziehen:** Pointer Events, kein HTML5-DnD (geht nicht mit Touch). Die Kachel fängt den Zeiger
+    (`setPointerCapture`), `touch-action: none`. `createTileDrag` unterscheidet Tippen und Ziehen (8 px), die
+    Verschiebung geht direkt in `style.transform` (kein Render pro Bewegung). Abgelegt wird nach `zoneAt`:
+    alles ab 16 px über der Zonenleiste zählt, linke Hälfte „Kenn ich nicht“, rechte „Kenn ich“.
+  - **Knöpfe ✗ ⓘ ✓** auf der Rückseite: Ziehen soll auch auf ihnen beginnen können, darum fängt die Kachel
+    den Zeiger auch dort. Ein gefangener Zeiger klickt aber die Kachel, nicht den Knopf. Deshalb löst
+    `onPointerUp` bei einem Tippen die Aktion aus (`data-action`), der native `click` zählt nur mit
+    `detail === 0` (Tastatur). Nach einem Fingertipp schickt Chrome noch einen `click` an die Stelle, und der
+    traf den eben von ⓘ geöffneten Blatt-Hintergrund und schloss das Blatt gleich wieder (E2E-Test). Darum
+    `preventDefault` bei `touchend` auf der Kachel.
+  - **Tastatur:** Leertaste/Enter dreht um, ← oder 1 „Kenn ich nicht“, → oder 3 „Kenn ich“ (fokussierte
+    Kachel, sonst die erste), danach Fokus zur nächsten. Strg+Z nimmt zurück.
+  - **Drehung:** CSS 3D (`rotateY`, `backface-visibility`). Die abgewandte Seite hat `pointer-events: none`.
+    Bei `prefers-reduced-motion` wird überblendet. Der Block muss *nach* den Kachel-Regeln stehen, sonst
+    gewinnen diese bei gleicher Spezifität.
 - **Quiz pro Buch:** Route `#/quiz/<bookId>`. Ein Wort gehört zu einem Buch, wenn es dort einen Kontext hat
   (`termIdsForBook`, Index `contexts.bookId`, kein eigenes Feld, also kein Schema-Update). Nur ein Filter:
   Karten, FSRS-Stand und Tageslimit für neue Karten bleiben gemeinsam. `quizBooks()` liefert Bücher mit

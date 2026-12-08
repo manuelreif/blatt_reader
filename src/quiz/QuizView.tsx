@@ -1,13 +1,13 @@
-import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { countDue, countPractice, loadQuizSession, nextDueAt, quizBooks, recordReview, termStats, type QuizItem } from '../db/repo'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { countDue, countPractice, loadQuizSession, nextDueAt, recordReview, type QuizItem } from '../db/repo'
 import { db } from '../db/schema'
 import { syncDrive } from '../drive/driveSync'
-import { href, navigate } from '../router'
-import { getSettings } from '../settings/settings'
+import { getSettings, setSetting, type QuizStyle } from '../settings/settings'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
+import { Back, BookPicker, clozeSource, QuizEnd, StyleSwitch, type EndInfo, type QuizMode } from './QuizParts'
 import { formatInterval, preview, Rating, type Grade } from './scheduler'
+import { TileQuiz } from './TileQuiz'
 
 const SESSION_SIZE = 20
 
@@ -17,26 +17,6 @@ const BUTTONS: { grade: Grade; label: string; key: string; cls: string }[] = [
   { grade: Rating.Hard as Grade, label: 'Richtig, langsam', key: '2', cls: 'hard' },
   { grade: Rating.Good as Grade, label: 'Richtig, schnell', key: '3', cls: 'good' },
 ]
-
-/** One line on how the word did so far, shown with the answer. */
-function PastStats({ termId }: { termId: string }) {
-  const stats = useLiveQuery(() => termStats(termId), [termId])
-  if (!stats?.total) return null
-  return (
-    <p className="muted card-stats" data-testid="card-stats">
-      Bisher {stats.total}× gefragt, {stats.correct} richtig, an {stats.days} {stats.days === 1 ? 'Tag' : 'Tagen'}
-    </p>
-  )
-}
-
-/** Sentence for a cloze card: the reading context, else Claude's example sentence. */
-function clozeSource(item: QuizItem): { sentence: string; answer: string } | null {
-  const c = item.context
-  if (c && c.sentence.toLowerCase().includes(c.surface.toLowerCase())) return { sentence: c.sentence, answer: c.surface }
-  const ex = item.term.exampleEn
-  if (ex && ex.toLowerCase().includes(item.term.lemma.toLowerCase())) return { sentence: ex, answer: item.term.lemma }
-  return null
-}
 
 function Front({ item }: { item: QuizItem }) {
   const { term, card } = item
@@ -74,80 +54,35 @@ function Front({ item }: { item: QuizItem }) {
   )
 }
 
-function Back({ item }: { item: QuizItem }) {
-  const { term, card, context } = item
-  const cloze = card.type === 'cloze' ? clozeSource(item) : null
-  return (
-    <div className="card-back" data-testid="card-back">
-      {card.type !== 'en-de' && (
-        <p className="card-answer">
-          {cloze ? cloze.answer : term.lemma}
-          {canSpeak() && (
-            <button className="icon" onClick={() => speak(cloze ? cloze.answer : term.lemma)} title="Vorlesen">
-              🔊
-            </button>
-          )}
-        </p>
-      )}
-      {card.type !== 'de-en' && <p className="card-answer">{term.translation}</p>}
-      {term.ipa && <p className="muted">{term.ipa}</p>}
-      {term.explanationDe && <p>{term.explanationDe}</p>}
-      {context && card.type !== 'cloze' && (
-        <p className="card-sentence">
-          <Highlighted text={context.sentence} word={context.surface} />
-          <span className="muted"> — {context.bookTitle}</span>
-        </p>
-      )}
-      {term.exampleEn && <p className="muted">Beispiel: {term.exampleEn}</p>}
-      {term.mnemonic && <p className="muted">Eselsbrücke: {term.mnemonic}</p>}
-      <PastStats termId={term.id} />
-    </div>
+/** The quiz in the style chosen on this device: cards one after the other or tiles to sort. */
+export function QuizView({ bookId }: { bookId?: string }) {
+  const [style, setStyle] = useState<QuizStyle | null>(null)
+  useEffect(() => {
+    // getSettings, not useSettings: its first answer is the default and would start the card quiz
+    void getSettings().then(s => setStyle(s.quizStyle))
+  }, [])
+  if (!style) return <p className="muted">Lade …</p>
+  const change = (s: QuizStyle) => {
+    setStyle(s)
+    void setSetting('quizStyle', s)
+  }
+  const switcher = <StyleSwitch style={style} onChange={change} />
+  return style === 'tiles' ? (
+    <TileQuiz bookId={bookId} switcher={switcher} onCards={() => change('cards')} />
+  ) : (
+    <CardQuiz bookId={bookId} switcher={switcher} />
   )
 }
-
-/** "Alle Bücher" or one book; a book's quiz asks only the words saved from it. */
-function BookPicker({ bookId }: { bookId?: string }) {
-  const books = useLiveQuery(() => quizBooks(), [])
-  const allDue = useLiveQuery(() => countDue(), [], 0)
-  if (!books || (!books.length && !bookId)) return null
-  return (
-    <select
-      className="quiz-book"
-      aria-label="Buch"
-      data-testid="quiz-book"
-      value={bookId ?? ''}
-      onChange={e => navigate({ name: 'quiz', bookId: e.target.value || undefined })}
-    >
-      <option value="">Alle Bücher ({allDue} fällig)</option>
-      {books.map(b => (
-        <option key={b.bookId} value={b.bookId}>
-          {b.title} ({b.due} fällig)
-        </option>
-      ))}
-      {bookId && !books.some(b => b.bookId === bookId) && <option value={bookId}>Buch ohne Wörter</option>}
-    </select>
-  )
-}
-
-type Mode = 'due' | 'practice'
-
-interface EndInfo {
-  dueLeft: number
-  practice: number
-  nextDue: number | null
-}
-
-const fmtDate = (ms: number) => new Date(ms).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' })
 
 /**
  * Due cards first, loaded in batches until none are left; then "Weiter üben" goes on with
  * learned cards that are not due yet, batch after batch, until the user taps "Beenden".
  */
-export function QuizView({ bookId }: { bookId?: string }) {
+function CardQuiz({ bookId, switcher }: { bookId?: string; switcher: ReactNode }) {
   const [items, setItems] = useState<QuizItem[] | null>(null)
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
-  const [mode, setMode] = useState<Mode>('due')
+  const [mode, setMode] = useState<QuizMode>('due')
   const [end, setEnd] = useState<EndInfo | null>(null)
   const [round, setRound] = useState({ done: 0, correct: 0, wrong: 0 })
   const shownAt = useRef(Date.now())
@@ -171,7 +106,7 @@ export function QuizView({ bookId }: { bookId?: string }) {
 
   /** Next batch; an empty one ends the round. */
   const load = useCallback(
-    async (m: Mode, exclude?: Set<string>) => {
+    async (m: QuizMode, exclude?: Set<string>) => {
       const { newCardsPerDay } = await getSettings()
       const batch = await loadQuizSession({ limit: SESSION_SIZE, newPerDay: newCardsPerDay, bookId, extra: m === 'practice', exclude })
       setMode(m)
@@ -249,36 +184,15 @@ export function QuizView({ bookId }: { bookId?: string }) {
 
   if (!item) {
     const { done, correct, wrong } = round
-    const info = end ?? { dueLeft: 0, practice: 0, nextDue: null }
-    const nothing = !info.dueLeft && !info.practice && !done
     return (
-      <section className="quiz-done">
-        <BookPicker bookId={bookId} />
-        <h1>{done ? (info.dueLeft ? 'Pause' : 'Geschafft!') : 'Nichts fällig'}</h1>
-        {done > 0 && (
-          <p data-testid="quiz-summary">
-            {done} {done === 1 ? 'Karte' : 'Karten'} · {correct} richtig · {wrong} falsch
-          </p>
-        )}
-        {info.dueLeft > 0 ? (
-          <p className="muted">Noch {info.dueLeft} fällig.</p>
-        ) : (
-          info.nextDue && <p className="muted">Nächste Karte fällig: {fmtDate(info.nextDue)}</p>
-        )}
-        {nothing && !info.nextDue && (
-          <p className="muted">
-            {bookId ? 'Aus diesem Buch sind noch keine Wörter im Quiz.' : 'Noch keine Karten.'} Speichere beim{' '}
-            <a href={href({ name: 'library' })}>Lesen</a> ein paar Wörter.
-          </p>
-        )}
-        {info.dueLeft > 0 || info.practice > 0 ? (
-          <button className="primary" data-testid="practice" onClick={() => void load(info.dueLeft ? 'due' : 'practice')}>
-            Weiter üben
-          </button>
-        ) : (
-          <button onClick={() => void load('due')}>Erneut prüfen</button>
-        )}
-      </section>
+      <QuizEnd
+        bookId={bookId}
+        done={done}
+        summary={`${done} ${done === 1 ? 'Karte' : 'Karten'} · ${correct} richtig · ${wrong} falsch`}
+        info={end ?? { dueLeft: 0, practice: 0, nextDue: null }}
+        switcher={switcher}
+        onContinue={m => void load(m)}
+      />
     )
   }
 
@@ -287,13 +201,16 @@ export function QuizView({ bookId }: { bookId?: string }) {
     <section className="quiz" data-testid="quiz">
       <header className="page-head">
         <h1>Quiz</h1>
-        <BookPicker bookId={bookId} />
-        <span className="muted" data-testid="quiz-progress">
-          {mode === 'practice' ? 'Freies Üben' : `noch ${remaining}`} · {round.done} erledigt
-        </span>
+        {switcher}
         <button className="quiz-stop" onClick={() => void finish()} data-testid="quiz-stop">
           Beenden
         </button>
+        <div className="quiz-head-row">
+          <BookPicker bookId={bookId} />
+          <span className="muted" data-testid="quiz-progress">
+            {mode === 'practice' ? 'Freies Üben' : `noch ${remaining}`} · {round.done} erledigt
+          </span>
+        </div>
       </header>
       <div className="quiz-card">
         <Front item={item} />

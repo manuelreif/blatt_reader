@@ -13,6 +13,7 @@ import {
   saveLookup,
   setTermStatus,
   termStats,
+  undoReview,
 } from '../src/db/repo'
 import { db, STATUS_IGNORED } from '../src/db/schema'
 import { Rating, type Grade } from '../src/quiz/scheduler'
@@ -243,5 +244,50 @@ describe('quiz without end', () => {
     await recordReview(en, Rating.Hard as Grade, { now: new Date(day1.getTime() + 60_000) })
     await recordReview((await db.cards.get('estimator|cloze'))!, Rating.Good as Grade, { now: day2 })
     expect(await termStats('estimator')).toEqual({ total: 3, correct: 2, wrong: 1, days: 2, lastAt: day2.getTime() })
+  })
+})
+
+describe('tile quiz', () => {
+  const t0 = Date.now() - 10_000
+
+  it('asks only the chosen card types and counts them apart', async () => {
+    await saveLookup({ ...base, now: t0 })
+    await saveLookup({ ...base, lemma: 'variance', surface: 'variance', sentence: 'The variance was high.', cardTypes: ['cloze'], now: t0 + 1 })
+    const tiles = await loadQuizSession({ limit: 20, newPerDay: 20, types: ['en-de'] })
+    expect(tiles.map(i => i.card.id)).toEqual(['estimator|en-de'])
+    expect(await countDue(new Date(), undefined, ['en-de'])).toBe(1)
+    expect(await countDue()).toBe(3)
+    expect((await quizBooks(new Date(), ['en-de']))[0]).toMatchObject({ terms: 1, due: 1 })
+
+    await recordReview(tiles[0].card, Rating.Good as Grade, { via: 'tiles' })
+    expect(await countDue(new Date(), undefined, ['en-de'])).toBe(0)
+    expect(await countPractice(undefined, new Date(), ['en-de'])).toBe(1)
+    expect(await countPractice(undefined, new Date(), ['cloze'])).toBe(0)
+    expect(await nextDueAt(undefined, ['en-de'])).toBe((await db.cards.get('estimator|en-de'))!.due)
+    expect((await db.reviewLogs.toArray())[0].via).toBe('tiles')
+  })
+
+  it('takes an answer back: card, log and status as before, the word marked as changed', async () => {
+    await saveLookup({ ...base, cardTypes: ['en-de'], now: t0 })
+    const now = new Date()
+    // a few good answers first, so that "Falsch" lowers the status
+    for (let i = 0; i < 3; i++) {
+      const card = (await db.cards.get('estimator|en-de'))!
+      await recordReview(card, Rating.Good as Grade, { now: new Date(now.getTime() + i * 30 * 86_400_000) })
+    }
+    const before = (await db.cards.get('estimator|en-de'))!
+    const termBefore = (await db.terms.get('estimator'))!
+    const statsBefore = await termStats('estimator')
+
+    const at = new Date(now.getTime() + 200 * 86_400_000)
+    const { undo } = await recordReview(before, Rating.Again as Grade, { now: at, via: 'tiles' })
+    expect((await db.terms.get('estimator'))!.status).not.toBe(termBefore.status)
+    expect(undo.status).toBe(termBefore.status)
+
+    const later = new Date(at.getTime() + 5000)
+    await undoReview(undo, later)
+    expect(await db.cards.get('estimator|en-de')).toEqual(before)
+    expect(await termStats('estimator')).toEqual(statsBefore)
+    expect(await db.terms.get('estimator')).toMatchObject({ status: termBefore.status, updatedAt: later.getTime() })
   })
 })

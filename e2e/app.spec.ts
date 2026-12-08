@@ -1,6 +1,7 @@
 import { expect, test, type Frame, type Page, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
 
@@ -170,6 +171,134 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
   await expect(page.getByTestId('term-stats')).toContainText('3× gefragt · 2 richtig · 1 falsch · an 1 Tag')
 })
 
+/** Puts words with new cards into the app through "Sicherung einspielen" (faster than saving each in the reader). */
+async function restoreWords(page: Page, words: [string, string][], cardTypes = ['en-de']) {
+  const t0 = Date.now() - 60_000
+  const backup = {
+    app: 'vokabel-reader',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    terms: words.map(([lemma, translation], i) => ({
+      id: lemma,
+      lemma,
+      forms: [lemma],
+      translation,
+      dictSenses: [],
+      status: 1,
+      tags: [],
+      createdAt: t0 + i,
+      updatedAt: t0 + i,
+    })),
+    contexts: words.map(([lemma], i) => ({
+      termId: lemma,
+      bookId: 'b1',
+      bookTitle: 'Testbuch',
+      surface: lemma,
+      sentence: `The ${lemma} was here.`,
+      createdAt: t0 + i,
+    })),
+    cards: words.flatMap(([lemma], i) =>
+      cardTypes.map(type => ({ id: `${lemma}|${type}`, termId: lemma, type, due: t0 + i, fsrs: createEmptyCard(new Date(t0 + i)) })),
+    ),
+    reviewLogs: [],
+    settings: [],
+  }
+  await page.goto('/#/settings')
+  await page
+    .locator('input[type=file][accept*=json]')
+    .setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) })
+  await expect(page.getByText(`${words.length} Wörter eingespielt.`)).toBeVisible()
+}
+
+const center = (b: { x: number; y: number; width: number; height: number } | null) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 })
+
+test('quiz as tiles: flip, sort with a button, by dragging and with keys, take back, next round, end', async ({ page }) => {
+  await restoreWords(
+    page,
+    [
+      ['estimator', 'Schätzer'],
+      ['variance', 'Varianz'],
+      ['bias', 'Verzerrung'],
+    ],
+    ['en-de', 'cloze'],
+  )
+  await page.goto('/#/quiz')
+  await page.getByTestId('quiz-style-tiles').click()
+  // tiles ask only "Englisch → Deutsch", the cloze cards stay for the card quiz
+  const tiles = page.getByTestId('tile')
+  await expect(tiles).toHaveCount(3)
+  await expect(page.getByTestId('quiz-progress')).toHaveText('Runde 1 · 0 erledigt')
+
+  // a tap flips the tile, ✓ on its back sorts it
+  const estimator = tiles.filter({ hasText: 'estimator' })
+  await estimator.click()
+  await expect(estimator).toHaveClass(/flipped/)
+  await expect(estimator).toContainText('Schätzer')
+  await estimator.getByTestId('tile-known').click()
+  await expect(page.getByTestId('count-known')).toHaveText('1')
+  await expect(tiles).toHaveCount(2)
+
+  // dragged onto "Kenn ich nicht"
+  const from = center(await tiles.filter({ hasText: 'variance' }).boundingBox())
+  const to = center(await page.getByTestId('zone-unknown').boundingBox())
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 8 })
+  await expect(page.getByTestId('zone-unknown')).toHaveClass(/over/)
+  await page.mouse.up()
+  await expect(page.getByTestId('count-unknown')).toHaveText('1')
+  await expect(tiles).toHaveCount(1)
+  // a drag that ends on the tiles changes nothing
+  const bias = center(await tiles.filter({ hasText: 'bias' }).boundingBox())
+  await page.mouse.move(bias.x, bias.y)
+  await page.mouse.down()
+  await page.mouse.move(bias.x - 200, bias.y, { steps: 5 })
+  await page.mouse.up()
+  await expect(tiles).toHaveCount(1)
+
+  // taken back: the tile is there again
+  await page.getByTestId('tile-undo').click()
+  await expect(tiles).toHaveCount(2)
+  await expect(page.getByTestId('count-unknown')).toHaveText('0')
+  // (step by step: "estimator" could be taken back too)
+  await expect(page.getByTestId('count-known')).toHaveText('1')
+
+  // keys: ← "Kenn ich nicht", then → "Kenn ich" on the next tile
+  await tiles.filter({ hasText: 'variance' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  // the round is over; after a moment the word not known comes back
+  await expect(page.getByTestId('round-done')).toHaveText('Runde 1: 2 ✓ · 1 ✗')
+  await expect(page.getByTestId('quiz-progress')).toHaveText('Runde 2 · 3 erledigt')
+  await expect(tiles).toHaveCount(1)
+  await expect(tiles).toContainText('variance')
+
+  // ⓘ shows everything about the word
+  await tiles.first().click()
+  await tiles.first().getByTestId('tile-info').click()
+  await expect(page.getByTestId('tile-sheet')).toContainText('The variance was here.')
+  await expect(page.getByTestId('tile-sheet')).toContainText('Bisher 1× gefragt, 0 richtig')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('tile-sheet')).toHaveCount(0)
+  await tiles.first().getByTestId('tile-known').click()
+
+  await expect(page.getByText('Geschafft!')).toBeVisible()
+  await expect(page.getByTestId('quiz-summary')).toHaveText('4 Wörter · 3 gekannt · 1 nicht gekannt')
+  await expect(page.getByTestId('quiz-others')).toContainText('Noch 3 Karten anderer Art fällig')
+
+  // the style stays on this device; the cloze cards are one tap away
+  await page.reload()
+  await expect(page.getByTestId('quiz-style-tiles')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Nichts fällig')).toBeVisible()
+  await page.getByTestId('quiz-to-cards').click()
+  await expect(page.getByTestId('quiz-style-cards')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('reveal')).toBeVisible()
+
+  // the answers count in the word's statistics; the one taken back does not
+  await page.goto('/#/vocab/variance')
+  await expect(page.getByTestId('term-stats')).toContainText('2× gefragt · 1 richtig · 1 falsch')
+})
+
 test('EPUB: selecting a phrase looks up the phrase', async ({ page }) => {
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
   const frame = await bookFrame(page, 'gave up')
@@ -337,6 +466,45 @@ test.describe('touch screen', () => {
 
   test.describe('phone', () => {
     test.use({ viewport: { width: 400, height: 560 } })
+
+    test('quiz as tiles: a finger drags a tile into a zone, a tap flips one, nothing scrolls', async ({ page }) => {
+      await restoreWords(page, [
+        ['estimator', 'Schätzer'],
+        ['variance', 'Varianz'],
+      ])
+      await page.goto('/#/quiz')
+      await page.getByTestId('quiz-style-tiles').click()
+      const tiles = page.getByTestId('tile')
+      await expect(tiles).toHaveCount(2)
+      // two columns, the zones on screen
+      const [a, b] = [(await tiles.nth(0).boundingBox())!, (await tiles.nth(1).boundingBox())!]
+      expect(a.y).toBe(b.y)
+      const zone = (await page.getByTestId('zone-known').boundingBox())!
+      expect(zone.y + zone.height).toBeLessThanOrEqual(560)
+
+      const second = center(b)
+      await page.touchscreen.tap(second.x, second.y)
+      await expect(tiles.nth(1)).toHaveClass(/flipped/)
+      // ⓘ opens the sheet, and the click that follows a tap does not close it right away
+      await page.waitForTimeout(500) // (the turn of the tile: until then the box of ⓘ is skewed)
+      const info = center(await tiles.nth(1).getByTestId('tile-info').boundingBox())
+      await page.touchscreen.tap(info.x, info.y)
+      await expect(page.getByTestId('tile-sheet')).toBeVisible()
+      await page.waitForTimeout(300)
+      await expect(page.getByTestId('tile-sheet')).toBeVisible()
+      await page.getByTestId('tile-sheet').getByTitle('Schließen (Esc)').tap()
+      await expect(page.getByTestId('tile-sheet')).toHaveCount(0)
+
+      await pressAndDrag(page, center(a), center(zone), {
+        hold: 0,
+        whileDragging: async () => {
+          await expect(page.getByTestId('zone-known')).toHaveClass(/over/)
+        },
+      })
+      await expect(page.getByTestId('count-known')).toHaveText('1')
+      await expect(tiles).toHaveCount(1)
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+    })
 
     test('EPUB: the sheet goes on top for a word in the lower half, so it does not cover it', async ({ page }) => {
       await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))

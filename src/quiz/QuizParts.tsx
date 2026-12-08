@@ -1,0 +1,183 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { ReactNode } from 'react'
+import { countDue, quizBooks, termStats, type QuizItem } from '../db/repo'
+import type { CardType } from '../db/schema'
+import { href, navigate } from '../router'
+import type { QuizStyle } from '../settings/settings'
+import { Highlighted } from '../util/Highlighted'
+import { canSpeak, speak } from '../util/speech'
+
+/** Pieces both quiz styles share: the answer side, the book picker, the end screen. */
+
+/** One line on how the word did so far, shown with the answer. */
+function PastStats({ termId }: { termId: string }) {
+  const stats = useLiveQuery(() => termStats(termId), [termId])
+  if (!stats?.total) return null
+  return (
+    <p className="muted card-stats" data-testid="card-stats">
+      Bisher {stats.total}× gefragt, {stats.correct} richtig, an {stats.days} {stats.days === 1 ? 'Tag' : 'Tagen'}
+    </p>
+  )
+}
+
+/** Sentence for a cloze card: the reading context, else Claude's example sentence. */
+export function clozeSource(item: QuizItem): { sentence: string; answer: string } | null {
+  const c = item.context
+  if (c && c.sentence.toLowerCase().includes(c.surface.toLowerCase())) return { sentence: c.sentence, answer: c.surface }
+  const ex = item.term.exampleEn
+  if (ex && ex.toLowerCase().includes(item.term.lemma.toLowerCase())) return { sentence: ex, answer: item.term.lemma }
+  return null
+}
+
+export function Back({ item }: { item: QuizItem }) {
+  const { term, card, context } = item
+  const cloze = card.type === 'cloze' ? clozeSource(item) : null
+  return (
+    <div className="card-back" data-testid="card-back">
+      {card.type !== 'en-de' && (
+        <p className="card-answer">
+          {cloze ? cloze.answer : term.lemma}
+          {canSpeak() && (
+            <button className="icon" onClick={() => speak(cloze ? cloze.answer : term.lemma)} title="Vorlesen">
+              🔊
+            </button>
+          )}
+        </p>
+      )}
+      {card.type !== 'de-en' && <p className="card-answer">{term.translation}</p>}
+      {term.ipa && <p className="muted">{term.ipa}</p>}
+      {term.explanationDe && <p>{term.explanationDe}</p>}
+      {context && card.type !== 'cloze' && (
+        <p className="card-sentence">
+          <Highlighted text={context.sentence} word={context.surface} />
+          <span className="muted"> — {context.bookTitle}</span>
+        </p>
+      )}
+      {term.exampleEn && <p className="muted">Beispiel: {term.exampleEn}</p>}
+      {term.mnemonic && <p className="muted">Eselsbrücke: {term.mnemonic}</p>}
+      <PastStats termId={term.id} />
+    </div>
+  )
+}
+
+/** "Alle Bücher" or one book; a book's quiz asks only the words saved from it. */
+export function BookPicker({ bookId, types }: { bookId?: string; types?: CardType[] }) {
+  const books = useLiveQuery(() => quizBooks(new Date(), types), [types])
+  const allDue = useLiveQuery(() => countDue(new Date(), undefined, types), [types], 0)
+  if (!books || (!books.length && !bookId)) return null
+  return (
+    <select
+      className="quiz-book"
+      aria-label="Buch"
+      data-testid="quiz-book"
+      value={bookId ?? ''}
+      onChange={e => navigate({ name: 'quiz', bookId: e.target.value || undefined })}
+    >
+      <option value="">Alle Bücher ({allDue} fällig)</option>
+      {books.map(b => (
+        <option key={b.bookId} value={b.bookId}>
+          {b.title} ({b.due} fällig)
+        </option>
+      ))}
+      {bookId && !books.some(b => b.bookId === bookId) && <option value={bookId}>Buch ohne Wörter</option>}
+    </select>
+  )
+}
+
+/** "Karten" (one after the other) or "Kacheln" (sort a few at once); remembered per device. */
+export function StyleSwitch({ style, onChange }: { style: QuizStyle; onChange: (s: QuizStyle) => void }) {
+  const options: [QuizStyle, string][] = [
+    ['cards', 'Karten'],
+    ['tiles', 'Kacheln'],
+  ]
+  return (
+    <div className="chips quiz-style" role="group" aria-label="Quiz-Art">
+      {options.map(([s, label]) => (
+        <button key={s} className="chip" aria-pressed={style === s} onClick={() => onChange(s)} data-testid={`quiz-style-${s}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export type QuizMode = 'due' | 'practice'
+
+export interface EndInfo {
+  dueLeft: number
+  practice: number
+  nextDue: number | null
+  /** due cards the tile quiz does not ask (cloze, Deutsch → Englisch) */
+  others?: number
+}
+
+const fmtDate = (ms: number) => new Date(ms).toLocaleString('de-AT', { dateStyle: 'medium', timeStyle: 'short' })
+
+/** "Geschafft!", "Pause" or "Nichts fällig", the round's tally and how to go on. */
+export function QuizEnd({
+  bookId,
+  types,
+  done,
+  summary,
+  info,
+  switcher,
+  onContinue,
+  onCards,
+}: {
+  bookId?: string
+  types?: CardType[]
+  /** answers in this quiz so far */
+  done: number
+  summary: string
+  info: EndInfo
+  switcher: ReactNode
+  onContinue: (m: QuizMode) => void
+  /** the tile quiz: go on with the cards it does not ask */
+  onCards?: () => void
+}) {
+  const others = info.others ?? 0
+  const nothing = !info.dueLeft && !info.practice && !done && !others
+  return (
+    <section className="quiz-done">
+      {switcher}
+      <BookPicker bookId={bookId} types={types} />
+      <h1>{done ? (info.dueLeft ? 'Pause' : 'Geschafft!') : 'Nichts fällig'}</h1>
+      {done > 0 && <p data-testid="quiz-summary">{summary}</p>}
+      {info.dueLeft > 0 ? (
+        <p className="muted">Noch {info.dueLeft} fällig.</p>
+      ) : (
+        info.nextDue && <p className="muted">Nächste Karte fällig: {fmtDate(info.nextDue)}</p>
+      )}
+      {others > 0 && (
+        <p className="muted" data-testid="quiz-others">
+          Noch {others} {others === 1 ? 'Karte' : 'Karten'} anderer Art fällig (Lückentext, Deutsch → Englisch); die gibt es nur
+          als Karten.
+        </p>
+      )}
+      {nothing && !info.nextDue && (
+        <p className="muted">
+          {types
+            ? 'Kacheln fragen Karten „Englisch → Deutsch“, davon gibt es hier noch keine.'
+            : bookId
+              ? 'Aus diesem Buch sind noch keine Wörter im Quiz.'
+              : 'Noch keine Karten.'}{' '}
+          Speichere beim <a href={href({ name: 'library' })}>Lesen</a> ein paar Wörter.
+        </p>
+      )}
+      <div className="quiz-done-actions">
+        {info.dueLeft > 0 || info.practice > 0 ? (
+          <button className="primary" data-testid="practice" onClick={() => onContinue(info.dueLeft ? 'due' : 'practice')}>
+            Weiter üben
+          </button>
+        ) : (
+          !others && <button onClick={() => onContinue('due')}>Erneut prüfen</button>
+        )}
+        {others > 0 && onCards && (
+          <button className={info.dueLeft || info.practice ? '' : 'primary'} onClick={onCards} data-testid="quiz-to-cards">
+            Im Karten-Modus weiter
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}

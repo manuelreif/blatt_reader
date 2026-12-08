@@ -7,6 +7,7 @@ import {
   type CardType,
   type Context,
   type DictSense,
+  type ReviewLogRow,
   type Term,
 } from './schema'
 import { newCard, review, statusFromStability } from '../quiz/scheduler'
@@ -182,6 +183,11 @@ function isNewCard(c: CardRow) {
   return c.fsrs.state === 0
 }
 
+/** Cards a quiz may ask: not suspended, of a word from the book (`terms`) and of one of `types`, if given. */
+function inQuiz(terms: Set<string> | null, types?: CardType[]) {
+  return (c: CardRow) => !c.suspended && (!terms || terms.has(c.termId)) && (!types || types.includes(c.type))
+}
+
 /** Ids of the words saved with at least one reading context from this book. */
 export async function termIdsForBook(bookId: string): Promise<Set<string>> {
   const ids = new Set<string>()
@@ -221,12 +227,16 @@ export interface QuizBook {
   due: number
 }
 
-/** Books with words in the quiz, for the per-book quiz. A word read in two books counts for both. */
-export async function quizBooks(now = new Date()): Promise<QuizBook[]> {
+/**
+ * Books with words in the quiz, for the per-book quiz. A word read in two books counts for both.
+ * With `types` only cards of these types count (the tile quiz asks only "Englisch → Deutsch").
+ */
+export async function quizBooks(now = new Date(), types?: CardType[]): Promise<QuizBook[]> {
   const active = new Set<string>()
   const dueByTerm = new Map<string, number>()
+  const asked = inQuiz(null, types)
   await db.cards.each(c => {
-    if (c.suspended) return
+    if (!asked(c)) return
     active.add(c.termId)
     if (c.due <= now.getTime()) dueByTerm.set(c.termId, (dueByTerm.get(c.termId) ?? 0) + 1)
   })
@@ -244,38 +254,31 @@ export async function quizBooks(now = new Date()): Promise<QuizBook[]> {
   return out
 }
 
-async function dueCards(now: Date, bookId?: string): Promise<CardRow[]> {
-  const terms = bookId ? await termIdsForBook(bookId) : null
-  return db.cards
-    .where('due')
-    .belowOrEqual(now.getTime())
-    .filter(c => !c.suspended && (!terms || terms.has(c.termId)))
-    .sortBy('due')
+async function dueCards(now: Date, bookId?: string, types?: CardType[]): Promise<CardRow[]> {
+  const asked = inQuiz(bookId ? await termIdsForBook(bookId) : null, types)
+  return db.cards.where('due').belowOrEqual(now.getTime()).filter(asked).sortBy('due')
 }
 
-/** When the next card (of this book, if given) is due; null if there is none. */
-export async function nextDueAt(bookId?: string): Promise<number | null> {
-  const terms = bookId ? await termIdsForBook(bookId) : null
-  const first = await db.cards
-    .orderBy('due')
-    .filter(c => !c.suspended && (!terms || terms.has(c.termId)))
-    .first()
+/** When the next card (of this book and these types, if given) is due; null if there is none. */
+export async function nextDueAt(bookId?: string, types?: CardType[]): Promise<number | null> {
+  const asked = inQuiz(bookId ? await termIdsForBook(bookId) : null, types)
+  const first = await db.cards.orderBy('due').filter(asked).first()
   return first?.due ?? null
 }
 
 /** Learned cards (not new, not suspended) that are not due yet: what "Weiter üben" asks. */
-async function practiceCards(now: Date, bookId?: string): Promise<CardRow[]> {
-  const terms = bookId ? await termIdsForBook(bookId) : null
+async function practiceCards(now: Date, bookId?: string, types?: CardType[]): Promise<CardRow[]> {
+  const asked = inQuiz(bookId ? await termIdsForBook(bookId) : null, types)
   return db.cards
     .where('due')
     .above(now.getTime())
-    .filter(c => !c.suspended && !isNewCard(c) && (!terms || terms.has(c.termId)))
+    .filter(c => asked(c) && !isNewCard(c))
     .sortBy('due')
 }
 
 /** Number of cards "Weiter üben" could ask right now. */
-export async function countPractice(bookId?: string, now = new Date()): Promise<number> {
-  return (await practiceCards(now, bookId)).length
+export async function countPractice(bookId?: string, now = new Date(), types?: CardType[]): Promise<number> {
+  return (await practiceCards(now, bookId, types)).length
 }
 
 /**
@@ -283,6 +286,7 @@ export async function countPractice(bookId?: string, now = new Date()): Promise<
  * from that book; the learning state and the daily limit for new cards stay shared.
  * With `extra` ("Weiter üben") the rest up to `limit` are learned cards that are not due yet,
  * the ones due soonest (most likely forgotten) first, skipping `exclude` unless nothing else is left.
+ * With `types` only cards of these types (the tile quiz: "Englisch → Deutsch").
  */
 export async function loadQuizSession(opts: {
   limit: number
@@ -291,9 +295,10 @@ export async function loadQuizSession(opts: {
   now?: Date
   extra?: boolean
   exclude?: Set<string>
+  types?: CardType[]
 }): Promise<QuizItem[]> {
   const now = opts.now ?? new Date()
-  const due = await dueCards(now, opts.bookId)
+  const due = await dueCards(now, opts.bookId, opts.types)
   const startOfDay = new Date(now)
   startOfDay.setHours(0, 0, 0, 0)
   const newToday = await db.reviewLogs
@@ -306,7 +311,7 @@ export async function loadQuizSession(opts: {
   const fresh = due.filter(isNewCard).slice(0, newBudget)
   const cards = [...reviews, ...fresh].slice(0, opts.limit)
   if (opts.extra && cards.length < opts.limit) {
-    const pool = await practiceCards(now, opts.bookId)
+    const pool = await practiceCards(now, opts.bookId, opts.types)
     const exclude = opts.exclude
     const others = exclude ? pool.filter(c => !exclude.has(c.id)) : pool
     cards.push(...(others.length ? others : pool).slice(0, opts.limit - cards.length))
@@ -337,13 +342,9 @@ function spreadSiblings(items: QuizItem[]): QuizItem[] {
   return out
 }
 
-export async function countDue(now = new Date(), bookId?: string): Promise<number> {
-  const terms = bookId ? await termIdsForBook(bookId) : null
-  return db.cards
-    .where('due')
-    .belowOrEqual(now.getTime())
-    .filter(c => !c.suspended && (!terms || terms.has(c.termId)))
-    .count()
+export async function countDue(now = new Date(), bookId?: string, types?: CardType[]): Promise<number> {
+  const asked = inQuiz(bookId ? await termIdsForBook(bookId) : null, types)
+  return db.cards.where('due').belowOrEqual(now.getTime()).filter(asked).count()
 }
 
 /** Quiz statistics of one word over all its cards. */
@@ -351,13 +352,27 @@ export async function termStats(termId: string): Promise<TermStats> {
   return summarizeReviews(await db.reviewLogs.where('termId').equals(termId).toArray())
 }
 
+/** What `undoReview` needs to take an answer back. */
+export interface ReviewUndo {
+  /** the card as it was before the answer */
+  card: CardRow
+  logId: number
+  /** the word's status before the answer, if the answer changed it */
+  status?: number
+}
+
 /** Applies a rating, logs it and updates the word's learning status. */
-export async function recordReview(card: CardRow, rating: Grade, opts: { now?: Date; answerMs?: number } = {}) {
+export async function recordReview(
+  card: CardRow,
+  rating: Grade,
+  opts: { now?: Date; answerMs?: number; via?: ReviewLogRow['via'] } = {},
+) {
   const now = opts.now ?? new Date()
   const { next, log } = review(card.fsrs, rating, now)
-  await db.transaction('rw', db.cards, db.reviewLogs, db.terms, async () => {
+  const undo = await db.transaction('rw', db.cards, db.reviewLogs, db.terms, async (): Promise<ReviewUndo> => {
+    const before = (await db.cards.get(card.id)) ?? card
     await db.cards.update(card.id, { fsrs: next, due: next.due.getTime() })
-    await db.reviewLogs.add({
+    const logId = await db.reviewLogs.add({
       cardId: card.id,
       termId: card.termId,
       cardType: card.type,
@@ -368,14 +383,37 @@ export async function recordReview(card: CardRow, rating: Grade, opts: { now?: D
       stability: next.stability,
       difficulty: next.difficulty,
       answerMs: opts.answerMs,
+      ...(opts.via ? { via: opts.via } : {}),
     })
+    // ++id: the key is always set
+    const undo: ReviewUndo = { card: before, logId: logId as number }
     const term = await db.terms.get(card.termId)
     if (term && term.status !== STATUS_IGNORED) {
       const siblings = await db.cards.where('termId').equals(card.termId).toArray()
       const minStability = Math.min(...siblings.map(c => (c.id === card.id ? next.stability : c.fsrs.stability)))
+      const status = statusFromStability(minStability)
+      if (status !== term.status) undo.status = term.status
       // updatedAt: a sync between devices keeps the word that was reviewed last
-      await db.terms.update(card.termId, { status: statusFromStability(minStability), updatedAt: now.getTime() })
+      await db.terms.update(card.termId, { status, updatedAt: now.getTime() })
     }
+    return undo
   })
-  return next
+  return { next, undo }
+}
+
+/**
+ * Takes an answer back (the tile quiz's "Rückgängig"): the card's learning state, the log entry
+ * and the word's status return to how they were. Only before the next Drive sync, which would
+ * otherwise bring the answer back from the other side.
+ */
+export async function undoReview(u: ReviewUndo, now = new Date()) {
+  await db.transaction('rw', db.cards, db.reviewLogs, db.terms, async () => {
+    await db.cards.put(u.card)
+    await db.reviewLogs.delete(u.logId)
+    const term = await db.terms.get(u.card.termId)
+    if (!term) return
+    const status = u.status !== undefined && term.status !== STATUS_IGNORED ? { status: u.status } : {}
+    // updatedAt: the word changed (again), the sync has to see that
+    await db.terms.update(term.id, { ...status, updatedAt: now.getTime() })
+  })
 }

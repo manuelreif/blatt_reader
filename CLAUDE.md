@@ -55,7 +55,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Claude-Anreicherung | `src/enrich/` (`templates.ts`, `importResponse.ts`, `apply.ts`), optional Gemini `gemini.ts` |
 | Sicherung/Merge | `src/vocab/export.ts` (`backupJson`, `mergeBackup`) |
 | Google Drive | `src/drive/` (`googleAuth.ts`, `driveApi.ts`, `driveSync.ts`, `syncBooks.ts`, `syncVocab.ts`) |
-| Quiz | `src/quiz/scheduler.ts` (ts-fsrs) |
+| Quiz | `src/quiz/scheduler.ts` (ts-fsrs), `QuizView.tsx` (Weiche Karten/Kacheln), `TileQuiz.tsx` + `tiles.ts`, `QuizParts.tsx` |
 | Einstellungen | `src/settings/settings.ts` (`db.settings`) |
 | Logo | `images/*.svg` → `scripts/make-icons.mjs` → `src/brand/logoPaths.ts` (generiert), `src/brand/Logo.tsx` |
 

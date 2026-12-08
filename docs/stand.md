@@ -101,6 +101,17 @@ Tageslimit, freie Antworten zählen für FSRS. Statistik pro Wort (gefragt, rich
 zuletzt) im Wortdetail und kurz auf der Rückseite der Karte, berechnet aus `reviewLogs`, also ohne Schema-Update
 und automatisch mit Sicherung und Drive-Abgleich. Geprüft: Unit, E2E (Dev und Preview), Screenshot bei 400 px.
 
+**Neu (08.12.2026):** Quiz als **Kacheln**, Umschalter „Karten | Kacheln“ oben im Quiz (pro Gerät gemerkt). Die
+fälligen Wörter einer Runde liegen als Kacheln da (8 am Handy, 12 am Desktop, ohne Scrollen). Antippen dreht eine
+Kachel um (Übersetzung, IPA, ✗ ⓘ ✓), Ziehen sortiert sie in „Kenn ich nicht“ (= Falsch) oder „Kenn ich“
+(= Richtig, schnell). Das zählt sofort für FSRS und die Statistik pro Wort. „↶“ nimmt schrittweise bis zum
+Rundenanfang zurück. Die nächste Runde startet von selbst, mit den nicht gekannten Wörtern und neuen. Nur Karten
+„Englisch → Deutsch“; fällige Lückentext-Karten nennt der Endbildschirm („Im Karten-Modus weiter“). Tastatur:
+Leertaste, ←/→ (oder 1/3), Strg+Z. Geprüft: Unit (Ziehlogik, Zonen, Runden, Typfilter, Zurücknehmen), E2E Dev
+und Preview (Maus, Knöpfe, Tasten, Zurücknehmen, Rundenwechsel, Endbildschirm; Finger-Ziehen per CDP-Touch bei
+400 × 560), Screenshots bei 400 px hell und dunkel und am Desktop. **Mit echtem Daumen am Handy noch nicht
+probiert.**
+
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:
 - [ ] Nach dem Anmelden erscheint „App installieren“ (leere Bibliothek bzw. Einstellungen → App) und öffnet
@@ -119,6 +130,9 @@ und automatisch mit Sicherung und Drive-Abgleich. Geprüft: Unit, E2E (Dev und P
       verdeckt das Popup nicht
 - [ ] Quiz: drei Antwortknöpfe passen nebeneinander, nach „Geschafft!“ geht „Weiter üben“ beliebig lange,
       „Beenden“ zeigt die Bilanz; Statistik im Wortdetail stimmt und kommt per Abgleich auf das andere Gerät
+- [ ] Kacheln: 8 Kacheln und beide Zonen ohne Scrollen; Antippen dreht um, Ziehen mit dem Daumen in eine Zone
+      (auch auf einer umgedrehten Kachel, auch auf ✗ ⓘ ✓ angefasst), die Seite scrollt dabei nicht; „↶“; die
+      nächste Runde kommt von selbst; kein Kontextmenü und keine Textauswahl beim Gedrückthalten
 - [ ] Reader-Leiste läuft nicht über den Rand
 - [ ] Nach einem Deploy: App aus dem Hintergrund zurückholen → lädt kurz neu und zeigt die neue Version
 - [ ] Lesemodus: Blättern per Tippen links/rechts

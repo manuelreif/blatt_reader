@@ -6,6 +6,8 @@ import { DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
 /** when DeepL is asked without a tap on "+ DeepL" (cached translations always show) */
 export type DeeplMode = 'manual' | 'fallback' | 'always'
 
+export type QuizStyle = 'cards' | 'tiles'
+
 export interface AppSettings {
   /** sent as X-App-Token to /api/translate */
   appToken: string
@@ -31,6 +33,8 @@ export interface AppSettings {
   highlightColor: HighlightColor
   /** library filter by origin (src/library/groups.ts): folder id, 'other' or '' = all books (per device) */
   libraryFilter: string
+  /** quiz one card after the other or as tiles to sort (per device) */
+  quizStyle: QuizStyle
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -47,15 +51,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
   readerMode: 'translate',
   highlightColor: 'yellow',
   libraryFilter: '',
+  quizStyle: 'cards',
 }
 
 /**
  * Rows in db.settings that belong to this device only: never part of a backup and
  * never overwritten by one (open enrichment batch, Google Drive connection, reader mode:
  * reading on the tablet, translating on the desktop is fine; own DeepL and Gemini keys: secrets,
- * never written to a backup file or Google Drive; library filter: what this device shows).
+ * never written to a backup file or Google Drive; library filter and quiz style: what this device shows).
  */
-export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set(['enrichBatch', 'drive', 'readerMode', 'deeplKey', 'geminiKey', 'libraryFilter'])
+export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
+  'enrichBatch',
+  'drive',
+  'readerMode',
+  'deeplKey',
+  'geminiKey',
+  'libraryFilter',
+  'quizStyle',
+])
 
 export async function getSettings(): Promise<AppSettings> {
   const rows = await db.settings.toArray()

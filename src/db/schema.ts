@@ -97,6 +97,8 @@ export interface ReviewLogRow {
   difficulty: number
   /** time from showing the card to rating it */
   answerMs?: number
+  /** where the answer came from, if not the card quiz (not indexed) */
+  via?: 'tiles'
 }
 
 export interface TranslationCacheRow {
