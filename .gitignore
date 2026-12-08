@@ -1,9 +1,13 @@
 node_modules/
 dist/
+dist-public/
 dev-dist/
 .cache/
 .env
 .env.local
+# per-edition settings (.env.public: Impressum, public Google IDs) and deploy targets stay local
+.env.*
+!.env.example
 .dev.vars
 public/dict/
 test-results/

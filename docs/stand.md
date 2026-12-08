@@ -120,6 +120,21 @@ einmal mit und werden überschrieben, Übersetzung per vorbelegtem Haken. Multip
 Geprüft: Unit, E2E Dev, Screenshot bei 400 px. **Noch offen:** echter Durchgang mit ~200 Wörtern in claude.ai
 (passt die Antwort in eine Nachricht, sonst Korrektur-Prompt für den Rest; bei Gemini Ausgabelimit).
 
+**Öffentliche Ausgabe (Branch `oeffentliche-version`, ab 08.12.2026, noch nicht gemergt und nicht deployt):** Aus
+demselben Code entstehen zwei Ausgaben, die private (wie bisher) und eine öffentliche für alle (eigene Domain, ohne
+Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und Begründungen in
+`docs/veroeffentlichen.md`. Schritte:
+- [x] Grundgerüst: `src/edition.ts`, `npm run build:public` → `dist-public/`, `_routes.json` (öffentlich: Functions nur
+      für `/api/*`) und `_headers` je Ausgabe, `npm run deploy` mit Schutzprüfungen, E2E mit `E2E_EDITION=public`.
+      Geprüft: Unit, E2E privat (Dev + Preview) und öffentlich (Dev + Preview: ohne Passwort, Proxy verlangt eigenen
+      Key, Drive ausgeblendet), Probelauf des Deploy-Skripts (Abbruch auf Branch, Überspringen ohne Projektnamen,
+      Build ohne Test-ID). Private Client-ID landet nicht in `dist-public/` (per `grep` geprüft).
+- [ ] DeepL öffentlich nur mit eigenem Key (Origin-Prüfung, Oberfläche ohne Entwicklertexte)
+- [ ] Key-Hilfen (DeepL, Gemini) mit Anleitung und Links, Einrichtungs-Assistent beim ersten Start
+- [ ] Manifest (`id`, `screenshots`), rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
+- [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung
+- [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten
+
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:
 - [ ] Nach dem Anmelden erscheint „App installieren“ (leere Bibliothek bzw. Einstellungen → App) und öffnet

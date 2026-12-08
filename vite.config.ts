@@ -5,7 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { authGate, type AuthEnv } from './server/auth.ts'
 import { memoryAttemptStore } from './server/loginLimit.ts'
+import { headersFile, routesJson } from './server/pagesConfig.ts'
 import { handleTranslate, type TranslateEnv } from './server/translate.ts'
+import { parseEdition, type Edition } from './src/edition.ts'
 
 const readBody = async (req: IncomingMessage) => {
   const chunks: Buffer[] = []
@@ -85,6 +87,17 @@ const CSP = [
   "base-uri 'self'",
 ].join('; ')
 
+// Cloudflare Pages files that differ per edition (server/pagesConfig.ts), written into the build output.
+const pagesFilesPlugin = (edition: Edition): Plugin => ({
+  name: 'pages-files',
+  apply: 'build',
+  generateBundle() {
+    const routes = routesJson(edition)
+    if (routes) this.emitFile({ type: 'asset', fileName: '_routes.json', source: routes })
+    this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(edition) })
+  },
+})
+
 const cspPlugin = (): Plugin => ({
   name: 'csp-meta',
   apply: 'build',
@@ -95,19 +108,37 @@ const cspPlugin = (): Plugin => ({
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  // `--mode public` builds the public edition (src/edition.ts); VITE_EDITION=public does the same for the dev server
+  const edition = parseEdition(mode === 'public' ? 'public' : env.VITE_EDITION)
+  const isPublic = edition === 'public'
   return {
+    define: {
+      'import.meta.env.VITE_EDITION': JSON.stringify(edition),
+      // The public edition has its own Google Cloud project (only the scope drive.file, see
+      // docs/veroeffentlichen.md). Its IDs live under VITE_PUBLIC_*, so the private client ID from .env
+      // never ends up in the public build; the app itself only reads VITE_GOOGLE_CLIENT_ID.
+      ...(isPublic ? { 'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? '') } : {}),
+    },
+    // two editions side by side: `vite preview --mode public` serves dist-public
+    build: { outDir: isPublic ? 'dist-public' : 'dist' },
     plugins: [
       react(),
-      devServerApi({
-        DEEPL_API_KEY: env.DEEPL_API_KEY,
-        APP_TOKEN: env.APP_TOKEN,
-        DEEPL_API_URL: env.DEEPL_API_URL,
-        DEEPL_REQUIRE_OWN_KEY: env.DEEPL_REQUIRE_OWN_KEY,
-        APP_PASSWORD: env.APP_PASSWORD,
-        // counts failed logins while the server runs (Cloudflare: KV binding)
-        LOGIN_ATTEMPTS: memoryAttemptStore(),
-      }),
+      devServerApi(
+        isPublic
+          ? // the public edition as it runs on Cloudflare: no password, no server key, every device brings its own
+            { DEEPL_API_URL: env.DEEPL_API_URL, DEEPL_REQUIRE_OWN_KEY: '1' }
+          : {
+              DEEPL_API_KEY: env.DEEPL_API_KEY,
+              APP_TOKEN: env.APP_TOKEN,
+              DEEPL_API_URL: env.DEEPL_API_URL,
+              DEEPL_REQUIRE_OWN_KEY: env.DEEPL_REQUIRE_OWN_KEY,
+              APP_PASSWORD: env.APP_PASSWORD,
+              // counts failed logins while the server runs (Cloudflare: KV binding)
+              LOGIN_ATTEMPTS: memoryAttemptStore(),
+            },
+      ),
       cspPlugin(),
+      pagesFilesPlugin(edition),
       VitePWA({
         registerType: 'autoUpdate',
         // registered by src/pwa/update.ts, which also reloads into a new version

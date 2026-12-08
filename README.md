@@ -36,6 +36,19 @@ Wörterbuch. Den Key bekommst du unter <https://www.deepl.com/pro-api> (Plan „
 Über plain http gibt es keine Installation als App und keinen Zugriff auf die Zwischenablage;
 dafür die Online-Variante unten nehmen.
 
+## Zwei Ausgaben: privat und öffentlich
+
+Aus demselben Code entstehen zwei Ausgaben, jede als eigenes Cloudflare-Projekt:
+
+- **privat** (`npm run build` → `dist/`): mit Passwort, DeepL-Key des Servers und automatischem
+  Drive-Ordnerabgleich. Das ist die Ausgabe, die dieser Abschnitt und die folgenden beschreiben.
+- **öffentlich** (`npm run build:public` → `dist-public/`): für alle, auf einer eigenen Domain, ohne Passwort;
+  jedes Gerät bringt seinen eigenen DeepL-/Gemini-Key mit, Drive nur über Googles Auswahlfenster.
+
+`npm run deploy` baut beide und lädt sie hoch. Warum das so ist und wie man die öffentliche Ausgabe Schritt für
+Schritt einrichtet: [`docs/veroeffentlichen.md`](docs/veroeffentlichen.md). Im Code unterscheidet
+`src/edition.ts` die Ausgaben.
+
 ## Online stellen (Cloudflare Pages, kostenlos)
 
 DeepL blockiert Aufrufe direkt aus dem Browser. Darum läuft `/api/translate` als kleine
@@ -58,13 +71,17 @@ Den KV-Namespace dann im Cloudflare-Dashboard ans Projekt binden: **Workers & Pa
 Einstellungen → Bindungen → Hinzufügen → KV-Namespace**, Variablenname `LOGIN_ATTEMPTS`, Namespace
 `LOGIN_ATTEMPTS`. Ohne diese Bindung läuft alles, nur ohne Begrenzung der Anmeldeversuche.
 
-Danach bei jedem neuen Stand:
+Den Projektnamen in `.env` eintragen (`CF_PAGES_PROJECT_PRIVATE=<projekt>`, siehe `.env.example`). Danach bei
+jedem neuen Stand, auf `main` und mit allem committet:
 
 ```bash
-npm run build:dict && npm run build      # build:dict nur beim ersten Mal bzw. nach neuem Ding
-npx wrangler pages deploy dist --project-name <projekt> --branch main
+npm run build:dict        # nur beim ersten Mal bzw. nach neuem Ding
+npm run deploy:private    # baut frisch und lädt hoch; `npm run deploy` macht zusätzlich die öffentliche Ausgabe
 ```
 
+Das Skript `scripts/deploy.mjs` ruft `npx wrangler pages deploy dist --project-name <projekt> --branch main` auf
+und prüft vorher Branch, Arbeitsstand, Wörterbuch und dass keine Test-Client-ID im Build steckt
+(Einzelheiten: [`docs/veroeffentlichen.md`](docs/veroeffentlichen.md#5-hochladen-im-alltag)).
 `wrangler pages deploy` im Projektordner lädt den Ordner `functions/` automatisch mit hoch. Ein
 geändertes Secret gilt erst ab dem nächsten Deploy.
 
@@ -238,6 +255,8 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
 npm test                          # Unit-Tests (Vitest)
 npm run e2e                       # End-to-End gegen den Dev-Server (Playwright, Test-EPUB/-PDF werden erzeugt)
 npm run build && E2E_PREVIEW=1 npm run e2e   # dasselbe gegen den Produktions-Build, inkl. CSP- und Passwort-Test
+E2E_EDITION=public npm run e2e    # öffentliche Ausgabe (e2e/public.spec.ts), Dev-Server auf Port 5180
+npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dasselbe gegen dist-public/ (Port 4180)
 ```
 
 Einmalig vorher: `npx playwright install chromium`.
@@ -286,6 +305,9 @@ Sicherungen passen. Ein schon angelegter Drive-Ordner „Vokabel-Reader“ wird 
 ## Aufbau
 
 ```
+src/edition.ts               private oder öffentliche Ausgabe: alle Schalter, die sich unterscheiden
+server/pagesConfig.ts        _routes.json und _headers je Ausgabe (schreibt vite.config.ts in den Build)
+scripts/deploy.mjs           npm run deploy: beide Ausgaben bauen, prüfen, hochladen
 functions/_middleware.ts     Passwortschutz → server/auth.ts + loginLimit.ts (auch im Vite-Dev-/Preview-Server)
 functions/api/translate.ts   Cloudflare Pages Function → server/translate.ts (auch im Vite-Dev-Server)
 scripts/build-dictionary.mjs Ding → public/dict/en-de/<shard>.json

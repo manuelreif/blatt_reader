@@ -17,6 +17,35 @@ nach Änderungen hier nachtragen.
   Anmeldeseite, Fuß der Einstellungen, README. Wasserzeichen = `.app::before` (CSS-Maske, Farbe `--watermark`),
   bewusst nicht im Reader, damit der Buchtext ruhig bleibt. Die Anmeldeseite (`server/auth.ts`) bringt ihre
   Farben selbst mit; Palette dort mitziehen.
+- **Zwei Ausgaben** (`src/edition.ts`, Anleitung und Begründungen in `docs/veroeffentlichen.md`): `private` (Besitzer,
+  Passwort, Server-DeepL-Key, Drive-Ordnerabgleich) und `public` (alle, eigene Domain, eigene Keys pro Gerät,
+  Drive nur über Googles Picker). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
+  build:public`, Ausgabe `dist-public/`); `vite.config.ts` macht aus dem Modus per `define`
+  `import.meta.env.VITE_EDITION` (für den Dev-Server geht auch `VITE_EDITION=public`). Der Code fragt nur
+  `features` ab (`driveMode`, `serverDeeplKey`, `appTokenField`, `onboarding`, `passwordGate`), nie den Namen der
+  Ausgabe, damit sich eine Funktion an einer Stelle umhängen lässt. `featuresFor()` ist rein und getestet
+  (`tests/edition.test.ts`).
+  - **Google-IDs:** Die öffentliche Ausgabe hat ein eigenes Google-Cloud-Projekt (nur `drive.file`). Ihre IDs heißen
+    `VITE_PUBLIC_GOOGLE_*`; `vite.config.ts` setzt sie im öffentlichen Build an die Stelle von `VITE_GOOGLE_*`
+    (`define`). Grund: `--mode public` lädt `.env` mit, und sonst stünde die private Client-ID im öffentlichen
+    Bundle. Die App liest weiter nur `VITE_GOOGLE_CLIENT_ID`.
+  - **Dev-/Preview-Server** der öffentlichen Ausgabe verhalten sich wie Cloudflare dort: kein `APP_PASSWORD`,
+    kein Server-Key, `DEEPL_REQUIRE_OWN_KEY=1` (fest in `vite.config.ts`, egal was in `.env` steht).
+  - **Cloudflare-Dateien:** Das Plugin `pages-files` (`vite.config.ts`) schreibt beim Build `_headers` und in der
+    öffentlichen Ausgabe `_routes.json` (`server/pagesConfig.ts`). Ohne `_routes.json` ruft Pages für *jede*
+    Anfrage die Middleware auf, und jeder Aufruf zählt gegen 100.000 Function-Requests pro Tag (Free-Plan);
+    statische Dateien sind dagegen kostenlos und unbegrenzt. Die private Ausgabe braucht die Middleware überall
+    (Passwort), die öffentliche nur für `/api/*` und Seiten, die der Server erzeugt. `_headers` setzt `nosniff`,
+    `Referrer-Policy`, `Permissions-Policy` und `frame-ancestors 'self'` (geht nur als Header, nicht im
+    CSP-`<meta>`; `'self'` lässt foliates `blob:`-Frames zu), privat dazu `X-Robots-Tag: noindex`. Pages wendet
+    `_headers` nur auf statische Antworten an, nicht auf Antworten von Functions.
+  - **Deploy:** `scripts/deploy.mjs` (`npm run deploy`, `deploy:private`, `deploy:public`, `-- --dry-run`). Liest
+    nur die Projektnamen aus `.env` (`CF_PAGES_PROJECT_*`, per `util.parseEnv`, nicht in die Umgebung des Builds,
+    sonst hätten sie Vorrang vor `.env.public`), wirft `VITE_*` der aufrufenden Shell weg, baut frisch, bricht ab
+    bei anderem Branch als `main`, uncommitteten Änderungen, fehlendem Wörterbuch oder der E2E-Test-Client-ID im
+    Build.
+  - **E2E:** `E2E_EDITION=public` → `e2e/public.spec.ts` statt `app.spec.ts` (`testIgnore`), Dev-Server mit
+    `--mode public` auf Port 5180 bzw. Preview 4180, damit nie ein laufender privater Server wiederverwendet wird.
 - **Name:** sichtbar überall „Blatt-Reader“. Interne Kennungen heißen absichtlich weiter `vokabel-reader`:
   DB-Name, `app` in Sicherungen, Sync-Datei `vokabel-reader-sync.json`, `appProperties.vokabelReader`,
   verstecktes Benutzerfeld der Anmeldeseite (Passwortmanager). Nicht umbenennen, sonst passen alte Daten nicht mehr.
@@ -176,7 +205,8 @@ nach Änderungen hier nachtragen.
   `bookProgress`), `mergeBackup` (neueres `updatedAt` gewinnt, Karte mit späterem `last_review` gewinnt,
   Kontexte/Reviews vereinigt, Grabstein neuer als `updatedAt` → Wort samt Zeilen weg, `suspended` folgt dem
   Status, Lesefortschritt nach `progressAt`). Auch „Sicherung einspielen“ läuft über `mergeBackup`.
-- **Google Drive** (`src/drive/`, optional, nur mit `VITE_GOOGLE_CLIENT_ID` beim Build):
+- **Google Drive** (`src/drive/`, optional, nur mit `VITE_GOOGLE_CLIENT_ID` beim Build; in der öffentlichen Ausgabe
+  vorerst ausgeblendet, `driveConfigured()` verlangt `features.driveMode === 'folders'`):
   - `googleAuth.ts`: Google Identity Services, Token-Modell, nur im Browser, kein Secret. Scopes
     `drive.readonly` + `drive.file`. Token ca. 1 h in `localStorage` (`vr_google_token`), ein neues braucht
     eine Nutzergeste (Popup).

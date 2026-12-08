@@ -3,6 +3,8 @@
 // needs a user gesture (it opens a popup), so background syncs only run while the
 // last token is still valid (see driveSync.ts).
 
+import { features } from '../edition'
+
 export const GIS_URL = 'https://accounts.google.com/gsi/client'
 
 /** read the books folder, write only files the app created itself (no permission to delete anything) */
@@ -45,8 +47,12 @@ export class DriveAuthError extends Error {}
 
 export const googleClientId = (): string => (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim()
 
-/** false: the build has no VITE_GOOGLE_CLIENT_ID, the Drive features stay hidden */
-export const driveConfigured = (): boolean => !!googleClientId()
+/**
+ * false: the build has no VITE_GOOGLE_CLIENT_ID, the Drive features stay hidden. The public edition
+ * (src/edition.ts) keeps them hidden until its picker mode exists: the folder sync needs drive.readonly,
+ * which Google limits to 100 users without a review.
+ */
+export const driveConfigured = (): boolean => !!googleClientId() && features.driveMode === 'folders'
 
 interface StoredToken {
   accessToken: string

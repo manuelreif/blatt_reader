@@ -4,11 +4,16 @@ EPUB/PDF-Reader als PWA zum Englischlernen (bis 22.11.2026 „Vokabel-Reader“)
 + DeepL im Satzkontext → speichern mit Satz → Quiz mit FSRS. Anreicherung (Erklärung, Beispiel, IPA)
 durch Claude per Copy-Paste.
 
+**Zwei Ausgaben aus einem Code** (`src/edition.ts`): `private` (Besitzer: Passwort, Server-DeepL-Key,
+Drive-Ordnerabgleich) und `public` (alle, eigene Domain: eigene Keys pro Gerät, Drive nur per Google Picker).
+`npm run deploy` baut und lädt beide hoch. Anleitung und Begründungen: `docs/veroeffentlichen.md`.
+
 Weitere Dokumente, **bei Bedarf lesen**:
 - `docs/architektur.md`: ausführliche Notizen pro Modul (Gründe, Zusammenspiel). Vor Änderungen an einem Modul
   den Abschnitt lesen, danach dort nachtragen.
 - `docs/stand.md`: was fertig ist, was echt geprüft wurde, Android-Testcheckliste, offene Punkte, Phase 2/3.
   Nach einem Feature oder Test dort ergänzen (nicht hier).
+- `docs/veroeffentlichen.md`: öffentliche Ausgabe Schritt für Schritt (Domain, Cloudflare, Google, Deploy, Fehler).
 - `README.md` (Setup, Deploy, Bedienung), `docs/google-drive-einrichten.md`, `docs/plan.md` (Ursprungsplan, veraltet).
 - `CLAUDE.local.md` (gitignored): Live-Adresse, Cloudflare-/Google-Projekte, Deploy-Befehl.
 
@@ -34,11 +39,14 @@ npm run typecheck
 npm test               # Vitest
 npm run e2e            # Playwright gegen Dev-Server (Port 5179), erzeugt Fixtures selbst
 npm run build && E2E_PREVIEW=1 npm run e2e   # gegen Produktions-Build (Port 4179), inkl. CSP- und Passwort-Test
+E2E_EDITION=public npm run e2e               # öffentliche Ausgabe: e2e/public.spec.ts, Dev-Server Port 5180
+npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dist-public/, Port 4180
+npm run deploy         # beide Ausgaben bauen + hochladen (nur von main, alles committet); deploy:private/public
 npm run build:dict     # Ding laden (.cache/) → public/dict/en-de/*.json
 node scripts/make-icons.mjs                 # Logo-Bausteine + PWA-Icons aus images/*.svg neu erzeugen
 ```
 
-Vor jedem Commit: `npm run typecheck && npm test && npm run e2e`.
+Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`.
 
 ## Wo was liegt
 
@@ -47,6 +55,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 
 | Bereich | Dateien |
 |---|---|
+| Ausgaben | `src/edition.ts` (`features`), `server/pagesConfig.ts` (`_routes.json`, `_headers`), `scripts/deploy.mjs` |
 | Daten (Dexie) | `src/db/schema.ts`, Zugriff zentral über `src/db/repo.ts` |
 | Reader, Modi, Auswahl | `src/reader/ReaderView.tsx`, `selection.ts`, `modes.ts`, `highlights.ts`, `pdfLayers.ts`, `foliate.ts` |
 | Nachschlagen | `src/lookup/LookupSheet.tsx`, `PassageSheet.tsx`, `src/dict/dictionary.ts`, `src/nlp/lemmatize.ts` |
@@ -60,6 +69,11 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Logo | `images/*.svg` → `scripts/make-icons.mjs` → `src/brand/logoPaths.ts` (generiert), `src/brand/Logo.tsx` |
 
 ## Regeln, die man nicht aus dem Code sieht
+
+- **Ausgaben:** Was sich zwischen privat und öffentlich unterscheidet, fragt `features` aus `src/edition.ts` ab,
+  nie direkt den Modus. Neue Unterschiede dort als Schalter anlegen und in `tests/edition.test.ts` prüfen. Die
+  öffentliche Ausgabe hat eigene Google-IDs (`VITE_PUBLIC_GOOGLE_*`, in `vite.config.ts` auf `VITE_GOOGLE_*`
+  umgelegt). Hochladen nur mit `npm run deploy` (baut frisch, prüft), nie von Hand mit `wrangler`.
 
 - **Interne Kennungen heißen absichtlich weiter `vokabel-reader`** (DB-Name, `app` in Sicherungen,
   `vokabel-reader-sync.json`, `appProperties.vokabelReader`, verstecktes Benutzerfeld der Anmeldeseite).
@@ -115,7 +129,11 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - Headless-Chromium wählt bei CDP-Touch-Gedrückthalten nicht aus; der E2E-Test schickt `selectstart`/`contextmenu`
   direkt und prüft `defaultPrevented`.
 - Drive-E2E-Test (`tests/fake-drive.ts` + GIS-Stub) läuft nur mit `VITE_GOOGLE_CLIENT_ID` im Build:
-  `VITE_GOOGLE_CLIENT_ID=e2e-client.apps.googleusercontent.com npm run build`, danach **ohne** Test-ID neu
-  bauen, bevor deployt wird.
+  `VITE_GOOGLE_CLIENT_ID=e2e-client.apps.googleusercontent.com npm run build`. `npm run deploy` baut ohnehin frisch
+  ohne `VITE_*` aus der Shell und lädt nichts hoch, was die Test-ID enthält.
+- `--mode public` lädt `.env` **mit**: Was dort steht, gilt auch für die öffentliche Ausgabe, außer `.env.public`
+  setzt es anders. Darum heißen öffentliche Google-IDs anders (`VITE_PUBLIC_*`).
+- Ein privater Dev-Server auf 5179 würde von `E2E_EDITION=public` nicht wiederverwendet (eigener Port 5180), umgekehrt
+  ebenso. `vite preview --mode public` liefert `dist-public/` aus, ohne `--mode public` `dist/`.
 - Preview-E2E läuft mit `APP_PASSWORD=e2e-password`, Login in `beforeEach`. Alle Anfragen kommen von derselben
   IP: höchstens 4 Fehlversuche ohne Erfolg dazwischen, sonst sperrt die Login-Bremse den Rest aus.
