@@ -22,11 +22,13 @@ function EditableField({
   label,
   value,
   multiline,
+  rows = 2,
   onSave,
 }: {
   label: string
   value: string
   multiline?: boolean
+  rows?: number
   onSave: (v: string) => void
 }) {
   const [draft, setDraft] = useState(value)
@@ -40,7 +42,7 @@ function EditableField({
     <label className="field">
       <span className="label">{label}</span>
       {multiline ? (
-        <textarea value={draft} rows={2} onChange={e => setDraft(e.target.value)} onBlur={commit} />
+        <textarea value={draft} rows={rows} onChange={e => setDraft(e.target.value)} onBlur={commit} />
       ) : (
         <input value={draft} onChange={e => setDraft(e.target.value)} onBlur={commit} />
       )}
@@ -81,10 +83,11 @@ function TermDetail({ id }: { id: string }) {
         onSave={v => void updateTerm(id, { explanationDe: v || undefined })}
       />
       <EditableField
-        label="Beispielsatz"
+        label="Beispielsätze (einer pro Zeile)"
         value={term.exampleEn ?? ''}
         multiline
-        onSave={v => void updateTerm(id, { exampleEn: v || undefined })}
+        rows={3}
+        onSave={v => void updateTerm(id, { exampleEn: v.split('\n').map(l => l.trim()).filter(Boolean).join('\n') || undefined })}
       />
       <EditableField
         label="Eselsbrücke"

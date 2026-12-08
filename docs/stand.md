@@ -112,6 +112,14 @@ und Preview (Maus, Knöpfe, Tasten, Zurücknehmen, Rundenwechsel, Endbildschirm;
 400 × 560), Screenshots bei 400 px hell und dunkel und am Desktop. **Mit echtem Daumen am Handy noch nicht
 probiert.**
 
+**Neu (08.12.2026, nicht deployt):** Kartentypen (EN → DE, DE → EN, Lückentext) wählt man oben im Karten-Quiz statt
+in den Einstellungen; ein neu gewählter Typ bekommt sofort Karten für alle Wörter im Quiz. Anreichern: bis zu 200
+Wörter pro Durchgang (Standard: alle offenen), Claude liefert 3 Beispielsätze statt einem (Rückseite der Karte,
+Wortdetail einer pro Zeile). Wörter mit der alten Anreicherung (`enrichVersion` fehlt) gehen nach den neuen noch
+einmal mit und werden überschrieben, Übersetzung per vorbelegtem Haken. Multiple-Choice-Ablenker entfernt.
+Geprüft: Unit, E2E Dev, Screenshot bei 400 px. **Noch offen:** echter Durchgang mit ~200 Wörtern in claude.ai
+(passt die Antwort in eine Nachricht, sonst Korrektur-Prompt für den Rest; bei Gemini Ausgabelimit).
+
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:
 - [ ] Nach dem Anmelden erscheint „App installieren“ (leere Bibliothek bzw. Einstellungen → App) und öffnet
@@ -172,8 +180,8 @@ Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand überne
 **Phase 2 (offen):**
 - gespeicherte Wörter im Text farbig markieren (CSS Custom Highlight API wie bei den Markierungen, Status-Farben
   wie LingQ)
-- Quiz-Typen Multiple Choice (nutzt `distractors` von Claude, sonst Wörter gleicher Wortart),
-  Eintippen mit Levenshtein-Toleranz
+- Quiz-Typ Eintippen mit Levenshtein-Toleranz (kein Multiple Choice: falsche Antworten sind nicht gewollt,
+  man prägt sie sich ein)
 - weitere Claude-Vorlagen (Quizrunde, Fachglossar pro Paper, Mini-Geschichte, „Satz erklären“)
 - Dubletten zusammenführen, Anki-Export
 - Drive: geänderte Dateien neu laden, Einstellungen mit Zeitstempel abgleichen, Abgleich ohne Tippen

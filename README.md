@@ -5,7 +5,7 @@
 EPUB- und PDF-Reader zum Englischlernen. Ein Tipp auf ein Wort zeigt den Eintrag aus dem
 Offline-Wörterbuch und die DeepL-Übersetzung im Satzkontext. Gespeicherte Wörter landen mit dem
 Originalsatz in einer lokalen Datenbank und werden per Quiz mit Spaced Repetition (FSRS) abgefragt.
-Erklärungen, Beispielsätze und Quiz-Ablenker ergänzt Claude per Copy-Paste, ganz ohne API-Kosten.
+Erklärungen und Beispielsätze ergänzt Claude per Copy-Paste, ganz ohne API-Kosten.
 
 Läuft als installierbare Web-App (PWA) am Linux-Desktop, auf Android und im Browser.
 
@@ -168,13 +168,18 @@ Bücher und Vokabeln bei Platzmangel löschen; Chrome erlaubt das meist erst bei
 
 ## Mit Claude anreichern (ohne API)
 
-1. **Anreichern → Prompt kopieren & Claude öffnen**: Die App kopiert einen Prompt mit bis zu 30 neuen Wörtern samt Satz.
+1. **Anreichern → Prompt kopieren & Claude öffnen**: Die App kopiert einen Prompt mit allen offenen Wörtern samt Satz
+   (höchstens 200, einstellbar). Claude liefert pro Wort Übersetzung, Erklärung, 3 Beispielsätze, Aussprache,
+   Eselsbrücke und Verwechslungsgefahr.
 2. In Claude.ai (oder ChatGPT) einfügen und abschicken.
 3. Claudes Antwort (den ```json-Block) kopieren, in der App einfügen, **Prüfen**, dann **Übernehmen**.
 
 Claudes Übersetzung im Satzkontext ersetzt eine Übersetzung, die nur aus dem Wörterbuch stammt (gespeichert
 ohne „+ DeepL“), automatisch. DeepL- oder selbst getippte Übersetzungen bleiben, außer du hakst „Claudes Übersetzung
 auch übernehmen …“ an; die Vorschau zeigt, was ersetzt wird.
+
+Wörter, die mit einer älteren Vorlage angereichert wurden (nur ein Beispielsatz), gehen nach den neuen noch einmal
+mit. Die neue Antwort ersetzt die alte; der Haken „Claudes Übersetzung auch übernehmen“ ist dann schon gesetzt.
 
 Fehlerhafte oder fehlende Einträge zeigt die App an; „Korrektur-Prompt kopieren“ fragt Claude
 gezielt nach genau diesen. Abgeschnittene Antworten werden repariert, soweit die Einträge vollständig sind.
@@ -218,7 +223,9 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
 - Hineingezoomt (zwei Finger) erscheinen die Popups trotzdem ganz und in normaler Größe im sichtbaren Ausschnitt.
 - **Ignorieren** für Namen u. Ä.: Das Wort kommt nicht ins Quiz.
 - Blättern: Pfeiltasten, Wischen oder die Pfeile am Rand. Bei PDFs schaltet ⇔ zwischen ganzer Seite und voller Breite um.
-- **Quiz**: Leertaste zeigt die Antwort, 1–4 bewerten (Nochmal/Schwer/Gut/Einfach). Kartentypen in den Einstellungen.
+- **Quiz**: Leertaste zeigt die Antwort, 1–3 bewerten (Falsch / Richtig, langsam / Richtig, schnell). Oben im Quiz
+  wählst du, welche Kartentypen drankommen (EN → DE, DE → EN, Lückentext, auch mehrere); ein neu gewählter Typ
+  bekommt sofort Karten für alle gespeicherten Wörter und gilt auch für neue Wörter.
 - **Quiz pro Buch**: oben im Quiz ein Buch wählen oder in der Bibliothek unter dem Buch auf „Quiz“ tippen.
   Abgefragt werden nur Wörter, die du in diesem Buch gespeichert hast. Der Lernstand bleibt pro Wort gemeinsam:
   Ein Wort aus zwei Büchern, das du über Buch A wiederholt hast, ist auch in Buch B erst später wieder dran.

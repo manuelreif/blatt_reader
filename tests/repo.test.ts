@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  addCardTypes,
   applyContextTranslation,
   booksWithWords,
   countDue,
@@ -124,6 +125,17 @@ describe('quiz', () => {
     expect(await db.terms.count()).toBe(0)
     expect(await db.contexts.count()).toBe(0)
     expect(await db.cards.count()).toBe(0)
+  })
+})
+
+describe('addCardTypes', () => {
+  it('gives the words in the quiz the missing cards and leaves ignored words out', async () => {
+    await saveLookup({ ...base, cardTypes: ['en-de'] })
+    await saveLookup({ ...base, lemma: 'bias', surface: 'bias', sentence: 'A bias.', cardTypes: ['en-de'] })
+    await setTermStatus('bias', STATUS_IGNORED, ['en-de'])
+    await addCardTypes(['en-de', 'de-en'])
+    expect((await db.cards.toArray()).map(c => c.id).sort()).toEqual(['bias|en-de', 'estimator|de-en', 'estimator|en-de'])
+    expect(await countDue(new Date(), undefined, ['de-en'])).toBe(1)
   })
 })
 

@@ -1297,6 +1297,18 @@ h2 {
   margin-bottom: 1rem;
 }
 
+/* card types of the card quiz: a row of its own under the title */
+.quiz-types.chips {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 2px 0;
+}
+
+.quiz-done .quiz-types {
+  justify-content: center;
+  margin: -0.4rem 0 1rem;
+}
+
 /* tile quiz: a round of words to flip and sort (src/quiz/TileQuiz.tsx) */
 
 .tile-quiz {

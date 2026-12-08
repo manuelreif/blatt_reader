@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ReactNode } from 'react'
 import { countDue, quizBooks, termStats, type QuizItem } from '../db/repo'
-import type { CardType } from '../db/schema'
+import { CARD_TYPES, exampleSentences, type CardType } from '../db/schema'
 import { href, navigate } from '../router'
 import type { QuizStyle } from '../settings/settings'
 import { Highlighted } from '../util/Highlighted'
@@ -20,18 +20,24 @@ function PastStats({ termId }: { termId: string }) {
   )
 }
 
-/** Sentence for a cloze card: the reading context, else Claude's example sentence. */
+/**
+ * Sentence for a cloze card: the reading context, else one of Claude's example sentences
+ * (a different one after each answer, the same on front and back).
+ */
 export function clozeSource(item: QuizItem): { sentence: string; answer: string } | null {
   const c = item.context
   if (c && c.sentence.toLowerCase().includes(c.surface.toLowerCase())) return { sentence: c.sentence, answer: c.surface }
-  const ex = item.term.exampleEn
-  if (ex && ex.toLowerCase().includes(item.term.lemma.toLowerCase())) return { sentence: ex, answer: item.term.lemma }
-  return null
+  const lemma = item.term.lemma.toLowerCase()
+  const fits = exampleSentences(item.term).filter(s => s.toLowerCase().includes(lemma))
+  if (!fits.length) return null
+  return { sentence: fits[item.card.fsrs.reps % fits.length], answer: item.term.lemma }
 }
 
 export function Back({ item }: { item: QuizItem }) {
   const { term, card, context } = item
   const cloze = card.type === 'cloze' ? clozeSource(item) : null
+  // the sentence on the front is not repeated as an example
+  const examples = exampleSentences(term).filter(s => s !== cloze?.sentence)
   return (
     <div className="card-back" data-testid="card-back">
       {card.type !== 'en-de' && (
@@ -53,7 +59,18 @@ export function Back({ item }: { item: QuizItem }) {
           <span className="muted"> — {context.bookTitle}</span>
         </p>
       )}
-      {term.exampleEn && <p className="muted">Beispiel: {term.exampleEn}</p>}
+      {examples.length > 0 && (
+        <div className="muted card-examples" data-testid="card-examples">
+          {examples.length === 1 ? 'Beispiel' : 'Beispiele'}:
+          <ul>
+            {examples.map((s, i) => (
+              <li key={i}>
+                <Highlighted text={s} word={term.lemma} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {term.mnemonic && <p className="muted">Eselsbrücke: {term.mnemonic}</p>}
       <PastStats termId={term.id} />
     </div>
@@ -101,6 +118,36 @@ export function StyleSwitch({ style, onChange }: { style: QuizStyle; onChange: (
   )
 }
 
+const TYPE_LABEL: Record<CardType, [short: string, long: string]> = {
+  'en-de': ['EN → DE', 'Englisch → Deutsch'],
+  'de-en': ['DE → EN', 'Deutsch → Englisch'],
+  cloze: ['Lückentext', 'Lückentext mit deinem Satz'],
+}
+
+/** Which card types the card quiz asks (several at once, at least one); also the types new words get. */
+export function TypeSwitch({ types, onChange }: { types: CardType[]; onChange: (t: CardType[]) => void }) {
+  return (
+    <div className="chips quiz-types" role="group" aria-label="Kartentypen">
+      {CARD_TYPES.map(t => {
+        const on = types.includes(t)
+        return (
+          <button
+            key={t}
+            className="chip"
+            aria-pressed={on}
+            title={TYPE_LABEL[t][1]}
+            // the last one stays on
+            onClick={() => (on ? types.length > 1 && onChange(types.filter(x => x !== t)) : onChange(CARD_TYPES.filter(x => x === t || types.includes(x))))}
+            data-testid={`quiz-type-${t}`}
+          >
+            {TYPE_LABEL[t][0]}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export type QuizMode = 'due' | 'practice'
 
 export interface EndInfo {
@@ -117,6 +164,7 @@ const fmtDate = (ms: number) => new Date(ms).toLocaleString('de-AT', { dateStyle
 export function QuizEnd({
   bookId,
   types,
+  tiles,
   done,
   summary,
   info,
@@ -126,6 +174,8 @@ export function QuizEnd({
 }: {
   bookId?: string
   types?: CardType[]
+  /** the tile quiz (asks only "Englisch → Deutsch") */
+  tiles?: boolean
   /** answers in this quiz so far */
   done: number
   summary: string
@@ -156,7 +206,7 @@ export function QuizEnd({
       )}
       {nothing && !info.nextDue && (
         <p className="muted">
-          {types
+          {tiles
             ? 'Kacheln fragen Karten „Englisch → Deutsch“, davon gibt es hier noch keine.'
             : bookId
               ? 'Aus diesem Buch sind noch keine Wörter im Quiz.'

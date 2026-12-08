@@ -1,7 +1,7 @@
 # Blatt-Reader – Hinweise für die Weiterarbeit
 
 EPUB/PDF-Reader als PWA zum Englischlernen (bis 22.11.2026 „Vokabel-Reader“): Wort antippen → Offline-Wörterbuch
-+ DeepL im Satzkontext → speichern mit Satz → Quiz mit FSRS. Anreicherung (Erklärung, Beispiel, IPA, Ablenker)
++ DeepL im Satzkontext → speichern mit Satz → Quiz mit FSRS. Anreicherung (Erklärung, Beispiel, IPA)
 durch Claude per Copy-Paste.
 
 Weitere Dokumente, **bei Bedarf lesen**:

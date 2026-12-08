@@ -45,12 +45,22 @@ export interface Term {
   updatedAt: number
   // filled by "Mit Claude anreichern"
   explanationDe?: string
+  /** example sentences, one per line (older enrichments: a single sentence) */
   exampleEn?: string
   ipa?: string
   mnemonic?: string
   confusables?: string[]
-  distractors?: string[]
   enrichedAt?: number
+  /** ENRICH_VERSION of the prompt that filled the fields above; missing = 1 */
+  enrichVersion?: number
+}
+
+/** The word's example sentences from `exampleEn`. */
+export function exampleSentences(term: Pick<Term, 'exampleEn'>): string[] {
+  return (term.exampleEn ?? '')
+    .split('\n')
+    .map(s => s.trim())
+    .filter(Boolean)
 }
 
 export interface Context {

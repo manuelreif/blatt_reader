@@ -262,15 +262,17 @@ export function TileQuiz({ bookId, switcher, onCards }: { bookId?: string; switc
     setPause(false)
     await queue.current
     const now = new Date()
-    const [dueLeft, practice, nextDue, allDue] = await Promise.all([
+    // the other types chosen for the card quiz
+    const otherTypes = (await getSettings()).cardTypes.filter(t => !TILE_TYPES.includes(t))
+    const [dueLeft, practice, nextDue, others] = await Promise.all([
       countDue(now, bookId, TILE_TYPES),
       countPractice(bookId, now, TILE_TYPES),
       nextDueAt(bookId, TILE_TYPES),
-      countDue(now, bookId),
+      otherTypes.length ? countDue(now, bookId, otherTypes) : 0,
     ])
     setInfo(null)
     setSlots([])
-    setEnd({ dueLeft, practice, nextDue, others: allDue - dueLeft })
+    setEnd({ dueLeft, practice, nextDue, others })
     sync()
   }, [bookId, setPause, setSlots, sync])
 
@@ -450,6 +452,7 @@ export function TileQuiz({ bookId, switcher, onCards }: { bookId?: string; switc
       <QuizEnd
         bookId={bookId}
         types={TILE_TYPES}
+        tiles
         done={done}
         summary={`${done} ${done === 1 ? 'Wort' : 'Wörter'} · ${tally.known} gekannt · ${tally.unknown} nicht gekannt`}
         info={end ?? { dueLeft: 0, practice: 0, nextDue: null }}

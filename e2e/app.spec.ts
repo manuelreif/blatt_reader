@@ -122,11 +122,14 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
         id: 'estimator',
         translation_de: 'Schätzer',
         explanation_de: 'Eine Funktion der Daten, die einen unbekannten Parameter schätzt.',
-        example_en: 'The sample mean is an unbiased estimator of the population mean.',
+        examples_en: [
+          'The sample mean is an unbiased estimator of the population mean.',
+          'Choose the estimator with the smallest variance.',
+          'This estimator works well for large samples.',
+        ],
         ipa: '/ˈɛstɪmeɪtə/',
         mnemonic_de: '',
         confusables: ['estimate'],
-        distractors_de: ['Schätzung', 'Gutachten', 'Rechner'],
       },
     ]) +
     '\n```'
@@ -172,7 +175,7 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
 })
 
 /** Puts words with new cards into the app through "Sicherung einspielen" (faster than saving each in the reader). */
-async function restoreWords(page: Page, words: [string, string][], cardTypes = ['en-de']) {
+async function restoreWords(page: Page, words: [string, string][], cardTypes = ['en-de'], extra: Record<string, object> = {}) {
   const t0 = Date.now() - 60_000
   const backup = {
     app: 'vokabel-reader',
@@ -188,6 +191,7 @@ async function restoreWords(page: Page, words: [string, string][], cardTypes = [
       tags: [],
       createdAt: t0 + i,
       updatedAt: t0 + i,
+      ...extra[lemma],
     })),
     contexts: words.map(([lemma], i) => ({
       termId: lemma,
@@ -209,6 +213,86 @@ async function restoreWords(page: Page, words: [string, string][], cardTypes = [
     .setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) })
   await expect(page.getByText(`${words.length} Wörter eingespielt.`)).toBeVisible()
 }
+
+test('quiz: the card types are chosen in the quiz, a type switched on gets cards for the saved words', async ({ page }) => {
+  await restoreWords(page, [
+    ['estimator', 'Schätzer'],
+    ['variance', 'Varianz'],
+  ])
+  await page.goto('/#/quiz')
+  await expect(page.getByTestId('quiz-type-en-de')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('quiz-type-cloze')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('quiz-type-de-en')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByTestId('quiz-progress')).toHaveText('noch 2 · 0 erledigt')
+
+  // "Deutsch → Englisch" on: the two words get such cards right away
+  await page.getByTestId('quiz-type-de-en').click()
+  await expect(page.getByTestId('quiz-progress')).toHaveText('noch 4 · 0 erledigt')
+  // only "Deutsch → Englisch"
+  await page.getByTestId('quiz-type-en-de').click()
+  await page.getByTestId('quiz-type-cloze').click()
+  await expect(page.getByTestId('quiz-progress')).toHaveText('noch 2 · 0 erledigt')
+  await expect(page.locator('.card-kind')).toHaveText('Deutsch → Englisch')
+  // the last type stays on
+  await page.getByTestId('quiz-type-de-en').click()
+  await expect(page.getByTestId('quiz-type-de-en')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.nav .badge').first()).toHaveText('2')
+
+  await page.reload()
+  await expect(page.getByTestId('quiz-type-de-en')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('quiz-type-en-de')).toHaveAttribute('aria-pressed', 'false')
+  await page.goto('/#/settings')
+  await expect(page.getByText('Gerade gewählt: Deutsch → Englisch.')).toBeVisible()
+})
+
+test('enrich: words enriched with the old prompt come again, the new answer with three examples replaces the old', async ({ page }) => {
+  await restoreWords(
+    page,
+    [
+      ['estimator', 'Schätzwert'],
+      ['variance', 'Varianz'],
+    ],
+    ['en-de'],
+    { estimator: { explanationDe: 'Alte Erklärung.', exampleEn: 'An old example with the estimator.', enrichedAt: Date.now() - 1000 } },
+  )
+  await page.goto('/#/enrich')
+  await expect(page.getByTestId('enrich-open')).toHaveText('1 Wörter ohne Erklärung, 1 mit älterer Anreicherung')
+  await expect(page.getByTestId('enrich-redo')).toContainText('Nach den neuen Wörtern gehen sie')
+  await expect(page.getByTestId('enrich-next')).toHaveText('Der nächste Durchgang enthält alle 2 Wörter.')
+  await page.getByTestId('enrich-copy').click()
+  const prompt = await page.getByTestId('enrich-prompt').inputValue()
+  // the new word first
+  expect(prompt.indexOf('"id": "variance"')).toBeLessThan(prompt.indexOf('"id": "estimator"'))
+  expect(prompt).toContain('"examples_en": genau 3')
+
+  const entry = (id: string, de: string) => ({
+    id,
+    translation_de: de,
+    explanation_de: `Neue Erklärung zu ${id}.`,
+    examples_en: [`The ${id} is one.`, `A second ${id} here.`, `Yet another ${id}.`],
+  })
+  await page.getByTestId('enrich-answer').fill(JSON.stringify([entry('variance', 'Varianz'), entry('estimator', 'Schätzer')]))
+  await page.getByTestId('enrich-check').click()
+  await expect(page.getByTestId('enrich-result')).toContainText('2 gültig')
+  // a redo replaces the translation too, unless unticked
+  await expect(page.getByTestId('enrich-overwrite')).toBeChecked()
+  await expect(page.getByTestId('enrich-result')).toContainText('Schätzer (statt „Schätzwert“)')
+  await page.getByTestId('enrich-apply').click()
+  await expect(page.getByText('2 Wörter angereichert')).toBeVisible()
+  await expect(page.getByTestId('enrich-open')).toHaveText('0 Wörter ohne Erklärung')
+
+  await page.goto('/#/vocab/estimator')
+  await expect(page.getByLabel('Übersetzung')).toHaveValue('Schätzer')
+  await expect(page.getByLabel('Erklärung')).toHaveValue('Neue Erklärung zu estimator.')
+  await expect(page.getByLabel('Beispielsätze (einer pro Zeile)')).toHaveValue(
+    'The estimator is one.\nA second estimator here.\nYet another estimator.',
+  )
+
+  // all three on the back of a quiz card
+  await page.goto('/#/quiz')
+  await page.getByTestId('reveal').click()
+  await expect(page.getByTestId('card-examples').locator('li')).toHaveCount(3)
+})
 
 const center = (b: { x: number; y: number; width: number; height: number } | null) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 })
 
@@ -624,11 +708,10 @@ test('Gemini: with an own key the words are enriched in one step, straight from 
             id: 'estimator',
             translation_de: 'Schätzer',
             explanation_de: 'Eine Funktion der Daten, die einen unbekannten Parameter schätzt.',
-            example_en: 'The sample mean is an unbiased estimator.',
+            examples_en: ['The sample mean is an unbiased estimator.'],
             ipa: '/ˈɛstɪmeɪtə/',
             mnemonic_de: '',
             confusables: [],
-            distractors_de: ['Schätzung', 'Gutachten', 'Rechner'],
           },
         ]
       : []

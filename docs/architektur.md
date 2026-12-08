@@ -155,6 +155,14 @@ nach Änderungen hier nachtragen.
   ersetzt `Term.translation` automatisch, wenn sie leer ist oder einem Wörterbuch-Sinn aus `dictSenses` gleicht
   (`translationFromDictionary`, roh oder per `plainSense`); sonst nur mit dem Haken „auch übernehmen“.
   Kein eigenes Herkunftsfeld, damit greift es auch für alte Wörter.
+  **Beispielsätze:** Claude liefert `examples_en` (3 Stück, Schema 1–5); gespeichert in `Term.exampleEn`, einer pro
+  Zeile, gelesen über `exampleSentences()` (`schema.ts`). Kein neues Feld, damit alte Wörter, Sicherungen, CSV und
+  Merge unverändert funktionieren. `liftExamples` nimmt auch einen String oder das alte `example_en` an.
+  **Versionen:** `ENRICH_VERSION` (jetzt 2) landet als `Term.enrichVersion`; fehlt = 1. `createBatch` nimmt erst
+  neue Wörter, dann veraltete (älter als `ENRICH_VERSION`), höchstens `enrichMax` (Standard und Obergrenze 200).
+  Enthält der Durchgang veraltete, ist `Batch.redo` gesetzt und der Haken „Übersetzung auch übernehmen“ vorbelegt;
+  `applyEnrichment` überschreibt die übrigen Felder ohnehin. Neue Felder im Prompt → `ENRICH_VERSION` erhöhen,
+  dann kommen alle Wörter von selbst noch einmal dran.
   **Gemini (optional)**: `gemini.ts` (`askGemini`) ruft `generateContent` der Gemini-API direkt aus dem Browser
   (CORS erlaubt, kein Proxy) mit dem Gerät-Key `geminiKey` (in `LOCAL_SETTING_KEYS`) als Header
   `x-goog-api-key`, nie als `?key=`. Modell aus `geminiModel` (Standard `gemini-flash-lite-latest`, größtes
@@ -202,7 +210,12 @@ nach Änderungen hier nachtragen.
   - Läuft beim Start, bei `online`, nach einer Quizrunde und per Knopf. Ohne gültiges Token setzt ein
     Hintergrundlauf nur `needsLogin`, dann zeigt `DriveBar` in der Bibliothek den Knopf.
 - **Quiz:** `src/quiz/scheduler.ts` (ts-fsrs, Retention 0.9, Fuzz an), Kartentypen `en-de`, `de-en`,
-  `cloze`. Term-Status 1–5 ergibt sich aus der kleinsten Stabilität der Karten; 0 = ignoriert, 6 = bekannt.
+  `cloze`. Welche das Karten-Quiz fragt, wählt `TypeSwitch` oben im Quiz (Setting `cardTypes`, synchronisiert, auch
+  die Typen neuer Wörter; mindestens einer bleibt an). Ein neu gewählter Typ ruft `addCardTypes` auf: neue Karten
+  für alle Wörter, die nicht ignoriert oder bekannt sind (das Tageslimit für neue Karten gilt). Abgewählte Typen
+  behalten ihre Karten, sie werden nur nicht gefragt (Filter `types` in `loadQuizSession`, `countDue` usw.; auch
+  das Abzeichen in der Navigation). Die Kacheln fragen immer nur `en-de`, ihr Endbildschirm nennt die übrigen
+  gewählten Typen. Lückentext ohne passenden Lesesatz nimmt einen Beispielsatz, nach `fsrs.reps` reihum. Term-Status 1–5 ergibt sich aus der kleinsten Stabilität der Karten; 0 = ignoriert, 6 = bekannt.
   - **Antworten:** drei Knöpfe, „Falsch“ = `Again`, „Richtig, langsam“ = `Hard`, „Richtig, schnell“ = `Good`.
     `Easy` gibt es im Quiz nicht mehr (der Bonus vergrößert die Abstände sprunghaft), alte Logs mit Rating 4
     bleiben gültig und zählen als richtig. Unter jedem Knopf steht der Abstand, den FSRS daraus macht.

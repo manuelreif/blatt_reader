@@ -9,12 +9,14 @@ import { LibraryView } from './library/LibraryView'
 import { QuizView } from './quiz/QuizView'
 import { ReaderView } from './reader/ReaderView'
 import { href, useRoute, type Route } from './router'
+import { getSettings } from './settings/settings'
 import { SettingsView } from './settings/SettingsView'
 import { retryPendingTranslations } from './translate/pending'
 import { VocabView } from './vocab/VocabView'
 
 function Nav({ route }: { route: Route }) {
-  const due = useLiveQuery(() => countDue(), [], 0)
+  // the card types chosen in the quiz (the tile quiz asks a part of them)
+  const due = useLiveQuery(async () => countDue(new Date(), undefined, (await getSettings()).cardTypes), [], 0)
   const unenriched = useLiveQuery(() => db.terms.filter(t => !t.enrichedAt && t.status !== 0).count(), [], 0)
   const items: { route: Route; label: string; badge?: number }[] = [
     { route: { name: 'library' }, label: 'Bibliothek' },

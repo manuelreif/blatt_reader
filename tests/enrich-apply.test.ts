@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { saveLookup } from '../src/db/repo'
-import { db } from '../src/db/schema'
+import { db, exampleSentences } from '../src/db/schema'
 import { applyEnrichment, translationFromDictionary } from '../src/enrich/apply'
-import type { EnrichItem } from '../src/enrich/templates'
+import { ENRICH_VERSION, type EnrichItem } from '../src/enrich/templates'
 
 const book = { id: 'b1', title: 'Testbuch' }
 const senses = [{ de: 'Kalkulationsingenieur {m}; Kalkulationsingenieurin {f}' }, { de: 'Schätzfunktion {f} [statist.]' }]
@@ -14,11 +14,10 @@ const item: EnrichItem = {
   id: 'estimator',
   translation_de: 'Schätzer',
   explanation_de: 'Eine Funktion der Daten, die einen Parameter schätzt.',
-  example_en: 'The sample mean is an unbiased estimator.',
+  examples_en: ['The sample mean is an unbiased estimator.', 'Each estimator has a variance.', 'We need a better estimator.'],
   ipa: '',
   mnemonic_de: '',
   confusables: [],
-  distractors_de: ['Schätzung', 'Gutachten', 'Rechner'],
 }
 
 beforeEach(async () => {
@@ -39,6 +38,17 @@ describe('applyEnrichment', () => {
     await save('Kalkulationsingenieur; Kalkulationsingenieurin')
     await applyEnrichment([item], { overwriteTranslation: false })
     expect(await db.terms.get('estimator')).toMatchObject({ translation: 'Schätzer', explanationDe: item.explanation_de })
+  })
+
+  it('stores the example sentences one per line and replaces an older enrichment', async () => {
+    await save('Schätzer')
+    await db.terms.update('estimator', { exampleEn: 'Old example.', mnemonic: 'alt', enrichedAt: 1 })
+    expect(exampleSentences((await db.terms.get('estimator'))!)).toEqual(['Old example.'])
+    await applyEnrichment([item], { overwriteTranslation: false })
+    const term = (await db.terms.get('estimator'))!
+    expect(exampleSentences(term)).toEqual(item.examples_en)
+    expect(term).toMatchObject({ enrichVersion: ENRICH_VERSION, mnemonic: undefined })
+    expect(term.enrichedAt).toBeGreaterThan(1)
   })
 
   it('keeps a DeepL or self-typed translation unless asked to overwrite', async () => {

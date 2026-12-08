@@ -5,12 +5,14 @@ import { setSetting, useSettings } from '../settings/settings'
 import { applyEnrichment, translationFromDictionary } from './apply'
 import { askGemini } from './gemini'
 import { ParseError, parseEnrichResponse, type ImportResult } from './importResponse'
-import { buildEnrichPrompt, buildFixPrompt, toEnrichInput } from './templates'
+import { buildEnrichPrompt, buildFixPrompt, ENRICH_VERSION, EXAMPLE_COUNT, toEnrichInput } from './templates'
 
 interface Batch {
   ids: string[]
   prompt: string
   createdAt: number
+  /** has words enriched with an older prompt: Claude's new answer replaces the old one, translation included */
+  redo?: boolean
 }
 
 const BATCH_KEY = 'enrichBatch'
@@ -36,14 +38,25 @@ async function promptFor(terms: Term[]): Promise<string> {
   return buildEnrichPrompt(inputs)
 }
 
+/** Most words per batch; more would make Claude's answer too long. */
+const ENRICH_MAX = 200
+
+const isNew = (t: Term) => !t.enrichedAt && t.status !== STATUS_IGNORED
+/** Enriched with an older prompt (one example sentence instead of three). */
+const isOutdated = (t: Term) => !!t.enrichedAt && (t.enrichVersion ?? 1) < ENRICH_VERSION && t.status !== STATUS_IGNORED
+
+/** New words first, then those with an outdated enrichment, oldest first, at most `size`. */
 async function createBatch(size: number): Promise<Batch | null> {
-  const terms = await db.terms
-    .orderBy('createdAt')
-    .filter(t => !t.enrichedAt && t.status !== STATUS_IGNORED)
-    .limit(size)
-    .toArray()
+  const all = await db.terms.orderBy('createdAt').toArray()
+  const fresh = all.filter(isNew)
+  const terms = [...fresh, ...all.filter(isOutdated)].slice(0, size)
   if (!terms.length) return null
-  const batch: Batch = { ids: terms.map(t => t.id), prompt: await promptFor(terms), createdAt: Date.now() }
+  const batch: Batch = {
+    ids: terms.map(t => t.id),
+    prompt: await promptFor(terms),
+    createdAt: Date.now(),
+    redo: terms.length > fresh.length,
+  }
   await db.settings.put({ key: BATCH_KEY, value: batch })
   return batch
 }
@@ -51,11 +64,16 @@ async function createBatch(size: number): Promise<Batch | null> {
 export function EnrichView() {
   const settings = useSettings()
   const batch = useLiveQuery(async () => ((await db.settings.get(BATCH_KEY))?.value as Batch | undefined) ?? null, [])
-  const pending = useLiveQuery(() => db.terms.filter(t => !t.enrichedAt && t.status !== STATUS_IGNORED).count(), [], 0)
+  const pending = useLiveQuery(() => db.terms.filter(isNew).count(), [], 0)
+  const outdated = useLiveQuery(() => db.terms.filter(isOutdated).count(), [], 0)
+  const open = pending + outdated
+  const limit = Math.min(settings.enrichMax, ENRICH_MAX)
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState<ImportResult | null>(null)
   const [parseError, setParseError] = useState('')
-  const [overwrite, setOverwrite] = useState(false)
+  // null: the batch decides (on for a redo, off for new words)
+  const [overwriteChoice, setOverwrite] = useState<boolean | null>(null)
+  const overwrite = overwriteChoice ?? !!batch?.redo
   const [message, setMessage] = useState('')
   const promptBox = useRef<HTMLTextAreaElement>(null)
   // current translations of the checked words, to show which ones Claude replaces
@@ -69,8 +87,9 @@ export function EnrichView() {
 
   async function start(openUrl?: string) {
     setMessage('')
-    const b = await createBatch(settings.enrichBatchSize)
+    const b = await createBatch(limit)
     if (!b) return setMessage('Alle Wörter sind schon angereichert.')
+    setOverwrite(null)
     const ok = await copyText(b.prompt, promptBox.current)
     setMessage(ok ? `Prompt mit ${b.ids.length} Wörtern kopiert.` : 'Kopieren hat nicht geklappt, bitte den Prompt unten markieren und kopieren.')
     if (openUrl) window.open(openUrl, '_blank', 'noopener')
@@ -84,7 +103,7 @@ export function EnrichView() {
     setMessage('')
     setParseError('')
     setResult(null)
-    const b = batch ?? (await createBatch(settings.enrichBatchSize))
+    const b = batch ?? (await createBatch(limit))
     if (!b) return setMessage('Alle Wörter sind schon angereichert.')
     const terms = (await db.terms.bulkGet(b.ids)).filter((t): t is Term => !!t)
     if (!terms.length) return setMessage('Die Wörter dieses Durchgangs gibt es nicht mehr, bitte verwerfen.')
@@ -132,6 +151,7 @@ export function EnrichView() {
     )
     setAnswer('')
     setResult(null)
+    if (!rest.length) setOverwrite(null)
   }
 
   async function discard() {
@@ -139,6 +159,7 @@ export function EnrichView() {
     setAnswer('')
     setResult(null)
     setMessage('')
+    setOverwrite(null)
   }
 
   const problems = result
@@ -149,12 +170,15 @@ export function EnrichView() {
     <section className="enrich">
       <header className="page-head">
         <h1>Mit Claude anreichern</h1>
-        <span className="muted">{pending} Wörter ohne Erklärung</span>
+        <span className="muted" data-testid="enrich-open">
+          {pending} Wörter ohne Erklärung
+          {outdated > 0 && `, ${outdated} mit älterer Anreicherung`}
+        </span>
       </header>
       <p className="muted">
         Ohne API und ohne Zusatzkosten: Die App erstellt einen Prompt mit deinen neuen Wörtern samt Satz. Du fügst ihn in
-        Claude (oder ChatGPT) ein und kopierst die JSON-Antwort hierher zurück. Claude ergänzt Erklärung, Beispielsatz,
-        Aussprache, Eselsbrücke und falsche Antworten fürs Quiz.
+        Claude (oder ChatGPT) ein und kopierst die JSON-Antwort hierher zurück. Claude ergänzt Erklärung, {EXAMPLE_COUNT} Beispielsätze,
+        Aussprache, Eselsbrücke und leicht verwechselbare Wörter.
         {hasGemini
           ? ' Mit deinem Gemini-Key geht es auch in einem Schritt; dann gehen die Wörter samt Satz direkt an Google.'
           : ' Alternativ in einem Schritt mit einem kostenlosen Gemini-Key (Einstellungen → Live-KI).'}
@@ -163,33 +187,51 @@ export function EnrichView() {
 
       {!batch ? (
         <div className="enrich-start">
+          {outdated > 0 && (
+            <p className="muted" data-testid="enrich-redo">
+              {outdated} {outdated === 1 ? 'Wort wurde' : 'Wörter wurden'} mit einer älteren Vorlage angereichert (nur ein
+              Beispielsatz). {pending ? 'Nach den neuen Wörtern gehen sie' : 'Sie gehen'} noch einmal an Claude, die neue
+              Antwort ersetzt die alte samt Übersetzung (abwählbar vor dem Übernehmen).
+            </p>
+          )}
           <label className="field inline">
-            <span className="label">Wörter pro Durchgang</span>
+            <span className="label">Höchstens Wörter pro Durchgang</span>
             <input
               type="number"
               min={5}
-              max={80}
-              value={settings.enrichBatchSize}
-              onChange={e => void setSetting('enrichBatchSize', Math.max(5, Math.min(80, Number(e.target.value) || 30)))}
+              max={ENRICH_MAX}
+              value={limit}
+              onChange={e =>
+                void setSetting('enrichMax', Math.max(5, Math.min(ENRICH_MAX, Number(e.target.value) || ENRICH_MAX)))
+              }
             />
           </label>
+          {open > 0 && (
+            <p className="muted" data-testid="enrich-next">
+              {open <= limit
+                ? `Der nächste Durchgang enthält ${open === 1 ? 'das eine Wort' : `alle ${open} Wörter`}.`
+                : `Der nächste Durchgang enthält ${limit} von ${open} Wörtern.`}
+            </p>
+          )}
           <div className="row">
-            <button className="primary" disabled={!pending} onClick={() => void start('https://claude.ai/new')}>
+            <button className="primary" disabled={!open} onClick={() => void start('https://claude.ai/new')}>
               Prompt kopieren & Claude öffnen
             </button>
-            <button disabled={!pending} onClick={() => void start('https://chatgpt.com/')}>
+            <button disabled={!open} onClick={() => void start('https://chatgpt.com/')}>
               … & ChatGPT öffnen
             </button>
-            <button disabled={!pending} onClick={() => void start()} data-testid="enrich-copy">
+            <button disabled={!open} onClick={() => void start()} data-testid="enrich-copy">
               Nur kopieren
             </button>
           </div>
-          {hasGemini && <GeminiButton run={geminiRun} disabled={!pending} onStart={() => void enrichWithGemini()} />}
+          {hasGemini && <GeminiButton run={geminiRun} disabled={!open} onStart={() => void enrichWithGemini()} />}
           {parseError && <p className="error">{parseError}</p>}
         </div>
       ) : (
         <div className="enrich-batch">
-          <h2>1. Prompt ({batch.ids.length} Wörter)</h2>
+          <h2>
+            1. Prompt ({batch.ids.length} Wörter{batch.redo ? ', darunter neu anzureichernde' : ''})
+          </h2>
           <textarea ref={promptBox} readOnly value={batch.prompt} rows={6} className="mono" data-testid="enrich-prompt" />
           <div className="row">
             <button onClick={() => void copyText(batch.prompt, promptBox.current).then(ok => ok && setMessage('Prompt kopiert.'))}>
@@ -296,7 +338,7 @@ export function EnrichView() {
                 </>
               )}
               <label className="check">
-                <input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} />
+                <input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} data-testid="enrich-overwrite" />
                 Claudes Übersetzung auch übernehmen, wo DeepL oder du übersetzt habt
               </label>
               <p className="muted">Übersetzungen, die nur aus dem Wörterbuch stammen, ersetzt Claude ohnehin.</p>

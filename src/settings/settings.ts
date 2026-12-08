@@ -24,8 +24,8 @@ export interface AppSettings {
   /** card types created for new words */
   cardTypes: CardType[]
   newCardsPerDay: number
-  /** words per "Mit Claude anreichern" batch */
-  enrichBatchSize: number
+  /** most words per "Mit Claude anreichern" batch (fewer if fewer are open) */
+  enrichMax: number
   readerFontScale: number
   /** what a tap in the book does (per device) */
   readerMode: ReaderMode
@@ -46,7 +46,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoSave: false,
   cardTypes: ['en-de', 'cloze'],
   newCardsPerDay: 20,
-  enrichBatchSize: 30,
+  enrichMax: 200,
   readerFontScale: 1,
   readerMode: 'translate',
   highlightColor: 'yellow',

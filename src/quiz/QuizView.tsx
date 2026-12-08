@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { countDue, countPractice, loadQuizSession, nextDueAt, recordReview, type QuizItem } from '../db/repo'
-import { db } from '../db/schema'
+import { addCardTypes, countDue, countPractice, loadQuizSession, nextDueAt, recordReview, type QuizItem } from '../db/repo'
+import { db, type CardType } from '../db/schema'
 import { syncDrive } from '../drive/driveSync'
 import { getSettings, setSetting, type QuizStyle } from '../settings/settings'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
-import { Back, BookPicker, clozeSource, QuizEnd, StyleSwitch, type EndInfo, type QuizMode } from './QuizParts'
+import { Back, BookPicker, clozeSource, QuizEnd, StyleSwitch, TypeSwitch, type EndInfo, type QuizMode } from './QuizParts'
 import { formatInterval, preview, Rating, type Grade } from './scheduler'
 import { TileQuiz } from './TileQuiz'
 
@@ -54,23 +54,36 @@ function Front({ item }: { item: QuizItem }) {
   )
 }
 
-/** The quiz in the style chosen on this device: cards one after the other or tiles to sort. */
+/**
+ * The quiz in the style chosen on this device: cards one after the other or tiles to sort.
+ * The card quiz asks the card types chosen at its top (setting `cardTypes`, also used for new words).
+ */
 export function QuizView({ bookId }: { bookId?: string }) {
   const [style, setStyle] = useState<QuizStyle | null>(null)
+  const [types, setTypes] = useState<CardType[] | null>(null)
   useEffect(() => {
     // getSettings, not useSettings: its first answer is the default and would start the card quiz
-    void getSettings().then(s => setStyle(s.quizStyle))
+    void getSettings().then(s => {
+      setStyle(s.quizStyle)
+      setTypes(s.cardTypes)
+    })
   }, [])
-  if (!style) return <p className="muted">Lade …</p>
+  if (!style || !types) return <p className="muted">Lade …</p>
   const change = (s: QuizStyle) => {
     setStyle(s)
     void setSetting('quizStyle', s)
+  }
+  const changeTypes = async (next: CardType[]) => {
+    // words saved before a type was on get its cards now, so the type has something to ask
+    await addCardTypes(next.filter(t => !types.includes(t)))
+    await setSetting('cardTypes', next)
+    setTypes(next)
   }
   const switcher = <StyleSwitch style={style} onChange={change} />
   return style === 'tiles' ? (
     <TileQuiz bookId={bookId} switcher={switcher} onCards={() => change('cards')} />
   ) : (
-    <CardQuiz bookId={bookId} switcher={switcher} />
+    <CardQuiz bookId={bookId} types={types} switcher={switcher} typeSwitch={<TypeSwitch types={types} onChange={t => void changeTypes(t)} />} />
   )
 }
 
@@ -78,7 +91,17 @@ export function QuizView({ bookId }: { bookId?: string }) {
  * Due cards first, loaded in batches until none are left; then "Weiter üben" goes on with
  * learned cards that are not due yet, batch after batch, until the user taps "Beenden".
  */
-function CardQuiz({ bookId, switcher }: { bookId?: string; switcher: ReactNode }) {
+function CardQuiz({
+  bookId,
+  types,
+  switcher,
+  typeSwitch,
+}: {
+  bookId?: string
+  types: CardType[]
+  switcher: ReactNode
+  typeSwitch: ReactNode
+}) {
   const [items, setItems] = useState<QuizItem[] | null>(null)
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
@@ -97,18 +120,22 @@ function CardQuiz({ bookId, switcher }: { bookId?: string; switcher: ReactNode }
   }, [])
 
   const finish = useCallback(async () => {
-    const [dueLeft, practice, nextDue] = await Promise.all([countDue(new Date(), bookId), countPractice(bookId), nextDueAt(bookId)])
+    const [dueLeft, practice, nextDue] = await Promise.all([
+      countDue(new Date(), bookId, types),
+      countPractice(bookId, new Date(), types),
+      nextDueAt(bookId, types),
+    ])
     setItems([])
     setIndex(0)
     setEnd({ dueLeft, practice, nextDue })
     sync()
-  }, [bookId, sync])
+  }, [bookId, types, sync])
 
   /** Next batch; an empty one ends the round. */
   const load = useCallback(
     async (m: QuizMode, exclude?: Set<string>) => {
       const { newCardsPerDay } = await getSettings()
-      const batch = await loadQuizSession({ limit: SESSION_SIZE, newPerDay: newCardsPerDay, bookId, extra: m === 'practice', exclude })
+      const batch = await loadQuizSession({ limit: SESSION_SIZE, newPerDay: newCardsPerDay, bookId, extra: m === 'practice', exclude, types })
       setMode(m)
       setRevealed(false)
       shownAt.current = Date.now()
@@ -117,7 +144,7 @@ function CardQuiz({ bookId, switcher }: { bookId?: string; switcher: ReactNode }
       setItems(batch)
       setIndex(0)
     },
-    [bookId, finish],
+    [bookId, types, finish],
   )
 
   useEffect(() => {
@@ -187,10 +214,16 @@ function CardQuiz({ bookId, switcher }: { bookId?: string; switcher: ReactNode }
     return (
       <QuizEnd
         bookId={bookId}
+        types={types}
         done={done}
         summary={`${done} ${done === 1 ? 'Karte' : 'Karten'} · ${correct} richtig · ${wrong} falsch`}
         info={end ?? { dueLeft: 0, practice: 0, nextDue: null }}
-        switcher={switcher}
+        switcher={
+          <>
+            {switcher}
+            {typeSwitch}
+          </>
+        }
         onContinue={m => void load(m)}
       />
     )
@@ -206,11 +239,12 @@ function CardQuiz({ bookId, switcher }: { bookId?: string; switcher: ReactNode }
           Beenden
         </button>
         <div className="quiz-head-row">
-          <BookPicker bookId={bookId} />
+          <BookPicker bookId={bookId} types={types} />
           <span className="muted" data-testid="quiz-progress">
             {mode === 'practice' ? 'Freies Üben' : `noch ${remaining}`} · {round.done} erledigt
           </span>
         </div>
+        {typeSwitch}
       </header>
       <div className="quiz-card">
         <Front item={item} />

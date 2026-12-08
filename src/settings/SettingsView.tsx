@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Lockup } from '../brand/Logo'
 import { InstallSection } from '../pwa/InstallButton'
-import { CARD_TYPES, type CardType } from '../db/schema'
+import type { CardType } from '../db/schema'
 import { DriveSettings } from '../drive/DriveSettings'
 import {
   DictDownloadError,
@@ -332,22 +332,10 @@ export function SettingsView() {
       </label>
 
       <h2>Quiz</h2>
-      <span className="label">Kartentypen für neue Wörter</span>
-      {CARD_TYPES.map(t => (
-        <label className="check" key={t}>
-          <input
-            type="checkbox"
-            checked={s.cardTypes.includes(t)}
-            onChange={e =>
-              void setSetting(
-                'cardTypes',
-                e.target.checked ? [...s.cardTypes, t] : s.cardTypes.filter(x => x !== t).length ? s.cardTypes.filter(x => x !== t) : s.cardTypes,
-              )
-            }
-          />
-          {CARD_LABEL[t]}
-        </label>
-      ))}
+      <p className="muted">
+        Kartentypen (Englisch → Deutsch, Deutsch → Englisch, Lückentext) wählst du oben im Quiz. Gerade gewählt:{' '}
+        {s.cardTypes.map(t => CARD_LABEL[t]).join(', ')}.
+      </p>
       <label className="field inline">
         <span className="label">Neue Karten pro Tag</span>
         <input

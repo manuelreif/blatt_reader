@@ -1,6 +1,6 @@
 import { db, type Term } from '../db/schema'
 import { plainSense } from '../lookup/lookupService'
-import type { EnrichItem } from './templates'
+import { ENRICH_VERSION, type EnrichItem } from './templates'
 
 /**
  * The word's translation is only a dictionary sense (or empty): saved without DeepL, or with
@@ -12,8 +12,8 @@ export function translationFromDictionary(term: Pick<Term, 'translation' | 'dict
 }
 
 /**
- * Stores Claude's fields. The translation is replaced where it came from the dictionary;
- * a DeepL or self-typed one only with `overwriteTranslation`.
+ * Stores Claude's fields, replacing those of an earlier enrichment. The translation is replaced
+ * where it came from the dictionary; a DeepL or self-typed one only with `overwriteTranslation`.
  */
 export async function applyEnrichment(items: EnrichItem[], opts: { overwriteTranslation: boolean }) {
   const now = Date.now()
@@ -25,12 +25,12 @@ export async function applyEnrichment(items: EnrichItem[], opts: { overwriteTran
         ...term,
         translation: opts.overwriteTranslation || translationFromDictionary(term) ? it.translation_de : term.translation,
         explanationDe: it.explanation_de,
-        exampleEn: it.example_en,
+        exampleEn: it.examples_en.join('\n'),
         ipa: it.ipa || term.ipa,
         mnemonic: it.mnemonic_de || undefined,
         confusables: it.confusables,
-        distractors: it.distractors_de,
         enrichedAt: now,
+        enrichVersion: ENRICH_VERSION,
         updatedAt: now,
       })
     }

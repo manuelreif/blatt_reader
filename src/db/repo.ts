@@ -140,6 +140,18 @@ export async function ensureCards(termId: string, types: CardType[], now = new D
   }
 }
 
+/**
+ * Cards of `types` for every word in the quiz (not ignored or known) that lacks them,
+ * after a card type was switched on in the quiz. They start as new cards.
+ */
+export async function addCardTypes(types: CardType[], now = new Date()) {
+  if (!types.length) return
+  await db.transaction('rw', db.terms, db.cards, async () => {
+    const ids = await db.terms.filter(t => t.status !== STATUS_IGNORED && t.status !== STATUS_KNOWN).primaryKeys()
+    for (const id of ids) await ensureCards(id, types, now)
+  })
+}
+
 export async function updateTerm(id: string, patch: Partial<Term>) {
   await db.terms.update(id, { ...patch, updatedAt: Date.now() })
 }
