@@ -1,11 +1,9 @@
 import { expect, test, type Frame, type Page, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-
-const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/generated/${name}`, import.meta.url))
+import { bookFrame, clickWord, fixture, wordPoint } from './helpers'
 
 const TRANSLATIONS: Record<string, string> = { estimator: 'Schätzer', statistical: 'statistisch', bank: 'Ufer' }
 
@@ -19,55 +17,6 @@ async function mockDeepl(page: Page) {
     deeplRequests.push({ text, context })
     await route.fulfill({ json: { translation: TRANSLATIONS[text] ?? `DE:${text}`, billedCharacters: text.length } })
   })
-}
-
-async function bookFrame(page: Page, needle: string): Promise<Frame> {
-  await expect
-    .poll(async () => {
-      for (const f of page.frames())
-        if (f.url().startsWith('blob:') && (await f.evaluate(n => document.body?.textContent?.includes(n) ?? false, needle).catch(() => false)))
-          return f.url()
-      return ''
-    })
-    .not.toBe('')
-  for (const f of page.frames())
-    if (f.url().startsWith('blob:') && (await f.evaluate(n => document.body?.textContent?.includes(n) ?? false, needle))) return f
-  throw new Error('frame not found')
-}
-
-/** The middle of `word` (n-th occurrence) inside the book frame, in page coordinates. */
-async function wordPoint(frame: Frame, word: string, occurrence = 0, charOffset?: number) {
-  const point = await frame.evaluate(
-    ({ word, occurrence, charOffset }) => {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-      let seen = 0
-      for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
-        let i = n.data.indexOf(word)
-        while (i >= 0) {
-          if (seen++ === occurrence) {
-            const r = document.createRange()
-            const at = i + (charOffset ?? Math.floor(word.length / 2))
-            r.setStart(n, at)
-            r.setEnd(n, at + 1)
-            const b = r.getBoundingClientRect()
-            return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-          }
-          i = n.data.indexOf(word, i + 1)
-        }
-      }
-      return null
-    },
-    { word, occurrence, charOffset },
-  )
-  if (!point) throw new Error(`word ${word} not found`)
-  const box = (await (await frame.frameElement()).boundingBox())!
-  return { x: box.x + point.x, y: box.y + point.y }
-}
-
-/** Clicks in the middle of `word` (n-th occurrence) inside the book frame. */
-async function clickWord(page: Page, frame: Frame, word: string, occurrence = 0, charOffset?: number) {
-  const { x, y } = await wordPoint(frame, word, occurrence, charOffset)
-  await page.mouse.click(x, y)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -685,7 +634,7 @@ test('settings: an own DeepL key goes along with every request and is kept on th
   })
   await page.goto('/#/settings')
   await page.getByRole('button', { name: 'DeepL testen' }).click()
-  await expect(page.getByText('Key des Servers')).toBeVisible()
+  await expect(page.getByText('(abgerechnet: 4 Zeichen, Key des Servers)')).toBeVisible()
 
   await page.getByTestId('deepl-key').fill('1234abcd-ef:fx')
   await page.getByRole('button', { name: 'DeepL testen' }).click()

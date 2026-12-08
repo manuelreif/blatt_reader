@@ -1,4 +1,5 @@
 import { db } from '../db/schema'
+import { features } from '../edition'
 import { getSettings } from '../settings/settings'
 import { hashString } from '../util/hash'
 
@@ -15,10 +16,21 @@ export class TranslateError extends Error {
     message: string,
     /** the password gate rejected the request: the user has to log in again */
     readonly login = false,
+    /** this device has no DeepL key and the server has none to lend (public edition): nothing was sent */
+    readonly noKey = false,
   ) {
     super(message)
   }
 }
+
+export const NO_KEY_MESSAGE = 'Für DeepL brauchst du einen eigenen kostenlosen Key (Einstellungen → Übersetzung).'
+
+/**
+ * Whether a DeepL request can work at all: the private edition's server has its own key, the public
+ * one never lends one (DEEPL_REQUIRE_OWN_KEY), so there a device needs its own. Asking first saves a
+ * Function request (Cloudflare free plan) that could only end in 403.
+ */
+export const deeplUsable = (deeplKey: string): boolean => features.serverDeeplKey || deeplKey.trim() !== ''
 
 const inFlight = new Map<string, Promise<DeeplResult>>()
 
@@ -51,6 +63,7 @@ export async function translateInContext(
 async function requestTranslation(key: string, text: string, context: string, fetchImpl: typeof fetch): Promise<DeeplResult> {
   const { appToken, deeplKey } = await getSettings()
   const ownKey = deeplKey.trim()
+  if (!deeplUsable(ownKey)) throw new TranslateError(NO_KEY_MESSAGE, false, true)
   let res: Response
   try {
     res = await fetchImpl('/api/translate', {

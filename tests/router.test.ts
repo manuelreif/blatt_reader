@@ -9,4 +9,11 @@ describe('router', () => {
     expect(href(route)).toBe('#/quiz/a%2Fb%201')
     expect(parseHash(href(route))).toEqual(route)
   })
+
+  it('round-trips a section of the settings', () => {
+    expect(parseHash('#/settings')).toEqual({ name: 'settings' })
+    expect(href({ name: 'settings' })).toBe('#/settings')
+    expect(href({ name: 'settings', section: 'deepl' })).toBe('#/settings/deepl')
+    expect(parseHash('#/settings/deepl')).toEqual({ name: 'settings', section: 'deepl' })
+  })
 })

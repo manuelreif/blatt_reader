@@ -64,7 +64,7 @@ export function App() {
         {route.name === 'vocab' && <VocabView termId={route.termId} />}
         {route.name === 'quiz' && <QuizView key={route.bookId ?? ''} bookId={route.bookId} />}
         {route.name === 'enrich' && <EnrichView />}
-        {route.name === 'settings' && <SettingsView />}
+        {route.name === 'settings' && <SettingsView section={route.section} />}
       </main>
     </div>
   )

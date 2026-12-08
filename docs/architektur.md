@@ -101,6 +101,19 @@ nach Änderungen hier nachtragen.
   Header `x-deepl-key` mit und ersetzt auf dem Server `DEEPL_API_KEY` (Formatprüfung, sonst 400). Antwort sagt
   `keySource: 'own' | 'server'`. `DEEPL_REQUIRE_OWN_KEY=1` → ohne eigenen Key 403, der Server-Key wird nie benutzt.
   Der Übersetzungs-Cache ist davon unabhängig.
+  **Öffentliche Ausgabe** (`features.serverDeeplKey = false`, auf dem Server `DEEPL_REQUIRE_OWN_KEY=1`):
+  `deeplUsable(deeplKey)` in `deepl.ts` sagt, ob eine Anfrage überhaupt Sinn hat. Ohne Key wirft
+  `requestTranslation` sofort `TranslateError` mit `noKey` (`NO_KEY_MESSAGE`), **ohne** Anfrage: Jede vergebliche
+  Anfrage wäre ein Function-Aufruf aus dem Gratis-Kontingent. Davon profitieren alle Aufrufer (Popup, Satz-Popup,
+  `pending.ts`, „DeepL testen“). `LookupSheet`/`PassageSheet` kennen dafür den Zustand `nokey`: statt „+ DeepL“
+  ein Link „DeepL-Key eintragen“ auf `#/settings/deepl` (Route `settings` mit `section`, `SettingsView` scrollt per
+  `scrollIntoView` zur Überschrift mit dieser `id`). Ein ohne Key gespeichertes Wort bekommt kein `deeplPending`
+  (sonst liefe beim Start jedes Mal ein Nachholversuch). In den Einstellungen fehlen öffentlich App-Token und der
+  Platzhalter „leer = Key des Servers“ (`features.appTokenField`, `features.serverDeeplKey`).
+  **Herkunft:** `foreignOrigin` in `server/translate.ts` lehnt eine Anfrage mit fremdem `Origin` ab (403 „Nur aus
+  der App selbst erlaubt“), in beiden Ausgaben. Browser schicken `Origin` bei jedem POST mit, so kann keine andere
+  Website ihre Besucher über den Proxy übersetzen lassen. Ohne `Origin` (curl, Tests) geht es durch; gegen Skripte
+  hilft nur eine Ratenbegrenzung auf der Domain (`docs/veroeffentlichen.md`).
   Scheitert DeepL beim Speichern, bekommt der Kontext `deeplPending: true` (kein Index, daher ohne
   Schema-Version); `src/translate/pending.ts` holt das nach (App-Start, `online`-Event, nächster
   erfolgreicher Lookup, Knopf in den Einstellungen) und ersetzt `Term.translation` nur, solange dort

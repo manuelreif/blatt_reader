@@ -39,6 +39,22 @@ const KEY_FORMAT = /^[A-Za-z0-9-]{8,100}(:fx)?$/
 
 const isOn = (v: string | undefined) => !!v && /^(1|true|yes|on)$/i.test(v.trim())
 
+/**
+ * Browsers send `Origin` with every POST. Only the app's own pages may use this proxy: another website
+ * cannot make its visitors' browsers translate through it (and spend this deployment's Function
+ * requests). Scripts outside a browser can fake the header; against them helps a rate limit on the
+ * domain (docs/veroeffentlichen.md). Without `Origin` (curl, tests) the request passes.
+ */
+export function foreignOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin')
+  if (!origin) return false
+  try {
+    return new URL(origin).host !== new URL(request.url).host
+  } catch {
+    return true
+  }
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -55,6 +71,7 @@ export async function handleTranslate(
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Nur POST erlaubt' }, 405)
+  if (foreignOrigin(request)) return json({ error: 'Nur aus der App selbst erlaubt' }, 403)
   if (env.APP_TOKEN && request.headers.get('x-app-token') !== env.APP_TOKEN)
     return json({ error: 'App-Token fehlt oder ist falsch (Einstellungen prüfen)' }, 401)
   const ownKey = request.headers.get(OWN_KEY_HEADER)?.trim() ?? ''

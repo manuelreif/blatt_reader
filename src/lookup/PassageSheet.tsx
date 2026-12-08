@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getSettings } from '../settings/settings'
-import { cachedTranslation, translateInContext, type TranslateError } from '../translate/deepl'
+import { href } from '../router'
+import { cachedTranslation, deeplUsable, translateInContext, type TranslateError } from '../translate/deepl'
 import { canSpeak, speak } from '../util/speech'
 
 /** the limit of /api/translate (server/translate.ts, MAX_TEXT) */
@@ -12,6 +13,8 @@ type State =
   | { state: 'loading' }
   | { state: 'ok'; text: string; cached?: boolean }
   | { state: 'error'; message: string; login?: boolean }
+  /** no DeepL key on this device and none on the server (public edition) */
+  | { state: 'nokey' }
 
 /**
  * Translate mode, a selection too long to look up (a sentence or more): DeepL translates
@@ -40,7 +43,11 @@ export function PassageSheet({
     setDeepl({ state: 'loading' })
     translateInContext(text, context)
       .then(r => gen === generation.current && setDeepl({ state: 'ok', text: r.translation, cached: r.cached }))
-      .catch((e: TranslateError) => gen === generation.current && setDeepl({ state: 'error', message: e.message, login: e.login }))
+      .catch(
+        (e: TranslateError) =>
+          gen === generation.current &&
+          setDeepl(e.noKey ? { state: 'nokey' } : { state: 'error', message: e.message, login: e.login }),
+      )
   }
 
   useEffect(() => {
@@ -48,9 +55,13 @@ export function PassageSheet({
     setDeepl({ state: 'checking' })
     setCopied(false)
     void (async () => {
-      const [cached, { deeplMode }] = await Promise.all([cachedTranslation(text, context).catch(() => null), getSettings()])
+      const [cached, { deeplMode, deeplKey }] = await Promise.all([
+        cachedTranslation(text, context).catch(() => null),
+        getSettings(),
+      ])
       if (gen !== generation.current) return
       if (cached !== null) setDeepl({ state: 'ok', text: cached, cached: true })
+      else if (!deeplUsable(deeplKey)) setDeepl({ state: 'nokey' })
       else if (deeplMode === 'always' && !tooLong) request()
       else setDeepl({ state: 'idle' })
     })()
@@ -92,7 +103,12 @@ export function PassageSheet({
           </>
         ) : deepl.state === 'loading' ? (
           <p className="muted">DeepL übersetzt …</p>
-        ) : deepl.state === 'checking' ? null : (
+        ) : deepl.state === 'checking' ? null : deepl.state === 'nokey' ? (
+          <p className="muted" data-testid="passage-nokey">
+            Ganze Sätze übersetzt DeepL mit deinem eigenen kostenlosen Key.{' '}
+            <a href={href({ name: 'settings', section: 'deepl' })}>DeepL-Key eintragen</a>
+          </p>
+        ) : (
           <>
             <button className="primary passage-deepl" onClick={request} data-testid="passage-deepl">
               {deepl.state === 'error' ? '↻ Nochmal mit DeepL übersetzen' : '+ Mit DeepL übersetzen'}

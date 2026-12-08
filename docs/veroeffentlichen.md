@@ -95,7 +95,9 @@ und seine 100er-Grenze betrifft nur dich.
 - **DeepL** blockiert Aufrufe direkt aus dem Browser, darum läuft jede Übersetzung über die kleine Funktion
   `/api/translate`. In der öffentlichen Ausgabe nimmt sie nie einen eigenen Key (`DEEPL_REQUIRE_OWN_KEY=1`),
   sondern reicht den Key weiter, den die Person in der App eingetragen hat, ohne ihn zu speichern. Ohne Key gibt
-  es das Offline-Wörterbuch. Gut zu wissen für die Texte in der App: Laut DeepL-Bedingungen darf DeepL beim
+  es das Offline-Wörterbuch: Das Popup zeigt dann „DeepL-Key eintragen“ statt „+ DeepL“ und schickt gar nichts an
+  den Server. Außerdem nimmt `/api/translate` nur Anfragen von Seiten der App selbst an, damit keine fremde Website
+  ihre Besucher darüber übersetzen lässt. Gut zu wissen für die Texte in der App: Laut DeepL-Bedingungen darf DeepL beim
   kostenlosen Plan die übersetzten Texte speichern (3.3.2), und bei der Anmeldung verlangt DeepL Zahlungsdaten.
 - **Gemini** (optional, zum Anreichern in einem Schritt) ruft der Browser direkt bei Google auf, mit dem eigenen
   Key der Person. Restrisiko: Googles Gemini-Bedingungen sagen „You may use only Paid Services when making API

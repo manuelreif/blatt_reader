@@ -5,7 +5,7 @@ import { db, STATUS_IGNORED } from '../db/schema'
 import { normalizeWord } from '../nlp/sentence'
 import { href } from '../router'
 import { getSettings, useSettings } from '../settings/settings'
-import { cachedTranslation, translateInContext, type TranslateError } from '../translate/deepl'
+import { cachedTranslation, deeplUsable, translateInContext, type TranslateError } from '../translate/deepl'
 import { retryPendingTranslations } from '../translate/pending'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
@@ -18,6 +18,8 @@ type DeeplState =
   | { state: 'loading' }
   | { state: 'ok'; text: string; cached?: boolean }
   | { state: 'error'; message: string; login?: boolean }
+  /** no DeepL key on this device and none on the server (public edition): link to the settings */
+  | { state: 'nokey' }
 
 type SavedState = null | 'new' | 'context' | 'exists' | 'ignored'
 
@@ -68,7 +70,8 @@ export function LookupSheet({
         if (!r.cached) void retryPendingTranslations()
       })
       .catch((e: TranslateError) => {
-        if (gen === generation.current) setDeepl({ state: 'error', message: e.message, login: e.login })
+        if (gen !== generation.current) return
+        setDeepl(e.noKey ? { state: 'nokey' } : { state: 'error', message: e.message, login: e.login })
       })
   }
 
@@ -91,12 +94,13 @@ export function LookupSheet({
     // a translation paid for before shows at once; otherwise DeepL only as the setting says
     // (read here, useSettings() may still hold the defaults right after mounting)
     void (async () => {
-      const [cached, { deeplMode }] = await Promise.all([
+      const [cached, { deeplMode, deeplKey }] = await Promise.all([
         cachedTranslation(target.surface, target.sentence).catch(() => null),
         getSettings(),
       ])
       if (!current()) return
       if (cached !== null) return setDeepl({ state: 'ok', text: cached, cached: true })
+      if (!deeplUsable(deeplKey)) return setDeepl({ state: 'nokey' })
       const ask = deeplMode === 'always' || (deeplMode === 'fallback' && (await dictDone).senses.length === 0)
       if (!current()) return
       if (ask) requestDeepl()
@@ -220,6 +224,16 @@ export function LookupSheet({
               >
                 {deepl.state === 'error' ? '↻ DeepL' : '+ DeepL'}
               </button>
+            )}
+            {deepl.state === 'nokey' && (
+              <a
+                className="button deepl-button"
+                href={href({ name: 'settings', section: 'deepl' })}
+                title="Für Übersetzungen im Satzkontext braucht DeepL einen eigenen kostenlosen Key"
+                data-testid="deepl-nokey"
+              >
+                DeepL-Key eintragen
+              </a>
             )}
             {deepl.state === 'loading' && <span className="muted">DeepL übersetzt …</span>}
           </div>

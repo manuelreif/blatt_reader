@@ -13,7 +13,8 @@ import {
   type OfflineStatus,
 } from '../dict/dictionary'
 import { askGemini, DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
-import { translateInContext, TranslateError } from '../translate/deepl'
+import { features } from '../edition'
+import { deeplUsable, translateInContext, TranslateError } from '../translate/deepl'
 import { countPendingTranslations, retryPendingTranslations } from '../translate/pending'
 import { backupJson, download, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
 import { setSetting, useSettings, type DeeplMode } from './settings'
@@ -233,12 +234,17 @@ function GeminiSection() {
   )
 }
 
-export function SettingsView() {
+/** `section`: id of a heading to scroll to (route #/settings/<section>, e.g. from "DeepL-Key eintragen") */
+export function SettingsView({ section }: { section?: string } = {}) {
   const s = useSettings()
   const [test, setTest] = useState<{ text: string; login?: boolean }>({ text: '' })
   const [storage, setStorage] = useState('')
   const [msg, setMsg] = useState('')
   const restoreInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (section) document.getElementById(section)?.scrollIntoView({ block: 'start' })
+  }, [section])
 
   useEffect(() => {
     void navigator.storage?.estimate?.().then(e => {
@@ -267,12 +273,14 @@ export function SettingsView() {
       <h2>App</h2>
       <InstallSection />
 
-      <h2>Übersetzung</h2>
+      <h2 id="deepl">Übersetzung</h2>
       <p className="muted">
-        DeepL läuft über <code>/api/translate</code> (lokal: Vite-Dev-Server mit <code>DEEPL_API_KEY</code> in <code>.env</code>;
-        online: Cloudflare Pages Function). Das Wort geht als Text an DeepL, der Satz als Kontext; abgerechnet wird nur das Wort.
-        Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, wird dieser Text voll abgerechnet. Schon einmal
+        DeepL übersetzt ein Wort im Zusammenhang seines Satzes. Abgerechnet wird nur das Wort, der Satz zählt als Kontext
+        nicht mit. Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, zählt dieser Text voll. Schon einmal
         Übersetztes kommt immer kostenlos aus dem Cache.
+        {features.serverDeeplKey
+          ? ' Ohne eigenen Key übersetzt der Key des Servers.'
+          : ' Dafür brauchst du einen eigenen, kostenlosen DeepL-Key. Ohne Key zeigt die App das Offline-Wörterbuch.'}
       </p>
       <label className="field">
         <span className="label">DeepL abfragen</span>
@@ -287,31 +295,35 @@ export function SettingsView() {
         </select>
       </label>
       <label className="field">
-        <span className="label">Eigener DeepL-Key (optional)</span>
+        <span className="label">{features.serverDeeplKey ? 'Eigener DeepL-Key (optional)' : 'Dein DeepL-Key'}</span>
         <input
           type="password"
           value={s.deeplKey}
           onChange={e => void setSetting('deeplKey', e.target.value)}
           autoComplete="off"
           spellCheck={false}
-          placeholder="leer = Key des Servers"
+          placeholder={features.serverDeeplKey ? 'leer = Key des Servers' : 'kostenlose Keys enden auf „:fx“'}
           data-testid="deepl-key"
         />
       </label>
       <p className="muted">
-        Mit eigenem Key zahlt dein DeepL-Konto statt das des Servers (kostenlos: „DeepL API Free“ unter deepl.com/pro-api,
-        Free-Keys enden auf „:fx“). Der Key bleibt auf diesem Gerät, kommt in keine Sicherung und nicht in den Drive-Abgleich,
-        auf jedem Gerät also neu eintragen. Bei jeder Übersetzung geht er über den Server dieser App an DeepL; der reicht
-        ihn nur weiter und speichert ihn nicht.
+        {features.serverDeeplKey && 'Mit eigenem Key zahlt dein DeepL-Konto statt das des Servers (kostenlos: „DeepL API Free“ unter deepl.com/pro-api, Free-Keys enden auf „:fx“). '}
+        Der Key bleibt auf diesem Gerät, kommt in keine Sicherung und nicht in den Drive-Abgleich, auf jedem Gerät also neu
+        eintragen. Bei jeder Übersetzung geht er über den Server dieser App an DeepL; der reicht ihn nur weiter und
+        speichert ihn nicht.
       </p>
-      <label className="field">
-        <span className="label">
-          App-Token (nur nötig, wenn auf dem Server APP_TOKEN gesetzt ist; mit Passwortschutz überflüssig)
-        </span>
-        <input type="password" value={s.appToken} onChange={e => void setSetting('appToken', e.target.value)} autoComplete="off" />
-      </label>
+      {features.appTokenField && (
+        <label className="field">
+          <span className="label">
+            App-Token (nur nötig, wenn auf dem Server APP_TOKEN gesetzt ist; mit Passwortschutz überflüssig)
+          </span>
+          <input type="password" value={s.appToken} onChange={e => void setSetting('appToken', e.target.value)} autoComplete="off" />
+        </label>
+      )}
       <div className="row">
-        <button onClick={() => void testDeepl()}>DeepL testen</button>
+        <button disabled={!deeplUsable(s.deeplKey)} onClick={() => void testDeepl()} data-testid="deepl-test">
+          DeepL testen
+        </button>
         <span>
           {test.text}
           <LoginLink show={!!test.login} />

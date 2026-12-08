@@ -129,7 +129,11 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       Geprüft: Unit, E2E privat (Dev + Preview) und öffentlich (Dev + Preview: ohne Passwort, Proxy verlangt eigenen
       Key, Drive ausgeblendet), Probelauf des Deploy-Skripts (Abbruch auf Branch, Überspringen ohne Projektnamen,
       Build ohne Test-ID). Private Client-ID landet nicht in `dist-public/` (per `grep` geprüft).
-- [ ] DeepL öffentlich nur mit eigenem Key (Origin-Prüfung, Oberfläche ohne Entwicklertexte)
+- [x] DeepL öffentlich nur mit eigenem Key: Ohne Key „DeepL-Key eintragen“ statt „+ DeepL“ (Wort- und
+      Satz-Popup), keine Anfrage an den Server, kein Nachholversuch; Einstellungen ohne Entwicklertexte, öffentlich
+      ohne App-Token; Route `#/settings/<abschnitt>`; Proxy lehnt fremde `Origin` ab (beide Ausgaben). Geprüft: Unit
+      (u. a. öffentliche Ausgabe per `vi.mock`), E2E öffentlich (Popup → Einstellungen → Key → DeepL), privat
+      unverändert (Dev + Preview).
 - [ ] Key-Hilfen (DeepL, Gemini) mit Anleitung und Links, Einrichtungs-Assistent beim ersten Start
 - [ ] Manifest (`id`, `screenshots`), rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung

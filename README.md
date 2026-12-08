@@ -103,7 +103,9 @@ diesem Key und rechnet bei dessen Konto ab, nicht beim Server-Key. Der Key liegt
 Sicherungen, nicht im Drive-Abgleich) und geht bei jeder Übersetzung als Kopfzeile `x-deepl-key` an
 `/api/translate`, das ihn an DeepL weiterreicht, ohne ihn zu speichern. Mit dem Secret
 `DEEPL_REQUIRE_OWN_KEY=1` nimmt der Server seinen eigenen Key nie: Jedes Gerät braucht dann einen eigenen,
-und `DEEPL_API_KEY` kann ganz fehlen.
+und `DEEPL_API_KEY` kann ganz fehlen. So läuft die öffentliche Ausgabe: Ohne Key zeigt das Popup statt „+ DeepL“
+den Link **DeepL-Key eintragen** (führt zu Einstellungen → Übersetzung), und die App schickt gar keine Anfrage.
+`/api/translate` nimmt außerdem nur Anfragen von Seiten der App selbst an (Kopfzeile `Origin`).
 
 **Fehlversuche:** Pro IP-Adresse (bei IPv6 pro /64-Netz) sind 5 falsche Passwörter in einer Stunde
 erlaubt, gezählt ab dem ersten Fehlversuch. Danach lehnt die Anmeldeseite bis zum Ende dieser Stunde

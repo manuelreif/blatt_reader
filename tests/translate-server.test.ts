@@ -31,6 +31,18 @@ describe('handleTranslate', () => {
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe('https://api.deepl.com/v2/translate')
   })
 
+  it('only serves pages of its own origin', async () => {
+    const env = { DEEPL_API_KEY: 'k:fx' }
+    // http://x is the address of the request in post()
+    expect((await handleTranslate(post({ text: 'bank' }, { origin: 'http://x' }), env, deeplOk())).status).toBe(200)
+    const foreign = await handleTranslate(post({ text: 'bank' }, { origin: 'https://evil.example' }), env, deeplOk())
+    expect(foreign.status).toBe(403)
+    expect(((await foreign.json()) as { error: string }).error).toContain('Nur aus der App')
+    expect((await handleTranslate(post({ text: 'bank' }, { origin: 'null' }), env, deeplOk())).status).toBe(403)
+    // no Origin at all (not a browser): passes, the rate limit on the domain has to deal with it
+    expect((await handleTranslate(post({ text: 'bank' }), env, deeplOk())).status).toBe(200)
+  })
+
   it('checks the app token when one is configured', async () => {
     const env = { DEEPL_API_KEY: 'k:fx', APP_TOKEN: 'secret' }
     expect((await handleTranslate(post({ text: 'bank' }), env, deeplOk())).status).toBe(401)

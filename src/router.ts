@@ -6,7 +6,8 @@ export type Route =
   | { name: 'vocab'; termId?: string }
   | { name: 'quiz'; bookId?: string }
   | { name: 'enrich' }
-  | { name: 'settings' }
+  /** section: id of a part of the settings to scroll to (e.g. 'deepl') */
+  | { name: 'settings'; section?: string }
 
 export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?')
@@ -22,7 +23,7 @@ export function parseHash(hash: string): Route {
     case 'enrich':
       return { name: 'enrich' }
     case 'settings':
-      return { name: 'settings' }
+      return parts[1] ? { name: 'settings', section: parts[1] } : { name: 'settings' }
     default:
       return { name: 'library' }
   }
@@ -38,6 +39,8 @@ export function href(route: Route): string {
       return route.bookId ? `#/quiz/${encodeURIComponent(route.bookId)}` : '#/quiz'
     case 'library':
       return '#/'
+    case 'settings':
+      return route.section ? `#/settings/${encodeURIComponent(route.section)}` : '#/settings'
     default:
       return `#/${route.name}`
   }
