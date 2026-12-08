@@ -150,7 +150,15 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       (`npm run screenshots`, nicht im Service-Worker-Cache, ohne Login erreichbar). Geprüft: Unit (Größen, Gate),
       Preview-E2E mit Chromes eigener Prüfung (Manifest ohne Fehler, installierbar). **Noch offen am Gerät:**
       erscheint auf Android das große Installationsfenster mit Bildern?
-- [ ] Rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
+- [x] Rechtliche Seiten als statische Dateien des Builds: `/datenschutz` (je Ausgabe; öffentlich mit
+      Verantwortlichem, Cloudflare, DeepL, Gemini, Rechten), `/impressum` (öffentlich, Angaben aus `.env.public`,
+      Deploy sperrt ohne), `/lizenzen` (App, Ding mit GPL-Volltext und Quelle, foliate-js/PDF.js/zip.js/fflate,
+      alle npm-Pakete im Bundle) und `/third-party-licenses.txt`; öffentlich keine Function mehr dafür
+      (`_routes.json` nur `/api/*`), eigene CSP, Links in Einstellungen und Willkommensschritt. Geprüft: Unit
+      (Texte, Escaping, Markierung fehlender Angaben, Lizenzsammlung, Gate), E2E öffentlich Dev + Preview (alle
+      lokalen Links liefern Dateien, nicht die App, auch mit Service Worker), privat Preview (ohne Sitzung
+      erreichbar, `/impressum` nicht), Deploy-Probelauf mit und ohne Angaben. **Noch offen:** Texte vom Besitzer
+      gegenlesen lassen (keine Rechtsberatung), `IMPRESSUM_*` in `.env.public` eintragen.
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung
 - [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten
 

@@ -2,9 +2,14 @@
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { join } from 'node:path'
 import { authGate, type AuthEnv } from './server/auth.ts'
+import { collectLicenses, packageDirOf, thirdPartyText, type PackageLicense } from './server/licenses.ts'
 import { memoryAttemptStore } from './server/loginLimit.ts'
+import { imprintFromEnv, legalPages, repoWebUrl, type SiteInfo } from './server/pages.ts'
 import { headersFile, routesJson } from './server/pagesConfig.ts'
 import { handleTranslate, type TranslateEnv } from './server/translate.ts'
 import { parseEdition, type Edition } from './src/edition.ts'
@@ -98,6 +103,85 @@ const pagesFilesPlugin = (edition: Edition): Plugin => ({
   },
 })
 
+/** The service worker is built by workbox-build outside the app bundle; its runtime comes from these. */
+const SW_PACKAGES = ['workbox-core', 'workbox-precaching', 'workbox-routing', 'workbox-strategies', 'workbox-expiration']
+
+function siteInfo(edition: Edition, env: Record<string, string>, packages: PackageLicense[]): SiteInfo {
+  const copyright = readFileSync('LICENSE', 'utf8').match(/^Copyright .*$/m)?.[0] ?? 'Copyright der Autorinnen und Autoren'
+  let dictionary: SiteInfo['dictionary']
+  try {
+    const index = JSON.parse(readFileSync('public/dict/en-de/index.json', 'utf8')) as { source: string; license: string }
+    dictionary = { source: index.source, license: index.license }
+  } catch {
+    // no dictionary built (npm run build:dict): the page names Ding without its version
+  }
+  let remote: string | undefined
+  try {
+    remote = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch {
+    // not a git checkout, or no remote: SOURCE_URL in .env, else no link
+  }
+  return {
+    edition,
+    imprint: imprintFromEnv(env),
+    sourceUrl: env.SOURCE_URL?.trim() || repoWebUrl(remote),
+    copyright,
+    dictionary,
+    packages,
+  }
+}
+
+const LEGAL_ROUTES: Record<string, string> = {
+  '/datenschutz': 'datenschutz.html',
+  '/impressum': 'impressum.html',
+  '/lizenzen': 'lizenzen.html',
+  '/third-party-licenses.txt': 'third-party-licenses.txt',
+}
+
+// Privacy notice, imprint and licenses (server/pages.ts) as static files of the build. The license list
+// is what the bundle really contains: the packages of every rendered module. The dev server renders the
+// pages on request (with the direct dependencies), the preview server serves the files of the build.
+function legalPagesPlugin(edition: Edition, env: Record<string, string>, outDir: string): Plugin {
+  const files = (packages: PackageLicense[]): Record<string, string> => ({
+    ...legalPages(siteInfo(edition, env, packages)),
+    'third-party-licenses.txt': thirdPartyText(packages),
+  })
+  const serve =
+    (get: (file: string) => string | undefined): Connect.NextHandleFunction =>
+    (req, res, next) => {
+      const file = LEGAL_ROUTES[(req.url ?? '').split('?')[0]]
+      const body = file ? get(file) : undefined
+      if (body === undefined) return next()
+      res.setHeader('content-type', file.endsWith('.txt') ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8')
+      res.end(body)
+    }
+  return {
+    name: 'legal-pages',
+    generateBundle(_options, bundle) {
+      const dirs = new Set<string>()
+      for (const output of Object.values(bundle)) {
+        if (output.type !== 'chunk') continue
+        for (const [id, module] of Object.entries(output.modules)) {
+          const dir = module.renderedLength > 0 ? packageDirOf(id) : null
+          if (dir) dirs.add(dir)
+        }
+      }
+      for (const name of SW_PACKAGES) dirs.add(join(process.cwd(), 'node_modules', name))
+      for (const [fileName, source] of Object.entries(files(collectLicenses(dirs))))
+        this.emitFile({ type: 'asset', fileName, source })
+    },
+    configureServer(server) {
+      const deps = Object.keys((JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: object }).dependencies)
+      server.middlewares.use(serve(file => files(collectLicenses(deps.map(d => join('node_modules', d))))[file]))
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(
+        serve(file => (existsSync(join(outDir, file)) ? readFileSync(join(outDir, file), 'utf8') : undefined)),
+      )
+    },
+  }
+}
+
 const cspPlugin = (): Plugin => ({
   name: 'csp-meta',
   apply: 'build',
@@ -111,6 +195,7 @@ export default defineConfig(({ mode }) => {
   // `--mode public` builds the public edition (src/edition.ts); VITE_EDITION=public does the same for the dev server
   const edition = parseEdition(mode === 'public' ? 'public' : env.VITE_EDITION)
   const isPublic = edition === 'public'
+  const outDir = isPublic ? 'dist-public' : 'dist'
   return {
     define: {
       'import.meta.env.VITE_EDITION': JSON.stringify(edition),
@@ -120,7 +205,7 @@ export default defineConfig(({ mode }) => {
       ...(isPublic ? { 'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? '') } : {}),
     },
     // two editions side by side: `vite preview --mode public` serves dist-public
-    build: { outDir: isPublic ? 'dist-public' : 'dist' },
+    build: { outDir },
     plugins: [
       react(),
       devServerApi(
@@ -139,6 +224,7 @@ export default defineConfig(({ mode }) => {
       ),
       cspPlugin(),
       pagesFilesPlugin(edition),
+      legalPagesPlugin(edition, env, outDir),
       VitePWA({
         registerType: 'autoUpdate',
         // registered by src/pwa/update.ts, which also reloads into a new version
@@ -198,8 +284,20 @@ export default defineConfig(({ mode }) => {
           // screenshots: only the install dialog needs them, no reason to store them on every device
           globIgnores: ['dict/**', 'foliate-js/tests/**', 'foliate-js/rollup/**', '**/*.map', 'screenshots/**'],
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          // /login, /logout and /datenschutz are answered by the password gate on the server, never from the cache
-          navigateFallbackDenylist: [/^\/api\//, /^\/foliate-js\//, /^\/dict\//, /^\/login/, /^\/logout/, /^\/datenschutz/],
+          // /login and /logout are answered by the password gate, the legal pages are files of their own
+          // (server/pages.ts): never the cached app instead
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/foliate-js\//,
+            /^\/dict\//,
+            /^\/login/,
+            /^\/logout/,
+            /^\/datenschutz/,
+            /^\/impressum/,
+            /^\/lizenzen/,
+            /^\/licenses\//,
+            /^\/third-party-licenses\.txt/,
+          ],
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/dict/'),

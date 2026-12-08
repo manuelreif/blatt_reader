@@ -156,7 +156,48 @@ CF_PAGES_PROJECT_PRIVATE=<privat>
 CF_PAGES_PROJECT_PUBLIC=<öffentlich>
 ```
 
-### 3.3 Erster Upload und eigene Domain
+### 3.3 Impressum und Datenschutz: deine Angaben
+
+Eine öffentliche Website braucht ein Impressum (Österreich: Offenlegung nach § 25 Mediengesetz, Deutschland je
+nach Angebot § 5 DDG bzw. § 18 MStV), und die Datenschutzerklärung muss den Verantwortlichen nennen. Name und
+Anschrift stehen dann öffentlich auf der Website. Darum kommen sie **nie ins Repo**, sondern in die lokale,
+gitignorierte Datei `.env.public`:
+
+```
+IMPRESSUM_NAME=Vorname Nachname
+IMPRESSUM_ADDRESS=Straße 1 | 1234 Ort | Österreich
+IMPRESSUM_EMAIL=kontakt@<domain>
+# optional, weitere Zeilen im Impressum (getrennt mit |), z. B. die grundlegende Richtung
+IMPRESSUM_EXTRA=
+# optional: Link zum Quellcode; ohne diese Zeile nimmt der Build `git remote get-url origin`
+SOURCE_URL=
+```
+
+Für die E-Mail lohnt sich eine eigene Adresse oder ein Alias (z. B. bei der Domain), damit die private Adresse
+nicht auf der Seite steht.
+
+Beim Build schreibt das Vite-Plugin `legal-pages` daraus drei statische Seiten: `/impressum`, `/datenschutz` und
+`/lizenzen` (Texte in `server/pages.ts`). Ansehen vor dem Hochladen:
+
+```bash
+npm run build:public && npm run preview:public    # dann http://localhost:4173/impressum
+```
+
+Fehlen Name, Anschrift oder E-Mail, steht auf beiden Seiten ein roter Hinweis, und **`npm run deploy` lädt die
+öffentliche Ausgabe nicht hoch**.
+
+Die Texte beschreiben sorgfältig, was die App tut, sind aber keine Rechtsberatung. Einmal selbst lesen und prüfen:
+
+- Passt der Text zu deinem Land und deiner Rolle? Kommt eine Funktion mit neuem Datenfluss dazu (siehe
+  `CLAUDE.md`, „Neue externe Quellen“), muss `publicPrivacy()` in `server/pages.ts` mitwachsen, und
+  `PRIVACY_UPDATED` bekommt das neue Datum.
+- Die Seite `/lizenzen` entsteht von selbst: die App (MIT), das Wörterbuch Ding (GPL, mit Volltext unter
+  `/licenses/GPL-2.0.txt`, Hinweis auf die Umwandlung und Link zum Umwandlungsskript im Quellcode), foliate-js samt
+  PDF.js, zip.js und fflate, und alle npm-Pakete, die wirklich im Bundle stecken (Volltexte in
+  `/third-party-licenses.txt`). Die GPL verlangt, dass der Quellcode erreichbar ist: Das Repo muss unter dem Link
+  öffentlich bleiben.
+
+### 3.4 Erster Upload und eigene Domain
 
 1. `npm run deploy:public` baut die öffentliche Ausgabe und lädt sie hoch (nur von `main`, siehe Abschnitt 5).
    Danach läuft sie unter `https://<öffentlich>.pages.dev`.
@@ -165,7 +206,7 @@ CF_PAGES_PROJECT_PUBLIC=<öffentlich>
    DNS-Eintrag selbst an. Nach ein paar Minuten ist `https://<domain>` erreichbar, inklusive Zertifikat.
 3. Optional `www.<domain>` ebenso hinzufügen oder per Weiterleitungsregel auf `<domain>` umleiten.
 
-### 3.4 Schutz vor Missbrauch und Limits
+### 3.5 Schutz vor Missbrauch und Limits
 
 - **Tageslimit:** Wenn das Projekt unter **Einstellungen** eine Wahl für das Verhalten bei überschrittenem
   Tageslimit der Functions anbietet („Fail open“ / „Fail closed“), **Fail open** wählen. Dann liefert Cloudflare
@@ -178,11 +219,15 @@ CF_PAGES_PROJECT_PUBLIC=<öffentlich>
 
 | Datei im Build | Inhalt | erzeugt von |
 |---|---|---|
-| `_routes.json` | Functions nur für `/api/*` (und vorerst `/datenschutz`) | `server/pagesConfig.ts` (`routesJson`) |
-| `_headers` | Sicherheits-Kopfzeilen für alle Dateien (`nosniff`, `frame-ancestors 'self'` …) | `server/pagesConfig.ts` (`headersFile`) |
+| `_routes.json` | Functions nur für `/api/*` | `server/pagesConfig.ts` (`routesJson`) |
+| `_headers` | Sicherheits-Kopfzeilen für alle Dateien (`nosniff`, `frame-ancestors 'self'` …), eine strenge CSP für die rechtlichen Seiten | `server/pagesConfig.ts` (`headersFile`) |
+| `datenschutz.html`, `impressum.html`, `lizenzen.html` | rechtliche Seiten, erreichbar als `/datenschutz` usw. | `server/pages.ts` |
+| `third-party-licenses.txt` | Lizenztexte aller npm-Pakete im Bundle | `server/licenses.ts` |
 
-Beide schreibt das Vite-Plugin `pages-files` (`vite.config.ts`) beim Build ins Ausgabeverzeichnis. Die private
-Ausgabe bekommt nur `_headers`, mit zusätzlich `X-Robots-Tag: noindex`.
+Die ersten beiden schreibt das Vite-Plugin `pages-files`, die übrigen `legal-pages` (beide in `vite.config.ts`).
+Die private Ausgabe bekommt kein `_routes.json` (ihr Passwortschutz muss jede Anfrage sehen), `_headers` mit
+zusätzlich `X-Robots-Tag: noindex` und kein Impressum; ihre Datenschutzseite ist der bisherige Text. Die
+Volltexte der Lizenzen liegen in `public/licenses/` (GPL-2.0, Apache-2.0, zip.js, fflate) bzw. bei foliate-js.
 
 Beim ersten Start auf einem Gerät zeigt die öffentliche Ausgabe den **Einrichtungs-Assistenten**: Willkommen,
 DeepL-Key, Gemini-Key, App installieren, Fertig. Jeder Schritt lässt sich mit „Später“ übergehen, der ganze
@@ -227,6 +272,8 @@ Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --bra
 | „Das Wörterbuch fehlt“ | `public/dict/` wurde nie erzeugt | `npm run build:dict` |
 | „… enthält die E2E-Test-Client-ID“ | Eine `.env`-Datei enthält die Test-ID | Die Zeile in `.env`/`.env.public` korrigieren |
 | „übersprungen: CF_PAGES_PROJECT_… fehlt in .env“ | Projektname nicht eingetragen | Abschnitt 3.2 |
+| „…: Impressum-Angaben fehlen“ | `IMPRESSUM_*` nicht in `.env.public` | Abschnitt 3.3 |
+| `/impressum` zeigt die App statt der Seite | Alter Service Worker ohne die neuen Ausnahmen | Seite einmal neu laden; der neue Worker kennt `/impressum` |
 | Wrangler: „Project not found“ | Projekt fehlt oder Tippfehler | `npx wrangler pages project list`, Namen in `.env` prüfen |
 | Öffentliche Seite verlangt ein Passwort | Im öffentlichen Projekt ist `APP_PASSWORD` gesetzt | Secret im Dashboard löschen, neu deployen |
 | Übersetzen meldet „Bitte … einen eigenen DeepL-Key eintragen“ | So gewollt: öffentlich kein Server-Key | In der App einen eigenen Key eintragen |

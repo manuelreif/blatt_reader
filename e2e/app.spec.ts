@@ -930,6 +930,13 @@ test('production build: password gate', async ({ browser, request }) => {
   // without a session: installable (manifest), but nothing else
   expect((await request.get('/manifest.webmanifest')).status()).toBe(200)
   expect((await request.get('/screenshots/narrow-1.jpg')).status()).toBe(200)
+  // the legal pages too (static files of the build), the private edition has no imprint
+  const privacy = await request.get('/datenschutz')
+  expect(privacy.status()).toBe(200)
+  expect(await privacy.text()).toContain('Ein Cookie hält dich angemeldet')
+  expect((await request.get('/lizenzen')).status()).toBe(200)
+  expect((await request.get('/licenses/GPL-2.0.txt')).status()).toBe(200)
+  expect((await request.get('/impressum')).status()).toBe(401)
   expect((await request.get('/dict/en-de/index.json')).status()).toBe(401)
   expect((await request.post('/api/translate', { data: { text: 'bank' } })).status()).toBe(401)
 })

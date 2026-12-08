@@ -26,6 +26,8 @@ export interface EditionFeatures {
   onboarding: boolean
   /** the app sits behind the password gate (texts like "after logging in") */
   passwordGate: boolean
+  /** the build has an imprint page (/impressum, server/pages.ts); the owner's instance needs none */
+  imprint: boolean
 }
 
 export function featuresFor(edition: Edition): EditionFeatures {
@@ -37,6 +39,7 @@ export function featuresFor(edition: Edition): EditionFeatures {
     appTokenField: !pub,
     onboarding: pub,
     passwordGate: !pub,
+    imprint: pub,
   }
 }
 

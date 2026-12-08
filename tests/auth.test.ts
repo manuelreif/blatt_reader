@@ -48,15 +48,12 @@ describe('authGate', () => {
       expect(await authGate(get(path), env, { now })).toEqual({ pass: true })
   })
 
-  it('serves the privacy page without a session, with or without a password', async () => {
-    for (const e of [env, {}]) {
-      const res = response(await authGate(nav('/datenschutz'), e, { now }))
-      expect(res.status).toBe(200)
-      expect(res.headers.get('content-type')).toContain('text/html')
-      const text = await res.text()
-      expect(text).toContain('<h1>Datenschutz</h1>')
-      expect(text).toContain('Google Drive')
-    }
+  it('lets the legal pages and their license texts through without a session', async () => {
+    // static files of the build (server/pages.ts); Google needs the privacy page without a login
+    for (const path of ['/datenschutz', '/lizenzen', '/third-party-licenses.txt', '/licenses/GPL-2.0.txt', '/foliate-js/LICENSE'])
+      expect(await authGate(nav(path), env, { now }), path).toEqual({ pass: true })
+    // the private edition has no imprint
+    expect(response(await authGate(nav('/impressum'), env, { now })).headers.get('location')).toBe('/login')
   })
 
   it('rejects a wrong password', async () => {

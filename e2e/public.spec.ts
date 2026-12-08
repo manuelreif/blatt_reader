@@ -2,6 +2,7 @@
 // with `npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e`. The private edition's
 // tests (password gate, folder sync …) are in app.spec.ts.
 import { expect, test, type Page } from '@playwright/test'
+import { E2E_IMPRINT } from '../playwright.config'
 import { bookFrame, clickWord, fixture } from './helpers'
 
 /** A fresh device starts in the setup assistant; most tests skip it. */
@@ -177,3 +178,44 @@ test("Chrome's own check: installable, manifest without errors", async ({ page }
   // Playwright's browser contexts count as incognito, where Chrome never installs; everything else must pass
   expect(installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito')).toEqual([])
 })
+
+test('legal pages: static files, linked from the app, every license text there', async ({ page, request }) => {
+  await skipSetup(page)
+  // production build: the service worker must let the pages through instead of answering with the app
+  if (process.env.E2E_PREVIEW) await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.goto('/#/settings')
+  const links = page.getByTestId('legal-links')
+  await expect(links.getByRole('link')).toHaveText(['Datenschutz', 'Impressum', 'Lizenzen und Quellcode'])
+
+  await links.getByRole('link', { name: 'Impressum' }).click()
+  await expect(page).toHaveURL(/\/impressum$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Impressum' })).toBeVisible()
+  // the dev server gets the test details; a production build has whatever .env.public held
+  if (!process.env.E2E_PREVIEW) {
+    await expect(page.locator('article')).toContainText(E2E_IMPRINT.IMPRESSUM_NAME)
+    await expect(page.locator('article')).toContainText('Testweg 1')
+    await expect(page.locator('[data-missing]')).toHaveCount(0)
+  }
+
+  await page.getByRole('link', { name: 'Datenschutz' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Datenschutz' })).toBeVisible()
+  await expect(page.locator('article')).toContainText('Cookies setzt die App keine')
+  await expect(page.locator('article')).not.toContainText('Passwort')
+
+  await page.getByRole('link', { name: 'Lizenzen' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lizenzen' })).toBeVisible()
+  await expect(page.locator('article')).toContainText('GNU General Public License')
+  await expect(page.locator('article')).toContainText('foliate-js')
+  const local = await page.locator('article a[href^="/"]').evaluateAll(as => as.map(a => a.getAttribute('href')!))
+  expect(local.length).toBeGreaterThan(5)
+  for (const href of local) {
+    const res = await request.get(href)
+    expect(res.status(), href).toBe(200)
+    expect(await res.text(), href).not.toContain('<div id="root">') // a file of its own, not the app
+  }
+  expect(await (await request.get('/third-party-licenses.txt')).text()).toContain('Permission is hereby granted')
+
+  await page.getByRole('link', { name: 'Zur App' }).click()
+  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+})
+

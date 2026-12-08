@@ -62,6 +62,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Nachschlagen | `src/lookup/LookupSheet.tsx`, `PassageSheet.tsx`, `src/dict/dictionary.ts`, `src/nlp/lemmatize.ts` |
 | DeepL | `server/translate.ts` (Handler) ← `functions/api/translate.ts` (Pages) und `vite.config.ts` (dev/preview); Client `src/translate/deepl.ts`, `pending.ts` |
 | Passwortschutz | `server/auth.ts`, `server/loginLimit.ts` ← `functions/_middleware.ts` und `vite.config.ts` |
+| Rechtliche Seiten | `server/pages.ts` (Datenschutz, Impressum, Lizenzen), `server/licenses.ts`, `server/pageShell.ts`, `public/licenses/`, `src/legal/LegalLinks.tsx` |
 | Claude-Anreicherung | `src/enrich/` (`templates.ts`, `importResponse.ts`, `apply.ts`), optional Gemini `gemini.ts` |
 | Sicherung/Merge | `src/vocab/export.ts` (`backupJson`, `mergeBackup`) |
 | Google Drive | `src/drive/` (`googleAuth.ts`, `driveApi.ts`, `driveSync.ts`, `syncBooks.ts`, `syncVocab.ts`) |
@@ -95,8 +96,12 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   nicht). Verankert über Offsets in `buildBlockText(doc.body)`; diese Offsets dürfen sich nicht verschieben.
 - **compromise** (Grundform) wird erst beim ersten Nachschlagen geladen, `lemmatize` ist asynchron.
 - **Neue externe Quellen** (z. B. Live-KI) brauchen einen `connect-src`-Eintrag in der CSP (`cspPlugin` in
-  `vite.config.ts`, nur im Produktions-Build aktiv) und eine Ergänzung der Datenschutzseite (`privacyPage()`
-  in `server/auth.ts`). Die Anmeldeseite in `server/auth.ts` bringt ihre Farben selbst mit; Palette dort mitziehen.
+  `vite.config.ts`, nur im Produktions-Build aktiv) und eine Ergänzung beider Datenschutztexte in
+  `server/pages.ts` (`privatePrivacy`, `publicPrivacy`, dann `PRIVACY_UPDATED`). Anmeldeseite und rechtliche Seiten
+  bringen ihre Farben selbst mit (`server/pageShell.ts`); Palette dort mitziehen.
+- **Rechtliche Seiten** sind statische Dateien des Builds (`server/pages.ts`). Persönliche Angaben (Impressum,
+  Verantwortlicher) nur über `IMPRESSUM_*` in `.env.public`, nie in Code, Tests oder Doku. Neue Lizenztexte, die
+  `/lizenzen` verlinkt, gehören in `LEGAL_PATHS` (sonst sperrt sie das Gate), `tests/pages.test.ts` prüft das.
 - `progressAt` nur setzen, wenn sich die Position wirklich bewegt, sonst schlägt bloßes Öffnen auf Gerät B
   den echten Fortschritt von Gerät A.
 
@@ -115,7 +120,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - Eine `FileList` aus `<input type=file>` wird leer, sobald man das Input zurücksetzt: erst `Array.from(files)`.
 - **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten (`preloadGis()` lädt
   vorher). Google erlaubt als JavaScript-Quelle nur https und `localhost`, keine LAN-IP.
-- `/login`, `/logout`, `/datenschutz` müssen in `navigateFallbackDenylist` bleiben, sonst liefert der Service
+- `/login`, `/logout` und die rechtlichen Seiten (`/datenschutz`, `/impressum`, `/lizenzen`, `/licenses/`,
+  `/third-party-licenses.txt`) müssen in `navigateFallbackDenylist` bleiben, sonst liefert der Service
   Worker die gecachte App statt der Seite. Manifest, Icons und Screenshots (`PUBLIC_PATHS`) bleiben ohne Login
   erreichbar: Chrome holt sie ohne Cookies.
 - Wörterbuch-Cache `dict` teilen sich `downloadDictionary` und der Service Worker: Namen synchron halten.

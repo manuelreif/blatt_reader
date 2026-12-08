@@ -141,6 +141,24 @@ nach Änderungen hier nachtragen.
   **Fortschritt** (`onboardingStep`, `onboardingDone`) liegt in `LOCAL_SETTING_KEYS`: Keys und Installation gelten pro
   Gerät, und wer mittendrin installiert, landet in der App wieder im selben Schritt (gleiche Herkunft, gleiche
   IndexedDB). `clampStep` fängt kaputte oder alte Werte ab.
+- **Rechtliche Seiten** (`server/pages.ts`, Plugin `legal-pages` in `vite.config.ts`): `/datenschutz`,
+  `/lizenzen` und öffentlich `/impressum` (`features.imprint`) entstehen beim Build als statische HTML-Dateien,
+  dazu `third-party-licenses.txt`. **Warum statisch:** Öffentlich läuft so keine Function dafür (`_routes.json`
+  nur `/api/*`), und die Seiten sind ohne JavaScript lesbar. Aussehen aus `server/pageShell.ts` (auch die
+  Anmeldeseite), eigene strenge CSP über `_headers`. Der Dev-Server rendert sie bei jeder Anfrage, der
+  Preview-Server liefert die Dateien des Builds; beide hängen hinter dem Gate (Reihenfolge der Plugins).
+  **Angaben:** `imprintFromEnv` liest `IMPRESSUM_NAME`, `IMPRESSUM_ADDRESS`, `IMPRESSUM_EMAIL`, `IMPRESSUM_EXTRA`
+  (Zeilen mit `|`) aus `.env.public`, nie aus dem Repo; fehlen sie, trägt die Seite `MISSING_IMPRINT`, und
+  `scripts/deploy.mjs` lädt nichts hoch. Der Link zum Quellcode kommt aus `SOURCE_URL` oder `git remote get-url
+  origin` (`repoWebUrl`). **Lizenzen:** `server/licenses.ts` sammelt in `generateBundle` die Pakete aller Module
+  mit `renderedLength > 0` (`packageDirOf`, innerstes `node_modules`), dazu die Workbox-Pakete des Service
+  Workers (`SW_PACKAGES`, der entsteht außerhalb des Bundles), und liest `package.json` und Lizenzdateien.
+  Feste Einträge: Ding (GPL, Version aus `public/dict/en-de/index.json`, Volltext `public/licenses/GPL-2.0.txt`,
+  Hinweis auf Kürzung und Umwandlung, Link auf `scripts/build-dictionary.mjs`), foliate-js mit PDF.js, zip.js,
+  fflate (Volltexte in `public/licenses/` aus den npm-Paketen der vendorten Versionen bzw. bei foliate-js).
+  **Service Worker:** alle diese Pfade stehen in `navigateFallbackDenylist`, sonst bekäme man die App statt der
+  Seite. **Verlinkt** über `LegalLinks` (`src/legal/LegalLinks.tsx`) im Fuß der Einstellungen und im
+  Willkommensschritt; jede Seite hat unten „Zur App“, Datenschutz, Impressum, Lizenzen.
 - **Manifest** (`vite.config.ts`, vite-plugin-pwa): `id: '/'` ist dasselbe, was Chrome ohne `id` aus `start_url`
   ableitet, schon installierte Apps behalten also ihre Identität. `screenshots` (je `form_factor` ein
   Seitenverhältnis) holen das große Installationsfenster auf Android; `npm run screenshots`
@@ -170,9 +188,9 @@ nach Änderungen hier nachtragen.
   Seiten ohne Sitzung → 303 auf `/login`, alles andere → 401-JSON mit `login: '/login'` (Client zeigt
   „Anmelden“-Link). Manifest, Icons und `public/screenshots/*.jpg` bleiben öffentlich (Chrome holt das Manifest
   und was darin steht ohne Cookies; neue Screenshots in `PUBLIC_PATHS` eintragen, `tests/manifest.test.ts` prüft das).
-  `/datenschutz` (`privacyPage()`) liefert das Gate immer selbst aus, auch ohne `APP_PASSWORD`: Google braucht
-  die URL, um die OAuth-App auf „In Produktion“ zu stellen. In der App absichtlich nirgends verlinkt, ohne
-  persönliche Angaben (Repo öffentlich). Bei neuen Datenflüssen den Text anpassen (Gemini steht schon drin).
+  Die rechtlichen Seiten und ihre Lizenztexte (`LEGAL_PATHS` aus `server/pages.ts`, ohne `/impressum`) lässt das
+  Gate ohne Sitzung durch; sie sind statische Dateien des Builds. Google braucht `/datenschutz`, um die OAuth-App
+  auf „In Produktion“ zu stellen. (Bis 12/2026 hat das Gate die Datenschutzseite selbst gerendert.)
   **Fehlversuche** begrenzt `server/loginLimit.ts` (`loginLimiter`): 5 pro Stunde ab dem ersten, pro IPv4 bzw.
   IPv6-/64 (`clientKey`), dann 429 + `Retry-After` ohne Passwortprüfung, Erfolg löscht den Zähler. IP aus
   `cf-connecting-ip` (Cloudflare) bzw. `opts.ip` = Socket-Adresse (Vite). Zähler in KV (Binding `LOGIN_ATTEMPTS`,
@@ -244,7 +262,7 @@ nach Änderungen hier nachtragen.
   raus) und prüft die Antwort mit demselben `parseEnrichResponse` wie eine eingefügte; der packt auch
   `{"words": [...]}` aus. Fehlertexte (429 Kontingent, Key, Modell) auf Deutsch in `gemini.ts`. Bewusst kein
   Server-Key: Googles Bedingungen verlangen für Apps mit Nutzern im EWR den bezahlten Tarif. CSP `connect-src`
-  und `privacyPage()` sind ergänzt.
+  und die Datenschutzseiten (`server/pages.ts`) sind ergänzt.
 - **Sicherung/Merge:** `src/vocab/export.ts`. `backupJson` (Format `version: 1`, optional `tombstones` und
   `bookProgress`), `mergeBackup` (neueres `updatedAt` gewinnt, Karte mit späterem `last_review` gewinnt,
   Kontexte/Reviews vereinigt, Grabstein neuer als `updatedAt` → Wort samt Zeilen weg, `suspended` folgt dem

@@ -12,11 +12,14 @@ export const E2E_PASSWORD = 'e2e-password'
 const E2E_GOOGLE_CLIENT_ID = 'e2e-client.apps.googleusercontent.com'
 
 const mode = E2E_PUBLIC ? ' --mode public' : ''
+/** operator details for the legal pages of the public dev server (server/pages.ts); they win over .env.public */
+export const E2E_IMPRINT = { IMPRESSUM_NAME: 'E2E Betreiberin', IMPRESSUM_ADDRESS: 'Testweg 1 | 1000 Prüfstadt', IMPRESSUM_EMAIL: 'e2e@example.org' }
+
 const serverEnv = (): Record<string, string> => {
   // the preview serves the build as it is: Drive tests only run if that build had a client ID
   if (preview) return E2E_PUBLIC ? {} : { APP_PASSWORD: E2E_PASSWORD }
   return E2E_PUBLIC
-    ? { VITE_PUBLIC_GOOGLE_CLIENT_ID: process.env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? E2E_GOOGLE_CLIENT_ID }
+    ? { VITE_PUBLIC_GOOGLE_CLIENT_ID: process.env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? E2E_GOOGLE_CLIENT_ID, ...E2E_IMPRINT }
     : { VITE_GOOGLE_CLIENT_ID: process.env.VITE_GOOGLE_CLIENT_ID ?? E2E_GOOGLE_CLIENT_ID }
 }
 

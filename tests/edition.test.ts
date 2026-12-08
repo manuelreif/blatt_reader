@@ -19,6 +19,7 @@ describe('edition', () => {
       appTokenField: true,
       onboarding: false,
       passwordGate: true,
+      imprint: false,
     })
     expect(featuresFor('public')).toMatchObject({
       driveMode: 'picker',
@@ -26,6 +27,7 @@ describe('edition', () => {
       appTokenField: false,
       onboarding: true,
       passwordGate: false,
+      imprint: true,
     })
   })
 })
@@ -36,9 +38,9 @@ describe('Cloudflare Pages files', () => {
     expect(routesJson('private')).toBeNull()
     const routes = JSON.parse(routesJson('public')!) as { version: number; include: string[]; exclude: string[] }
     expect(routes.version).toBe(1)
-    expect(routes.include).toContain('/api/*')
-    // static files must not run the middleware (free plan: 100,000 Function requests a day)
-    expect(routes.include).not.toContain('/*')
+    // static files, the legal pages included, must not run the middleware (free plan: 100,000 Function
+    // requests a day)
+    expect(routes.include).toEqual(['/api/*'])
   })
 
   it('sends security headers, and keeps the private instance out of search engines', () => {
@@ -50,5 +52,9 @@ describe('Cloudflare Pages files', () => {
     }
     expect(headersFile('private')).toContain('X-Robots-Tag: noindex')
     expect(headersFile('public')).not.toContain('noindex')
+    // the legal pages get a strict policy of their own; the private edition has no imprint
+    expect(headersFile('public')).toMatch(/\n\/impressum\n  Content-Security-Policy: default-src 'none'/)
+    expect(headersFile('private')).toMatch(/\n\/datenschutz\n  Content-Security-Policy: default-src 'none'/)
+    expect(headersFile('private')).not.toContain('/impressum')
   })
 })

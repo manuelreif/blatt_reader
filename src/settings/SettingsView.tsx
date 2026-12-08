@@ -15,6 +15,7 @@ import {
 import { DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
 import { features } from '../edition'
 import { DeeplKeyHelp, GeminiKeyHelp } from '../onboarding/KeyHelp'
+import { LegalLinks } from '../legal/LegalLinks'
 import { restartOnboarding } from '../onboarding/Onboarding'
 import { countPendingTranslations, retryPendingTranslations } from '../translate/pending'
 import { backupJson, download, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
@@ -318,6 +319,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
       <footer className="about">
         <Lockup />
         <p className="muted">EPUB und PDF lesen, Wörter im Satz nachschlagen, mit FSRS wiederholen.</p>
+        <LegalLinks />
       </footer>
     </section>
   )

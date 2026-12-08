@@ -17,7 +17,8 @@
 //
 // Every run builds fresh, from the .env files only: VITE_* variables of the calling shell are dropped,
 // so a test build (VITE_GOOGLE_CLIENT_ID=e2e-client…, see CLAUDE.md) can never be uploaded by accident.
-// A check afterwards makes sure of that once more.
+// A check afterwards makes sure of that once more. It also refuses a build whose legal pages lack the
+// operator's details (IMPRESSUM_* in .env.public, server/pages.ts marks the gap).
 
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -29,6 +30,8 @@ const TARGETS = {
   public: { script: 'build:public', dir: 'dist-public', projectVar: 'CF_PAGES_PROJECT_PUBLIC', label: 'öffentliche Ausgabe' },
 }
 const E2E_CLIENT_ID = 'e2e-client.apps.googleusercontent.com'
+/** MISSING_IMPRINT in server/pages.ts (tests/pages.test.ts keeps both the same) */
+const MISSING_IMPRINT = 'data-missing="impressum"'
 
 const args = process.argv.slice(2)
 const flags = new Set(args.filter(a => a.startsWith('--')))
@@ -93,9 +96,15 @@ for (const name of chosen) {
     continue
   }
   run('npm', ['run', target.script])
-  for (const file of files(target.dir))
-    if (/\.(js|mjs|html)$/.test(file) && readFileSync(file, 'utf8').includes(E2E_CLIENT_ID))
-      fail(`${file} enthält die E2E-Test-Client-ID. Nichts hochgeladen.`)
+  for (const file of files(target.dir)) {
+    if (!/\.(js|mjs|html)$/.test(file)) continue
+    const text = readFileSync(file, 'utf8')
+    if (text.includes(E2E_CLIENT_ID)) fail(`${file} enthält die E2E-Test-Client-ID. Nichts hochgeladen.`)
+    if (text.includes(MISSING_IMPRINT))
+      fail(`${file}: Impressum-Angaben fehlen (IMPRESSUM_* in .env.public, docs/veroeffentlichen.md). Nichts hochgeladen.`)
+  }
+  for (const page of ['datenschutz.html', 'lizenzen.html'])
+    if (!existsSync(join(target.dir, page))) fail(`${target.dir}/${page} fehlt. Nichts hochgeladen.`)
   if (dryRun) {
     console.log(`– Probelauf: ${target.dir}/ gebaut, nicht hochgeladen (Projekt ${project})`)
     continue

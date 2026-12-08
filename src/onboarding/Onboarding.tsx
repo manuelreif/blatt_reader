@@ -12,6 +12,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ReactNode } from 'react'
 import { Emblem, Lockup } from '../brand/Logo'
+import { LegalLinks } from '../legal/LegalLinks'
 import { InstallButton, InstallHelp } from '../pwa/InstallButton'
 import { useInstallPrompt } from '../pwa/install'
 import { navigate } from '../router'
@@ -121,8 +122,9 @@ export function Onboarding() {
           </p>
           <p className="muted">
             Gleich fragt die App nach zwei kostenlosen Keys, für DeepL und für Gemini. Beide sind freiwillig, „Später“ geht
-            immer, und alles lässt sich in den Einstellungen nachholen. <a href="/datenschutz">Datenschutz</a>
+            immer, und alles lässt sich in den Einstellungen nachholen.
           </p>
+          <LegalLinks />
           <StepNav step={step} next="Los geht’s" />
         </>
       )}

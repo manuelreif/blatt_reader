@@ -17,7 +17,7 @@ Läuft als installierbare Web-App (PWA) am Linux-Desktop, auf Android und im Bro
 | Ding EN↔DE ([TU Chemnitz](https://dict.tu-chemnitz.de/)) | Offline-Wörterbuch, wird lokal erzeugt, nicht im Repo | GPL-2.0+ |
 | DeepL API Free | Übersetzung im Kontext (500.000 Zeichen/Monat gratis; der Kontext-Satz zählt nicht, ein übersetzter Satz zählt voll) | – |
 | Google Drive API (optional) | Bücherordner und Lernstand zwischen Geräten abgleichen (gratis, ohne Abrechnungskonto) | – |
-| ts-fsrs, Dexie, compromise, zod, React | Quiz-Planung, Datenbank, Grundformen, Prüfung der Claude-Antworten, Oberfläche | MIT / Apache-2.0 |
+| ts-fsrs, Dexie, compromise, zod, React | Quiz-Planung, Datenbank, Grundformen, Prüfung der Claude-Antworten, Oberfläche | MIT / Apache-2.0 / BSD-3-Clause |
 
 ## Lokal starten
 
@@ -330,6 +330,8 @@ Sicherungen passen. Ein schon angelegter Drive-Ordner „Vokabel-Reader“ wird 
 ```
 src/edition.ts               private oder öffentliche Ausgabe: alle Schalter, die sich unterscheiden
 server/pagesConfig.ts        _routes.json und _headers je Ausgabe (schreibt vite.config.ts in den Build)
+server/pages.ts              Datenschutz, Impressum, Lizenzen als statische Seiten (Aussehen: server/pageShell.ts)
+server/licenses.ts           Lizenzen der npm-Pakete im Bundle einsammeln
 scripts/deploy.mjs           npm run deploy: beide Ausgaben bauen, prüfen, hochladen
 functions/_middleware.ts     Passwortschutz → server/auth.ts + loginLimit.ts (auch im Vite-Dev-/Preview-Server)
 functions/api/translate.ts   Cloudflare Pages Function → server/translate.ts (auch im Vite-Dev-Server)
@@ -352,7 +354,14 @@ src/db/                      Dexie-Schema und Datenzugriff
 
 Der Code dieses Repos steht unter der [MIT-Lizenz](LICENSE). Nicht darunter fallen:
 
-- foliate-js: eigenes Repo, als Git-Submodule eingebunden (MIT, das enthaltene PDF.js Apache-2.0).
+- foliate-js: eigenes Repo, als Git-Submodule eingebunden (MIT; mitgeliefert PDF.js unter Apache-2.0, zip.js
+  unter BSD-3-Clause, fflate unter MIT).
 - Das Ding-Wörterbuch (GPL-2.0+, Frank Richter, TU Chemnitz): `npm run build:dict` lädt es herunter und
   erzeugt daraus lokal `public/dict/`; es ist nicht im Repo.
-- Abhängigkeiten aus npm: jeweils eigene Lizenz (MIT bzw. Apache-2.0, siehe Tabelle oben).
+- Abhängigkeiten aus npm: jeweils eigene Lizenz (MIT, Apache-2.0, BSD-3-Clause).
+- Die Lizenztexte in `public/licenses/` (GPL-2.0, Apache-2.0, zip.js, fflate) gehören ihren Urhebern.
+
+Was die ausgelieferte App alles enthält, zeigt sie selbst unter **`/lizenzen`** (verlinkt in den Einstellungen):
+Der Build schreibt die Seite aus den Paketen, die wirklich im Bundle stecken, samt allen Lizenztexten
+(`/third-party-licenses.txt`), dem GPL-Volltext und der Quelle des Wörterbuchs. Dazu gehören `/datenschutz`
+und in der öffentlichen Ausgabe `/impressum` (Angaben aus `.env.public`, siehe `docs/veroeffentlichen.md`).
