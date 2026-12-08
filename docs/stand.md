@@ -112,7 +112,7 @@ und Preview (Maus, Knöpfe, Tasten, Zurücknehmen, Rundenwechsel, Endbildschirm;
 400 × 560), Screenshots bei 400 px hell und dunkel und am Desktop. **Mit echtem Daumen am Handy noch nicht
 probiert.**
 
-**Neu (08.12.2026, nicht deployt):** Kartentypen (EN → DE, DE → EN, Lückentext) wählt man oben im Karten-Quiz statt
+**Neu (deployt 08.12.2026):** Kartentypen (EN → DE, DE → EN, Lückentext) wählt man oben im Karten-Quiz statt
 in den Einstellungen; ein neu gewählter Typ bekommt sofort Karten für alle Wörter im Quiz. Anreichern: bis zu 200
 Wörter pro Durchgang (Standard: alle offenen), Claude liefert 3 Beispielsätze statt einem (Rückseite der Karte,
 Wortdetail einer pro Zeile). Wörter mit der alten Anreicherung (`enrichVersion` fehlt) gehen nach den neuen noch
