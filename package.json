@@ -15,6 +15,7 @@
     "e2e": "playwright test",
     "build:dict": "node scripts/build-dictionary.mjs",
     "typecheck": "tsc --noEmit -p .",
+    "screenshots": "playwright test -c scripts/screenshots",
     "deploy": "node scripts/deploy.mjs",
     "deploy:private": "node scripts/deploy.mjs private",
     "deploy:public": "node scripts/deploy.mjs public"

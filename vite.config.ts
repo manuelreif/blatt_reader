@@ -145,18 +145,48 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'brand/*.svg'],
         manifest: {
+          // id: without one Chrome derives it from start_url ('/'), so apps installed before keep their identity
+          id: '/',
           name: 'Blatt-Reader',
           short_name: 'Blatt-Reader',
-          description: 'EPUB- und PDF-Reader mit Übersetzung und Vokabeltrainer',
+          description:
+            'Englische Bücher lesen und Vokabeln lernen: Wort antippen, Übersetzung passend zum Satz, speichern und im Quiz wiederholen.',
           lang: 'de',
           start_url: '/',
+          scope: '/',
           display: 'standalone',
+          categories: ['education', 'books'],
           background_color: '#f4efe3',
           theme_color: '#141f2d',
           icons: [
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
             { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+          // the larger install dialog on Android and desktop (`npm run screenshots` takes them anew; per
+          // form_factor one aspect ratio, between 320 and 3840 px)
+          screenshots: [
+            {
+              src: 'screenshots/narrow-1.jpg',
+              sizes: '720x1280',
+              type: 'image/jpeg',
+              form_factor: 'narrow',
+              label: 'Wort antippen: Wörterbuch und DeepL passend zum Satz',
+            },
+            {
+              src: 'screenshots/narrow-2.jpg',
+              sizes: '720x1280',
+              type: 'image/jpeg',
+              form_factor: 'narrow',
+              label: 'Quiz: gespeicherte Wörter mit ihrem Satz wiederholen',
+            },
+            {
+              src: 'screenshots/wide-1.jpg',
+              sizes: '1920x1080',
+              type: 'image/jpeg',
+              form_factor: 'wide',
+              label: 'Lesen und Nachschlagen am Computer',
+            },
           ],
         },
         workbox: {
@@ -165,7 +195,8 @@ export default defineConfig(({ mode }) => {
           skipWaiting: true,
           clientsClaim: true,
           globPatterns: ['**/*.{js,mjs,css,html,svg,png,webmanifest,bcmap,pfb,ttf}'],
-          globIgnores: ['dict/**', 'foliate-js/tests/**', 'foliate-js/rollup/**', '**/*.map'],
+          // screenshots: only the install dialog needs them, no reason to store them on every device
+          globIgnores: ['dict/**', 'foliate-js/tests/**', 'foliate-js/rollup/**', '**/*.map', 'screenshots/**'],
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           // /login, /logout and /datenschutz are answered by the password gate on the server, never from the cache
           navigateFallbackDenylist: [/^\/api\//, /^\/foliate-js\//, /^\/dict\//, /^\/login/, /^\/logout/, /^\/datenschutz/],

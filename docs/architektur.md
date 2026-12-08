@@ -141,6 +141,13 @@ nach Änderungen hier nachtragen.
   **Fortschritt** (`onboardingStep`, `onboardingDone`) liegt in `LOCAL_SETTING_KEYS`: Keys und Installation gelten pro
   Gerät, und wer mittendrin installiert, landet in der App wieder im selben Schritt (gleiche Herkunft, gleiche
   IndexedDB). `clampStep` fängt kaputte oder alte Werte ab.
+- **Manifest** (`vite.config.ts`, vite-plugin-pwa): `id: '/'` ist dasselbe, was Chrome ohne `id` aus `start_url`
+  ableitet, schon installierte Apps behalten also ihre Identität. `screenshots` (je `form_factor` ein
+  Seitenverhältnis) holen das große Installationsfenster auf Android; `npm run screenshots`
+  (`scripts/screenshots/`, eigene Playwright-Konfiguration, Port 5182) nimmt sie aus der öffentlichen Ausgabe auf,
+  mit einem gemeinfreien Buch aus `e2e/epub.mjs` und gestubbtem DeepL. Sie stehen in `globIgnores`, der Service
+  Worker lädt sie also nicht auf jedes Gerät. `tests/manifest.test.ts` vergleicht `sizes` mit den echten Bildern;
+  der Preview-E2E-Test fragt Chromes eigene Prüfung ab (`Page.getAppManifest`, `Page.getInstallabilityErrors`).
 - **App installieren:** `src/pwa/install.ts` fängt `beforeinstallprompt` ab (`initInstallPrompt()` in `main.tsx`,
   vor dem ersten Render, sonst ist das Ereignis schon vorbei), unterdrückt damit Chromes eigenes Banner und spielt
   den Dialog per Knopf ab (`InstallButton`: leere Bibliothek, Einstellungen → „App“). Ein Ereignis taugt nur für einen
@@ -161,7 +168,8 @@ nach Änderungen hier nachtragen.
   allen Anfragen und in `vite.config.ts` vor dev/preview. Aus, solange `APP_PASSWORD` fehlt. Cookie
   `vr_session` = `v1.<ablauf>.<HMAC mit dem Passwort>`, 400 Tage, verlängert sich unter 200 Tagen Rest.
   Seiten ohne Sitzung → 303 auf `/login`, alles andere → 401-JSON mit `login: '/login'` (Client zeigt
-  „Anmelden“-Link). Manifest und Icons bleiben öffentlich (Chrome holt das Manifest ohne Cookies).
+  „Anmelden“-Link). Manifest, Icons und `public/screenshots/*.jpg` bleiben öffentlich (Chrome holt das Manifest
+  und was darin steht ohne Cookies; neue Screenshots in `PUBLIC_PATHS` eintragen, `tests/manifest.test.ts` prüft das).
   `/datenschutz` (`privacyPage()`) liefert das Gate immer selbst aus, auch ohne `APP_PASSWORD`: Google braucht
   die URL, um die OAuth-App auf „In Produktion“ zu stellen. In der App absichtlich nirgends verlinkt, ohne
   persönliche Angaben (Repo öffentlich). Bei neuen Datenflüssen den Text anpassen (Gemini steht schon drin).

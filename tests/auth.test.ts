@@ -44,7 +44,7 @@ describe('authGate', () => {
   })
 
   it('keeps manifest and icons public so the app can be installed', async () => {
-    for (const path of ['/manifest.webmanifest', '/icon-192.png', '/icon-maskable-512.png'])
+    for (const path of ['/manifest.webmanifest', '/icon-192.png', '/icon-maskable-512.png', '/screenshots/narrow-1.jpg'])
       expect(await authGate(get(path), env, { now })).toEqual({ pass: true })
   })
 

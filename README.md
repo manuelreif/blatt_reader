@@ -96,8 +96,8 @@ wrangler aus `.env`).
 **Passwortschutz:** Ist `APP_PASSWORD` gesetzt, liefert Cloudflare ohne Anmeldung nur eine
 Anmeldeseite aus, keine App, kein Wörterbuch und keine Übersetzung. Nach der Anmeldung bleibt das
 Gerät 400 Tage angemeldet; bei Benutzung verlängert sich das von selbst. Abmelden: `/logout` aufrufen.
-Ein neues Passwort meldet alle Geräte ab. Öffentlich bleiben nur Manifest und Icons, die Chrome zum
-Installieren braucht, und das Hintergrundmuster der Anmeldeseite. Ohne `APP_PASSWORD` ist die App für jeden offen, der die Adresse kennt; dann
+Ein neues Passwort meldet alle Geräte ab. Öffentlich bleiben nur Manifest, Icons und die Bilder fürs
+Installationsfenster, die Chrome zum Installieren braucht, und das Hintergrundmuster der Anmeldeseite. Ohne `APP_PASSWORD` ist die App für jeden offen, der die Adresse kennt; dann
 wenigstens `APP_TOKEN` setzen (und in der App unter **Einstellungen → App-Token** eintragen), damit
 niemand dein DeepL-Kontingent verbraucht.
 
@@ -295,6 +295,19 @@ alles, was die App braucht (Kreis und Ring dabei als exakte Kreise, Blatt und Sc
 | `public/icon-maskable-512.png`, `apple-touch-icon.png` | randlos navy, Android und iOS schneiden selbst zu |
 | `public/brand/pattern.svg` | Kachel für das Blatt-Wasserzeichen im Hintergrund |
 | `public/brand/blatt-reader.svg` | Logo mit Schriftzug (README, zum Teilen) |
+
+**Bilder im Installationsfenster:** Android und Chrome am Computer zeigen beim Installieren ein größeres Fenster
+mit Bildern der App, wenn das Manifest `screenshots` hat. Die drei Bilder in `public/screenshots/` (zweimal Handy
+720×1280, einmal Computer 1920×1080) erzeugt
+
+```bash
+npm run screenshots
+```
+
+mit Playwright aus der öffentlichen Ausgabe (`scripts/screenshots/`): ein Buch mit dem Anfang von *Pride and
+Prejudice* (gemeinfrei), „fortune“ nachgeschlagen, danach das Quiz. Nach sichtbaren Änderungen an Reader, Popup
+oder Quiz neu erzeugen und committen; ändert sich die Größe, auch `sizes` im Manifest (`vite.config.ts`), sonst
+schlägt `tests/manifest.test.ts` an. Der Service Worker speichert die Bilder nicht mit.
 
 **Farben:** Navy `#141f2d` und Creme `#e6dfca` aus dem Logo. Hell: Creme-Papier (`#f4efe3`) mit Navy-Schrift,
 dunkel: Navy (`#0f1722`) mit Creme-Schrift. Alle Farben stehen als CSS-Variablen oben in `src/styles.css`;

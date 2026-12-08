@@ -158,3 +158,22 @@ test('without an own DeepL key the popups offer to enter one; with a key DeepL w
   await page.getByTestId('deepl-request').click()
   await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
 })
+
+test("Chrome's own check: installable, manifest without errors", async ({ page }) => {
+  test.skip(!process.env.E2E_PREVIEW, 'needs the service worker of the production build')
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  const cdp = await page.context().newCDPSession(page)
+  const manifest = await cdp.send('Page.getAppManifest')
+  expect(manifest.errors).toEqual([])
+  const parsed = JSON.parse(manifest.data ?? '{}') as { id?: string; screenshots?: { src: string }[] }
+  expect(parsed.id).toBe('/')
+  for (const shot of parsed.screenshots ?? []) {
+    const res = await page.request.get(`/${shot.src}`)
+    expect(res.status(), shot.src).toBe(200)
+    expect(res.headers()['content-type'], shot.src).toContain('image/jpeg')
+  }
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+  // Playwright's browser contexts count as incognito, where Chrome never installs; everything else must pass
+  expect(installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito')).toEqual([])
+})

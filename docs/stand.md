@@ -146,7 +146,11 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       400 px (kein Querscrollen, Keys testen, Zurück/Weiter, Install-Knopf, Neuladen bleibt im Schritt, Fertig,
       erneut starten), Screenshots hell/dunkel. **Noch offen am Gerät:** Menünamen in `InstallHelp` je Browser,
       erscheint der Install-Knopf nach den Key-Schritten wirklich?
-- [ ] Manifest (`id`, `screenshots`), rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
+- [x] Manifest: `id: '/'` (= bisherige Identität), `scope`, `categories`, Beschreibung, drei `screenshots`
+      (`npm run screenshots`, nicht im Service-Worker-Cache, ohne Login erreichbar). Geprüft: Unit (Größen, Gate),
+      Preview-E2E mit Chromes eigener Prüfung (Manifest ohne Fehler, installierbar). **Noch offen am Gerät:**
+      erscheint auf Android das große Installationsfenster mit Bildern?
+- [ ] Rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung
 - [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten
 

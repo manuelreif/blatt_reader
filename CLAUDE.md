@@ -44,6 +44,7 @@ npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dist-pu
 npm run deploy         # beide Ausgaben bauen + hochladen (nur von main, alles committet); deploy:private/public
 npm run build:dict     # Ding laden (.cache/) → public/dict/en-de/*.json
 node scripts/make-icons.mjs                 # Logo-Bausteine + PWA-Icons aus images/*.svg neu erzeugen
+npm run screenshots    # Bilder fürs Installationsfenster (public/screenshots/) aus der öffentlichen Ausgabe
 ```
 
 Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`.
@@ -115,7 +116,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten (`preloadGis()` lädt
   vorher). Google erlaubt als JavaScript-Quelle nur https und `localhost`, keine LAN-IP.
 - `/login`, `/logout`, `/datenschutz` müssen in `navigateFallbackDenylist` bleiben, sonst liefert der Service
-  Worker die gecachte App statt der Seite. Manifest und Icons bleiben ohne Login erreichbar.
+  Worker die gecachte App statt der Seite. Manifest, Icons und Screenshots (`PUBLIC_PATHS`) bleiben ohne Login
+  erreichbar: Chrome holt sie ohne Cookies.
 - Wörterbuch-Cache `dict` teilen sich `downloadDictionary` und der Service Worker: Namen synchron halten.
 
 ### Tests

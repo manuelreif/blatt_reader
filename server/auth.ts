@@ -37,6 +37,10 @@ const PUBLIC_PATHS = new Set([
   '/icon-maskable-512.png',
   '/apple-touch-icon.png',
   '/favicon.ico',
+  // pictures of the install dialog (manifest `screenshots`), fetched like the manifest without cookies
+  '/screenshots/narrow-1.jpg',
+  '/screenshots/narrow-2.jpg',
+  '/screenshots/wide-1.jpg',
   // background pattern of the login page
   '/brand/pattern.svg',
 ])

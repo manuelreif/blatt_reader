@@ -929,6 +929,7 @@ test('production build: password gate', async ({ browser, request }) => {
 
   // without a session: installable (manifest), but nothing else
   expect((await request.get('/manifest.webmanifest')).status()).toBe(200)
+  expect((await request.get('/screenshots/narrow-1.jpg')).status()).toBe(200)
   expect((await request.get('/dict/en-de/index.json')).status()).toBe(401)
   expect((await request.post('/api/translate', { data: { text: 'bank' } })).status()).toBe(401)
 })
