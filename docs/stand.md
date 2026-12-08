@@ -101,7 +101,7 @@ Tageslimit, freie Antworten zählen für FSRS. Statistik pro Wort (gefragt, rich
 zuletzt) im Wortdetail und kurz auf der Rückseite der Karte, berechnet aus `reviewLogs`, also ohne Schema-Update
 und automatisch mit Sicherung und Drive-Abgleich. Geprüft: Unit, E2E (Dev und Preview), Screenshot bei 400 px.
 
-**Neu (08.12.2026):** Quiz als **Kacheln**, Umschalter „Karten | Kacheln“ oben im Quiz (pro Gerät gemerkt). Die
+**Neu (deployt 08.12.2026):** Quiz als **Kacheln**, Umschalter „Karten | Kacheln“ oben im Quiz (pro Gerät gemerkt). Die
 fälligen Wörter einer Runde liegen als Kacheln da (8 am Handy, 12 am Desktop, ohne Scrollen). Antippen dreht eine
 Kachel um (Übersetzung, IPA, ✗ ⓘ ✓), Ziehen sortiert sie in „Kenn ich nicht“ (= Falsch) oder „Kenn ich“
 (= Richtig, schnell). Das zählt sofort für FSRS und die Statistik pro Wort. „↶“ nimmt schrittweise bis zum
