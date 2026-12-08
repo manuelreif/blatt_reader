@@ -19,7 +19,7 @@ nach Änderungen hier nachtragen.
   Farben selbst mit; Palette dort mitziehen.
 - **Zwei Ausgaben** (`src/edition.ts`, Anleitung und Begründungen in `docs/veroeffentlichen.md`): `private` (Besitzer,
   Passwort, Server-DeepL-Key, Drive-Ordnerabgleich) und `public` (alle, eigene Domain, eigene Keys pro Gerät,
-  Drive nur über Googles Picker). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
+  Drive später nur über Googles Picker, bis dahin ausgeblendet). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
   build:public`, Ausgabe `dist-public/`); `vite.config.ts` macht aus dem Modus per `define`
   `import.meta.env.VITE_EDITION` (für den Dev-Server geht auch `VITE_EDITION=public`). Der Code fragt nur
   `features` ab (`driveMode`, `serverDeeplKey`, `appTokenField`, `onboarding`, `passwordGate`), nie den Namen der

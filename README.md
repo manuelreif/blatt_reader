@@ -43,7 +43,8 @@ Aus demselben Code entstehen zwei Ausgaben, jede als eigenes Cloudflare-Projekt:
 - **privat** (`npm run build` → `dist/`): mit Passwort, DeepL-Key des Servers und automatischem
   Drive-Ordnerabgleich. Das ist die Ausgabe, die dieser Abschnitt und die folgenden beschreiben.
 - **öffentlich** (`npm run build:public` → `dist-public/`): für alle, auf einer eigenen Domain, ohne Passwort;
-  jedes Gerät bringt seinen eigenen DeepL-/Gemini-Key mit, Drive nur über Googles Auswahlfenster.
+  jedes Gerät bringt seinen eigenen DeepL-/Gemini-Key mit, Drive später nur über Googles Auswahlfenster (noch
+  nicht gebaut, bis dahin ohne Drive).
 
 Die öffentliche Ausgabe startet auf jedem neuen Gerät mit einem **Einrichtungs-Assistenten**: Er erklärt die App,
 hilft Schritt für Schritt mit Links zum kostenlosen DeepL- und Gemini-Key (beide freiwillig) und bietet zum

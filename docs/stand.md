@@ -122,7 +122,7 @@ Geprüft: Unit, E2E Dev, Screenshot bei 400 px. **Noch offen:** echter Durchgang
 
 **Öffentliche Ausgabe (Branch `oeffentliche-version`, ab 08.12.2026, noch nicht gemergt und nicht deployt):** Aus
 demselben Code entstehen zwei Ausgaben, die private (wie bisher) und eine öffentliche für alle (eigene Domain, ohne
-Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und Begründungen in
+Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anleitung und Begründungen in
 `docs/veroeffentlichen.md`. Schritte:
 - [x] Grundgerüst: `src/edition.ts`, `npm run build:public` → `dist-public/`, `_routes.json` (öffentlich: Functions nur
       für `/api/*`) und `_headers` je Ausgabe, `npm run deploy` mit Schutzprüfungen, E2E mit `E2E_EDITION=public`.
@@ -164,7 +164,8 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       ignorierte Wörter, Download setzt den Zeitpunkt, nichts davon in der Sicherung), E2E öffentlich (Wort von vor
       40 Tagen → Hinweis, Später, Download).
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt und vorher einen Test am Handy)
-- [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten
+- [ ] Einrichtung durch den Besitzer (`docs/veroeffentlichen.md` Abschnitt 3): Domain, Cloudflare-Projekt,
+      `IMPRESSUM_*` in `.env.public`, Google-Projekt, QR-Code; Test auf echten Geräten (Abschnitt 7)
 
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:

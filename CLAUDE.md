@@ -5,7 +5,7 @@ EPUB/PDF-Reader als PWA zum Englischlernen (bis 22.11.2026 „Vokabel-Reader“)
 durch Claude per Copy-Paste.
 
 **Zwei Ausgaben aus einem Code** (`src/edition.ts`): `private` (Besitzer: Passwort, Server-DeepL-Key,
-Drive-Ordnerabgleich) und `public` (alle, eigene Domain: eigene Keys pro Gerät, Drive nur per Google Picker).
+Drive-Ordnerabgleich) und `public` (alle, eigene Domain: eigene Keys pro Gerät, Drive später nur per Google Picker, bis dahin ausgeblendet).
 `npm run deploy` baut und lädt beide hoch. Anleitung und Begründungen: `docs/veroeffentlichen.md`.
 
 Weitere Dokumente, **bei Bedarf lesen**:

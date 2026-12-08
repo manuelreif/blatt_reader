@@ -20,7 +20,7 @@ als zwei getrennte Cloudflare-Projekte laufen:
 | Adresse | `https://<privat>.pages.dev` | `https://<domain>` |
 | Zugang | Passwort (`APP_PASSWORD`) | offen |
 | DeepL | Key des Servers, auf Wunsch eigener Key | nur mit eigenem Key pro Gerät |
-| Google Drive | ganze Ordner automatisch abgleichen | Bücher einzeln über Googles Auswahlfenster holen |
+| Google Drive | ganze Ordner automatisch abgleichen | Bücher einzeln über Googles Auswahlfenster holen (noch nicht gebaut, bis dahin ohne Drive) |
 | Einrichtungs-Assistent | nein | beim ersten Start |
 | Suchmaschinen | ausgesperrt (`noindex`) | erlaubt |
 | Build | `npm run build` → `dist/` | `npm run build:public` → `dist-public/` |
@@ -81,8 +81,9 @@ Beim Generalschlüssel ist Google streng, weil eine böse App damit die Dateien 
   mehrere Wochen, jedes Jahr erneut. Der wahrscheinliche Ausgang: „Das geht auch mit dem kleinen Schlüssel und
   unserem Auswahlfenster.“
 
-Darum bekommt die **öffentliche Ausgabe den kleinen Schlüssel**. Man tippt auf „Bücher aus Drive holen“, Googles
-Auswahlfenster zeigt das eigene Drive, man tippt Bücher an, und die App lädt sie herunter und speichert sie auf dem
+Darum bekommt die **öffentliche Ausgabe den kleinen Schlüssel** (Stand 12/2026 noch nicht gebaut: Dafür braucht
+es das eigene Google-Projekt aus Abschnitt 3.6 und einen Test am Handy). Man tippt auf „Bücher aus Drive holen“,
+Googles Auswahlfenster zeigt das eigene Drive, man tippt Bücher an, und die App lädt sie herunter und speichert sie auf dem
 Gerät, wie bisher. Neue Bücher in einem Ordner tauchen nicht von selbst auf, man holt sie mit drei Tipps. Der
 Abgleich von Vokabeln und Lernstand zwischen Geräten funktioniert weiter, weil die App diese Datei selbst anlegt.
 Mit dem kleinen Schlüssel gibt es **keine Warnseite und keine 100er-Grenze**.
@@ -93,12 +94,13 @@ und seine 100er-Grenze betrifft nur dich.
 ### DeepL und Gemini: jede Person mit eigenem Key
 
 - **DeepL** blockiert Aufrufe direkt aus dem Browser, darum läuft jede Übersetzung über die kleine Funktion
-  `/api/translate`. In der öffentlichen Ausgabe nimmt sie nie einen eigenen Key (`DEEPL_REQUIRE_OWN_KEY=1`),
+  `/api/translate`. In der öffentlichen Ausgabe nimmt sie nie einen Key des Servers (`DEEPL_REQUIRE_OWN_KEY=1`),
   sondern reicht den Key weiter, den die Person in der App eingetragen hat, ohne ihn zu speichern. Ohne Key gibt
   es das Offline-Wörterbuch: Das Popup zeigt dann „DeepL-Key eintragen“ statt „+ DeepL“ und schickt gar nichts an
   den Server. Außerdem nimmt `/api/translate` nur Anfragen von Seiten der App selbst an, damit keine fremde Website
   ihre Besucher darüber übersetzen lässt. Gut zu wissen für die Texte in der App: Laut DeepL-Bedingungen darf DeepL beim
-  kostenlosen Plan die übersetzten Texte speichern (3.3.2), und bei der Anmeldung verlangt DeepL Zahlungsdaten.
+  kostenlosen Plan die übersetzten Texte speichern (3.3.2), und bei der Anmeldung fragt DeepL nach bisherigem
+  Stand nach Zahlungsdaten (siehe Tabelle unten).
 - **Gemini** (optional, zum Anreichern in einem Schritt) ruft der Browser direkt bei Google auf, mit dem eigenen
   Key der Person. Restrisiko: Googles Gemini-Bedingungen sagen „You may use only Paid Services when making API
   Clients available to users in the European Economic Area“. Mit eigenem Key ist jede Person aber selbst
@@ -115,7 +117,7 @@ Die Anleitungen zum eigenen Key stehen in der App (`src/onboarding/KeyHelp.tsx`)
 | Key steht unter `deepl.com/your-account/keys` | DeepL-Quickstart (developers.deepl.com, „Find your API key here“) |
 | Kostenlose DeepL-Keys enden auf „:fx“ und gehen an `api-free.deepl.com` | DeepL-Quickstart (Endpunkt), eigener Test mit einem Free-Key (21.11.2026) |
 | DeepL darf Texte beim kostenlosen Plan speichern | DeepL-Bedingungen 3.3.2 („API Developer reserves the right to perpetually store any Content“) |
-| Zahlungsdaten „falls DeepL fragt“ | laut DeepL-Datenschutzerklärung zur Missbrauchsprüfung; auf den Produktseiten nicht eindeutig, darum vorsichtig formuliert |
+| Zahlungsdaten „falls DeepL fragt“, „im kostenlosen Plan wird nichts abgebucht“ | Recherche vom 11/2026; auf den Produktseiten vom 08.12.2026 nicht eindeutig bestätigt, darum vorsichtig formuliert. Beim ersten echten Anmelden nachsehen und den Text in `KeyHelp.tsx` anpassen |
 | Kontingent „bisher 500.000 Zeichen im Monat“ | ältere Leistungsbeschreibung; die aktuelle Produktseite nennt keine klare Zahl, darum „die aktuelle Zahl steht bei DeepL“ |
 | Gemini-Key unter `aistudio.google.com/apikey`, Knopf „Create API key“, Google legt beim ersten Mal selbst ein Projekt an | Google AI Studio, Seite „API keys“ |
 | EWR/Schweiz/UK: auch im kostenlosen Kontingent keine Nutzung der Eingaben zur Produktverbesserung | Gemini API Additional Terms, gültig ab 23.03.2026 |
@@ -215,6 +217,54 @@ Die Texte beschreiben sorgfältig, was die App tut, sind aber keine Rechtsberatu
   Regeln zur Ratenbegrenzung → Regel erstellen**. Wenn URI-Pfad gleich `/api/translate`, pro IP, z. B. mehr als
   20 Anfragen in 10 Sekunden → blockieren. Der Free-Plan erlaubt eine solche Regel.
 
+### 3.6 Google-Projekt für die öffentliche Ausgabe (vor Drive)
+
+Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit Schritt 7 des Plans, siehe
+`docs/stand.md`). Das private Projekt bleibt unverändert. Menünamen der Google Cloud Console Stand 12/2026, sie
+ändern sich gelegentlich.
+
+1. **Projekt anlegen:** [console.cloud.google.com](https://console.cloud.google.com) → oben die Projektauswahl →
+   **Neues Projekt**, Name z. B. „Blatt-Reader öffentlich“. Kein Abrechnungskonto nötig.
+2. **APIs einschalten:** **APIs und Dienste → Bibliothek**: „Google Drive API“ und „Google Picker API“ jeweils
+   öffnen und **Aktivieren**.
+3. **Zustimmungsfenster** (**Google Auth Platform**, früher „OAuth-Zustimmungsbildschirm“):
+   - **Branding:** App-Name „Blatt-Reader“, Support-E-Mail (die Adresse aus dem Impressum), Startseite
+     `https://<domain>/`, Datenschutzerklärung `https://<domain>/datenschutz`, autorisierte Domain `<domain>`.
+     Ein Logo ist optional; mit Logo prüft Google die Marke, das dauert ein paar Tage.
+   - **Zielgruppe:** Extern.
+   - **Datenzugriff:** nur den Scope `…/auth/drive.file` hinzufügen. **Nicht** `drive.readonly`: Das wäre der
+     Generalschlüssel mit Warnseite und 100er-Grenze (Abschnitt 2).
+4. **Client:** **Clients → Client erstellen**, Typ **Webanwendung**. Autorisierte JavaScript-Quellen:
+   `https://<domain>` und `http://localhost:5173` (`npm run dev -- --mode public` zum Ausprobieren; die E2E-Tests
+   brauchen keine, sie ersetzen Google durch eine Attrappe). Die Client-ID kommt in `.env.public`:
+   `VITE_PUBLIC_GOOGLE_CLIENT_ID=…apps.googleusercontent.com`.
+5. **Schlüssel für das Auswahlfenster:** **APIs und Dienste → Anmeldedaten → Anmeldedaten erstellen →
+   API-Schlüssel**. Danach einschränken: Websites `https://<domain>/*` und `http://localhost:5173/*`, APIs nur
+   „Google Picker API“. Dazu braucht das Auswahlfenster die **Projektnummer** (Startseite des Projekts bzw.
+   **IAM und Verwaltung → Einstellungen**). Beides kommt ebenfalls in `.env.public`; die Variablennamen legt
+   Schritt 7 fest und trägt sie in `.env.example` ein. Der API-Schlüssel ist kein Geheimnis (er steht im
+   JavaScript), die Einschränkungen schützen ihn.
+6. **Domain bestätigen:** [Google Search Console](https://search.google.com/search-console) → Property vom Typ
+   **Domain** → `<domain>` → den angezeigten TXT-Eintrag bei Cloudflare unter **DNS** anlegen → **Bestätigen**.
+   Google verlangt das, sobald es Name und Startseite im Zustimmungsfenster prüft.
+7. **Veröffentlichen:** **Zielgruppe → App veröffentlichen** („In Produktion“). Mit `drive.file` als einzigem Scope
+   braucht es keine Sicherheitsprüfung; ohne Veröffentlichung dürften nur eingetragene Testnutzer Drive verbinden.
+
+### 3.7 QR-Code
+
+Der QR-Code enthält nur die Adresse. Lokal erzeugen, ohne fremde Website:
+
+```bash
+sudo apt install qrencode
+qrencode -t SVG -o blatt-reader-qr.svg 'https://<domain>/'
+```
+
+Auf die Website gehören neben den Code die Adresse als Text (für alle, die nicht scannen können) und zwei Sätze,
+zum Beispiel: „Mit der Handykamera scannen und die Seite im Browser öffnen. Die App führt durch die Einrichtung
+und bietet zum Schluss ‚App installieren‘ an; sonst im Browsermenü ⋮ → ‚App installieren‘.“ Einen Dialog direkt
+nach dem Scannen gibt es nicht (Abschnitt 4). Vor dem Verteilen einmal mit der Kamera-App und mit Google Lens
+testen: Manche Scanner öffnen Links in einer eigenen Ansicht ohne Installation, dort hilft „Im Browser öffnen“.
+
 ## 4. Was die öffentliche Ausgabe ausmacht
 
 | Datei im Build | Inhalt | erzeugt von |
@@ -258,6 +308,8 @@ Das Skript (`scripts/deploy.mjs`) baut jedes Mal frisch und prüft vorher und na
 - **keine Test-Client-ID im Build**: Umgebungsvariablen `VITE_*` aus dem Terminal wirft es weg, der Build liest
   nur die `.env`-Dateien. Steht danach trotzdem `e2e-client.apps.googleusercontent.com` in einer Datei, lädt es
   nichts hoch.
+- **rechtliche Seiten vollständig**: `datenschutz.html` und `lizenzen.html` müssen im Build liegen, und keine Seite
+  darf die Markierung für fehlende Impressum-Angaben tragen (Abschnitt 3.3).
 - Fehlt der Projektname eines Ziels in `.env`, überspringt es dieses Ziel mit einem Hinweis.
 
 Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --branch main`, dazu Commit-Hash und
@@ -276,4 +328,32 @@ Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --bra
 | `/impressum` zeigt die App statt der Seite | Alter Service Worker ohne die neuen Ausnahmen | Seite einmal neu laden; der neue Worker kennt `/impressum` |
 | Wrangler: „Project not found“ | Projekt fehlt oder Tippfehler | `npx wrangler pages project list`, Namen in `.env` prüfen |
 | Öffentliche Seite verlangt ein Passwort | Im öffentlichen Projekt ist `APP_PASSWORD` gesetzt | Secret im Dashboard löschen, neu deployen |
-| Übersetzen meldet „Bitte … einen eigenen DeepL-Key eintragen“ | So gewollt: öffentlich kein Server-Key | In der App einen eigenen Key eintragen |
+| Popup zeigt „DeepL-Key eintragen“ statt „+ DeepL“ | So gewollt: öffentlich kein Server-Key | In der App einen eigenen Key eintragen (Einstellungen → Übersetzung) |
+| `/api/translate` antwortet 403 „Nur aus der App selbst erlaubt“ | Anfrage von einer fremden Seite (Kopfzeile `Origin`) | So gewollt; aus der App selbst kommt das nicht vor |
+
+## 7. Vor dem Start und im Betrieb
+
+**Vor dem Verteilen des QR-Codes:**
+
+- Die Android-Checkliste in `docs/stand.md` auf der öffentlichen Adresse durchgehen, dazu: QR mit Kamera-App und
+  Google Lens scannen → Assistent → installieren; Samsung Internet und Firefox (Android), falls vorhanden; Chrome
+  oder Edge am Computer installieren.
+- Mit einem frischen Browserprofil den Assistenten einmal ganz durchgehen und dabei **echte** Keys holen, genau so,
+  wie die Anleitung in der App es beschreibt. Stimmen Links und Menünamen? Sonst `KeyHelp.tsx` anpassen.
+- Ohne Keys (nur Wörterbuch) und mit eigenem DeepL-Key übersetzen.
+- Chrome-DevTools → **Application → Manifest**: keine Fehler bei der Installierbarkeit.
+- `/datenschutz`, `/impressum` und `/lizenzen` lesen.
+- Nach einem Tag im Cloudflare-Dashboard die Function-Aufrufe ansehen: Es sollten nur noch `/api/translate` sein.
+
+**Im Betrieb:**
+
+- Änderungen wie gewohnt committen, dann `npm run deploy` (oder erst `deploy:private`, ausprobieren, dann
+  `deploy:public`). Schemaänderungen nur mit neuer `version(n)` (siehe `CLAUDE.md`).
+- Fehlerberichte über GitHub-Issues oder die Impressum-Adresse.
+- Einmal im Jahr: Domain verlängern, Hinweise in der Google Cloud Console lesen, die Bedingungen von DeepL und
+  Gemini auf Änderungen prüfen (Tabelle in Abschnitt 2), Datenschutztext und `PRIVACY_UPDATED` anpassen, falls
+  nötig.
+- Nicht empfohlen: die App zusätzlich in den Play Store bringen (25 $ Gebühr, Identitätsprüfung, für neue private
+  Konten ein geschlossener Test mit 12 Testern über 14 Tage).
+- Kommt je Geld ins Spiel (Spenden mit Gegenleistung, Werbung, Bezahlfunktionen), Impressumspflichten und
+  Barrierefreiheitsgesetz neu prüfen.
