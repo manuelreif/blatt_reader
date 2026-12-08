@@ -215,9 +215,13 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
   Hundert, bei Flash nur etwa 20 Anfragen am Tag). Ein Durchgang ist eine Anfrage, darum reicht das gut.
   Standardmodell `gemini-flash-lite-latest`, änderbar.
 - Der Aufruf geht direkt vom Browser an Google, nicht über den Server; der Key bleibt auf dem Gerät (nicht in
-  Sicherung oder Drive-Abgleich). Im kostenlosen Tarif darf Google die gesendeten Wörter, Sätze und Buchtitel
-  auswerten. Für Apps, die Nutzern im EWR bereitgestellt werden, sehen Googles Bedingungen den bezahlten Tarif vor,
-  darum gibt es absichtlich keinen Server-Key: Jede Person nutzt die API mit ihrem eigenen Key.
+  Sicherung oder Drive-Abgleich). Datennutzung laut Gemini-Bedingungen (gültig ab 23.03.2026): Für Nutzer im EWR,
+  in der Schweiz und in Großbritannien gelten auch im kostenlosen Kontingent die Datenregeln des bezahlten Tarifs,
+  Google verwendet die Eingaben dann nicht zur Verbesserung seiner Produkte; anderswo schon. Für Apps, die Nutzern
+  im EWR bereitgestellt werden, sehen die Bedingungen den bezahlten Tarif vor, darum gibt es absichtlich keinen
+  Server-Key: Jede Person nutzt die API mit ihrem eigenen Key (zur Grauzone siehe `docs/veroeffentlichen.md`).
+- Anleitung zum Key steht in der App selbst (Einstellungen → Live-KI → „So bekommst du deinen kostenlosen
+  Gemini-Key“), ebenso für DeepL (Einstellungen → Übersetzung).
 
 ## Bedienung
 

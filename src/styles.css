@@ -1819,6 +1819,33 @@ h2 {
   max-width: 800px;
 }
 
+/* own DeepL/Gemini key: guide, input, test (src/onboarding/KeyHelp.tsx; settings and setup assistant) */
+.key-guide {
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.key-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.key-guide ol {
+  margin: 0.5rem 0 0.2rem;
+  padding-left: 1.3rem;
+}
+
+.key-guide li {
+  margin: 0.35rem 0;
+}
+
+.key-help a {
+  overflow-wrap: anywhere;
+}
+
 .enrich-preview {
   max-height: 16rem;
   overflow-y: auto;

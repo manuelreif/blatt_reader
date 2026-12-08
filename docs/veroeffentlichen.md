@@ -105,6 +105,23 @@ und seine 100er-Grenze betrifft nur dich.
   API-Kundin von Google und hat dessen Bedingungen selbst akzeptiert. Das ist vertretbar, bleibt aber eine
   Grauzone. Bei Beschwerden von Google: Gemini in der öffentlichen Ausgabe ausblenden.
 
+### Die Keys: was in der App steht und worauf es beruht
+
+Die Anleitungen zum eigenen Key stehen in der App (`src/onboarding/KeyHelp.tsx`): in den Einstellungen unter
+„Übersetzung“ und „Live-KI“ und im Einrichtungs-Assistenten der öffentlichen Ausgabe. Geprüft am 08.12.2026:
+
+| Angabe in der App | Quelle |
+|---|---|
+| Key steht unter `deepl.com/your-account/keys` | DeepL-Quickstart (developers.deepl.com, „Find your API key here“) |
+| Kostenlose DeepL-Keys enden auf „:fx“ und gehen an `api-free.deepl.com` | DeepL-Quickstart (Endpunkt), eigener Test mit einem Free-Key (21.11.2026) |
+| DeepL darf Texte beim kostenlosen Plan speichern | DeepL-Bedingungen 3.3.2 („API Developer reserves the right to perpetually store any Content“) |
+| Zahlungsdaten „falls DeepL fragt“ | laut DeepL-Datenschutzerklärung zur Missbrauchsprüfung; auf den Produktseiten nicht eindeutig, darum vorsichtig formuliert |
+| Kontingent „bisher 500.000 Zeichen im Monat“ | ältere Leistungsbeschreibung; die aktuelle Produktseite nennt keine klare Zahl, darum „die aktuelle Zahl steht bei DeepL“ |
+| Gemini-Key unter `aistudio.google.com/apikey`, Knopf „Create API key“, Google legt beim ersten Mal selbst ein Projekt an | Google AI Studio, Seite „API keys“ |
+| EWR/Schweiz/UK: auch im kostenlosen Kontingent keine Nutzung der Eingaben zur Produktverbesserung | Gemini API Additional Terms, gültig ab 23.03.2026 |
+
+Ändert ein Anbieter etwas, nur `KeyHelp.tsx` und diese Tabelle anpassen.
+
 ## 3. Einmal einrichten
 
 ### 3.1 Domain

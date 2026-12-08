@@ -12,9 +12,9 @@ import {
   type DictIndex,
   type OfflineStatus,
 } from '../dict/dictionary'
-import { askGemini, DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
+import { DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
 import { features } from '../edition'
-import { deeplUsable, translateInContext, TranslateError } from '../translate/deepl'
+import { DeeplKeyHelp, GeminiKeyHelp } from '../onboarding/KeyHelp'
 import { countPendingTranslations, retryPendingTranslations } from '../translate/pending'
 import { backupJson, download, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
 import { setSetting, useSettings, type DeeplMode } from './settings'
@@ -166,49 +166,9 @@ function PersistentStorage() {
 
 function GeminiSection() {
   const s = useSettings()
-  const [test, setTest] = useState('')
-
-  async function testGemini() {
-    setTest('…')
-    try {
-      const answer = await askGemini('Translate the English word "bank" in "We sat on the bank of the river." into German. Answer with the German word only.', {
-        key: s.geminiKey,
-        model: s.geminiModel,
-      })
-      setTest(`OK: „bank“ → „${answer.slice(0, 60)}“`)
-    } catch (e) {
-      setTest(`Fehler: ${(e as Error).message}`)
-    }
-  }
-
   return (
     <>
-      <p className="muted">
-        Optional: Statt per Copy-Paste reichert Google Gemini die Wörter unter „Anreichern“ in einem Schritt an. Einen kostenlosen
-        Key gibt es mit einem Google-Konto unter{' '}
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
-          aistudio.google.com/apikey
-        </a>
-        . Solange in dem Google-Cloud-Projekt keine Abrechnung eingerichtet ist, kostet nichts etwas; ist das Kontingent (je nach
-        Modell nur einige Dutzend bis einige Hundert Anfragen am Tag) aufgebraucht, kommt eine Fehlermeldung.
-      </p>
-      <p className="muted">
-        Im kostenlosen Tarif darf Google die gesendeten Wörter, Sätze und Buchtitel auswerten und von Menschen lesen lassen. Für
-        Apps im EWR sehen Googles Bedingungen eigentlich den bezahlten Tarif vor; mit eigenem Key nutzt du die API selbst. Der Key
-        bleibt auf diesem Gerät (keine Sicherung, kein Drive-Abgleich) und geht direkt an Google, nicht über den Server dieser App.
-      </p>
-      <label className="field">
-        <span className="label">Gemini-Key (optional)</span>
-        <input
-          type="password"
-          value={s.geminiKey}
-          onChange={e => void setSetting('geminiKey', e.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="leer = keine Live-KI"
-          data-testid="gemini-key"
-        />
-      </label>
+      <GeminiKeyHelp />
       <label className="field">
         <span className="label">Modell</span>
         <input
@@ -224,12 +184,6 @@ function GeminiSection() {
         Standard „{DEFAULT_GEMINI_MODEL}“ hat das größte Gratis-Kontingent; „gemini-flash-latest“ ist gründlicher, erlaubt
         kostenlos aber nur wenige Anfragen am Tag.
       </p>
-      <div className="row">
-        <button disabled={!s.geminiKey.trim()} onClick={() => void testGemini()}>
-          Gemini testen
-        </button>
-        <span>{test}</span>
-      </div>
     </>
   )
 }
@@ -237,7 +191,6 @@ function GeminiSection() {
 /** `section`: id of a heading to scroll to (route #/settings/<section>, e.g. from "DeepL-Key eintragen") */
 export function SettingsView({ section }: { section?: string } = {}) {
   const s = useSettings()
-  const [test, setTest] = useState<{ text: string; login?: boolean }>({ text: '' })
   const [storage, setStorage] = useState('')
   const [msg, setMsg] = useState('')
   const restoreInput = useRef<HTMLInputElement>(null)
@@ -252,20 +205,6 @@ export function SettingsView({ section }: { section?: string } = {}) {
     })
   }, [])
 
-  async function testDeepl() {
-    setTest({ text: 'Teste …' })
-    try {
-      const r = await translateInContext('bank', 'We had a picnic on the bank of the river.', { useCache: false })
-      const notes = [
-        r.billedCharacters !== undefined ? `abgerechnet: ${r.billedCharacters} Zeichen` : '',
-        r.keySource === 'own' ? 'eigener Key' : r.keySource === 'server' ? 'Key des Servers' : '',
-      ].filter(Boolean)
-      setTest({ text: `OK: „bank“ → „${r.translation}“${notes.length ? ` (${notes.join(', ')})` : ''}` })
-    } catch (e) {
-      setTest({ text: `Fehler: ${(e as Error).message}`, login: e instanceof TranslateError && e.login })
-    }
-  }
-
   return (
     <section className="settings">
       <h1>Einstellungen</h1>
@@ -274,14 +213,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
       <InstallSection />
 
       <h2 id="deepl">Übersetzung</h2>
-      <p className="muted">
-        DeepL übersetzt ein Wort im Zusammenhang seines Satzes. Abgerechnet wird nur das Wort, der Satz zählt als Kontext
-        nicht mit. Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, zählt dieser Text voll. Schon einmal
-        Übersetztes kommt immer kostenlos aus dem Cache.
-        {features.serverDeeplKey
-          ? ' Ohne eigenen Key übersetzt der Key des Servers.'
-          : ' Dafür brauchst du einen eigenen, kostenlosen DeepL-Key. Ohne Key zeigt die App das Offline-Wörterbuch.'}
-      </p>
+      <DeeplKeyHelp />
       <label className="field">
         <span className="label">DeepL abfragen</span>
         <select
@@ -294,23 +226,8 @@ export function SettingsView({ section }: { section?: string } = {}) {
           <option value="always">Immer automatisch (Wörter und Sätze)</option>
         </select>
       </label>
-      <label className="field">
-        <span className="label">{features.serverDeeplKey ? 'Eigener DeepL-Key (optional)' : 'Dein DeepL-Key'}</span>
-        <input
-          type="password"
-          value={s.deeplKey}
-          onChange={e => void setSetting('deeplKey', e.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={features.serverDeeplKey ? 'leer = Key des Servers' : 'kostenlose Keys enden auf „:fx“'}
-          data-testid="deepl-key"
-        />
-      </label>
       <p className="muted">
-        {features.serverDeeplKey && 'Mit eigenem Key zahlt dein DeepL-Konto statt das des Servers (kostenlos: „DeepL API Free“ unter deepl.com/pro-api, Free-Keys enden auf „:fx“). '}
-        Der Key bleibt auf diesem Gerät, kommt in keine Sicherung und nicht in den Drive-Abgleich, auf jedem Gerät also neu
-        eintragen. Bei jeder Übersetzung geht er über den Server dieser App an DeepL; der reicht ihn nur weiter und
-        speichert ihn nicht.
+        Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, geht der ganze Text an DeepL und zählt voll.
       </p>
       {features.appTokenField && (
         <label className="field">
@@ -320,18 +237,9 @@ export function SettingsView({ section }: { section?: string } = {}) {
           <input type="password" value={s.appToken} onChange={e => void setSetting('appToken', e.target.value)} autoComplete="off" />
         </label>
       )}
-      <div className="row">
-        <button disabled={!deeplUsable(s.deeplKey)} onClick={() => void testDeepl()} data-testid="deepl-test">
-          DeepL testen
-        </button>
-        <span>
-          {test.text}
-          <LoginLink show={!!test.login} />
-        </span>
-      </div>
       <PendingTranslations />
 
-      <h2>Live-KI (Gemini)</h2>
+      <h2 id="gemini">Live-KI (Gemini)</h2>
       <GeminiSection />
 
       <h2>Wörterbuch</h2>

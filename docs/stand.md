@@ -134,7 +134,12 @@ Passwort, eigene Keys pro Gerät, Drive nur über Googles Picker). Anleitung und
       ohne App-Token; Route `#/settings/<abschnitt>`; Proxy lehnt fremde `Origin` ab (beide Ausgaben). Geprüft: Unit
       (u. a. öffentliche Ausgabe per `vi.mock`), E2E öffentlich (Popup → Einstellungen → Key → DeepL), privat
       unverändert (Dev + Preview).
-- [ ] Key-Hilfen (DeepL, Gemini) mit Anleitung und Links, Einrichtungs-Assistent beim ersten Start
+- [x] Key-Hilfen (DeepL, Gemini): wofür, nummerierte Anleitung mit Links, Eingabe, Test, Kosten, Datenschutz;
+      ersetzen die alten Texte in den Einstellungen (beide Ausgaben). Gemini-Datenschutzhinweis nach den aktuellen
+      Bedingungen korrigiert (EWR: keine Nutzung zur Produktverbesserung). Geprüft: Unit, E2E (Einstellungen,
+      DeepL- und Gemini-Tests mit gestubbten Diensten). **Noch offen:** echte Anmeldung bei DeepL und Google AI Studio
+      nach der Anleitung am Handy (stimmen Menünamen und Links?)
+- [ ] Einrichtungs-Assistent beim ersten Start
 - [ ] Manifest (`id`, `screenshots`), rechtliche Seiten (Datenschutz, Impressum, Lizenzen inkl. GPL fürs Wörterbuch)
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt), Sicherungs-Erinnerung
 - [ ] Einrichtung durch den Besitzer: Domain, Cloudflare-Projekt, Google-Projekt, QR-Code; Test auf echten Geräten

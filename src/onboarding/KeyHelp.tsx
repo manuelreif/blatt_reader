@@ -1,0 +1,181 @@
+// Getting your own DeepL and Gemini key, step by step: what the key is good for, what happens without
+// it, a numbered guide with links, the input and a test. Used by the settings (both editions) and by
+// the setup assistant of the public edition (Onboarding.tsx), so the guide exists only once.
+//
+// Facts in the texts were checked on 08.12.2026 (docs/veroeffentlichen.md, section "Keys"):
+// DeepL's quickstart links the key page https://www.deepl.com/your-account/keys; free keys end in ":fx"
+// (server/translate.ts picks the endpoint by that). Gemini API terms (effective 23.03.2026): for users
+// in the EEA, Switzerland and the UK the data terms of the paid services apply to the free quota too.
+
+import { useState, type ReactNode } from 'react'
+import { features } from '../edition'
+import { askGemini } from '../enrich/gemini'
+import { setSetting, useSettings } from '../settings/settings'
+import { deeplUsable, translateInContext, TranslateError } from '../translate/deepl'
+
+export const DEEPL_SIGNUP_URL = 'https://www.deepl.com/de/pro-api'
+export const DEEPL_KEYS_URL = 'https://www.deepl.com/your-account/keys'
+export const GEMINI_KEYS_URL = 'https://aistudio.google.com/apikey'
+
+const Ext = ({ href, children }: { href: string; children: ReactNode }) => (
+  <a href={href} target="_blank" rel="noopener">
+    {children}
+  </a>
+)
+
+/** The numbered steps, folded away once a key is there (or always, where they are optional). */
+function Guide({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+  return (
+    <details className="key-guide" open={open}>
+      <summary>{title}</summary>
+      <ol>{children}</ol>
+    </details>
+  )
+}
+
+export function DeeplKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
+  const s = useSettings()
+  const [test, setTest] = useState<{ text: string; ok?: boolean; login?: boolean }>({ text: '' })
+  const needsOwn = !features.serverDeeplKey
+
+  async function testDeepl() {
+    setTest({ text: 'Teste …' })
+    try {
+      const r = await translateInContext('bank', 'We had a picnic on the bank of the river.', { useCache: false })
+      const notes = [
+        r.billedCharacters !== undefined ? `abgerechnet: ${r.billedCharacters} Zeichen` : '',
+        r.keySource === 'own' ? 'eigener Key' : r.keySource === 'server' ? 'Key des Servers' : '',
+      ].filter(Boolean)
+      setTest({ ok: true, text: `OK: „bank“ → „${r.translation}“${notes.length ? ` (${notes.join(', ')})` : ''}` })
+    } catch (e) {
+      setTest({ text: `Fehler: ${(e as Error).message}`, login: e instanceof TranslateError && e.login })
+    }
+  }
+
+  return (
+    <div className="key-help" data-testid="deepl-help">
+      <p>
+        {needsOwn
+          ? 'Mit DeepL übersetzt die App ein Wort passend zu seinem Satz („bank“ am Fluss → „Ufer“, nicht „Bank“). Ohne Key bekommst du die Einträge aus dem Offline-Wörterbuch.'
+          : 'Optional: Mit einem eigenen Key übersetzt DeepL auf diesem Gerät über dein Konto statt über das des Servers.'}
+      </p>
+      <Guide title="So bekommst du deinen kostenlosen DeepL-Key" open={guideOpen ?? (needsOwn && !s.deeplKey.trim())}>
+        <li>
+          <Ext href={DEEPL_SIGNUP_URL}>deepl.com/pro-api</Ext> öffnen und bei der DeepL-API den <b>kostenlosen</b> Plan
+          wählen (nicht „DeepL Pro“ für den Übersetzer).
+        </li>
+        <li>
+          Ein Konto anlegen. Fragt DeepL nach Zahlungsdaten: Das dient der Prüfung gegen Missbrauch, im kostenlosen Plan
+          wird nichts abgebucht.
+        </li>
+        <li>
+          Unter <Ext href={DEEPL_KEYS_URL}>Konto → API-Schlüssel</Ext> den Schlüssel kopieren. Kostenlose Keys enden auf
+          „:fx“.
+        </li>
+        <li>Hier einfügen und „DeepL testen“ tippen.</li>
+      </Guide>
+      <label className="field">
+        <span className="label">{needsOwn ? 'Dein DeepL-Key' : 'Eigener DeepL-Key (optional)'}</span>
+        <input
+          type="password"
+          value={s.deeplKey}
+          onChange={e => void setSetting('deeplKey', e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={needsOwn ? 'kostenlose Keys enden auf „:fx“' : 'leer = Key des Servers'}
+          data-testid="deepl-key"
+        />
+      </label>
+      <div className="row">
+        <button disabled={!deeplUsable(s.deeplKey)} onClick={() => void testDeepl()} data-testid="deepl-test">
+          DeepL testen
+        </button>
+        <span className={test.ok ? 'ok' : undefined} data-testid="deepl-test-result">
+          {test.text}
+          {test.login && (
+            <>
+              {' '}
+              · <a href="/login">Anmelden</a>
+            </>
+          )}
+        </span>
+      </div>
+      <p className="muted">
+        Kosten: keine. Der kostenlose Plan hat ein Kontingent pro Monat (bisher 500.000 Zeichen, die aktuelle Zahl steht bei
+        DeepL). Abgerechnet wird nur das nachgeschlagene Wort, nicht der Satz; schon Übersetztes kommt kostenlos aus dem
+        Cache.
+      </p>
+      <p className="muted">
+        Datenschutz: Wort und Satz gehen über den Server dieser App an DeepL. Beim kostenlosen Plan darf DeepL die Texte laut
+        seinen Bedingungen speichern, schick also nichts Vertrauliches. Der Key bleibt auf diesem Gerät (keine Sicherung,
+        kein Drive-Abgleich, auf jedem Gerät neu eintragen); der Server reicht ihn nur weiter und speichert ihn nicht.
+      </p>
+    </div>
+  )
+}
+
+export function GeminiKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
+  const s = useSettings()
+  const [test, setTest] = useState<{ text: string; ok?: boolean }>({ text: '' })
+
+  async function testGemini() {
+    setTest({ text: '…' })
+    try {
+      const answer = await askGemini(
+        'Translate the English word "bank" in "We sat on the bank of the river." into German. Answer with the German word only.',
+        { key: s.geminiKey, model: s.geminiModel },
+      )
+      setTest({ ok: true, text: `OK: „bank“ → „${answer.slice(0, 60)}“` })
+    } catch (e) {
+      setTest({ text: `Fehler: ${(e as Error).message}` })
+    }
+  }
+
+  return (
+    <div className="key-help" data-testid="gemini-help">
+      <p>
+        Optional: Gemini (Google) reichert deine Wörter unter „Anreichern“ in einem Schritt an, mit Erklärung,
+        Beispielsätzen und Aussprache. Ohne Key geht das genauso gut per Copy-Paste mit claude.ai oder ChatGPT.
+      </p>
+      <Guide title="So bekommst du deinen kostenlosen Gemini-Key" open={guideOpen ?? false}>
+        <li>
+          <Ext href={GEMINI_KEYS_URL}>aistudio.google.com/apikey</Ext> öffnen und mit einem Google-Konto anmelden. Beim
+          ersten Mal die Nutzungsbedingungen bestätigen; Google legt dabei selbst ein Projekt an.
+        </li>
+        <li>Falls dort noch kein Key steht: „Create API key“ (API-Schlüssel erstellen). Den Key kopieren.</li>
+        <li>Hier einfügen und „Gemini testen“ tippen.</li>
+      </Guide>
+      <label className="field">
+        <span className="label">Gemini-Key (optional)</span>
+        <input
+          type="password"
+          value={s.geminiKey}
+          onChange={e => void setSetting('geminiKey', e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="leer = keine Live-KI"
+          data-testid="gemini-key"
+        />
+      </label>
+      <div className="row">
+        <button disabled={!s.geminiKey.trim()} onClick={() => void testGemini()} data-testid="gemini-test">
+          Gemini testen
+        </button>
+        <span className={test.ok ? 'ok' : undefined} data-testid="gemini-test-result">
+          {test.text}
+        </span>
+      </div>
+      <p className="muted">
+        Kosten: keine, solange du in Google Cloud keine Abrechnung einrichtest. Das Gratis-Kontingent ist begrenzt (je nach
+        Modell einige Dutzend bis einige Hundert Anfragen am Tag); ein Durchgang beim Anreichern ist eine Anfrage. Ist es
+        aufgebraucht, meldet die App das.
+      </p>
+      <p className="muted">
+        Datenschutz: Die Wörter gehen mit ihrem Satz und dem Buchtitel direkt von deinem Browser an Google, nicht über den
+        Server dieser App. Wer in der EU (EWR), der Schweiz oder Großbritannien ist, dessen Eingaben nutzt Google laut seinen
+        Gemini-Bedingungen auch im kostenlosen Kontingent nicht zur Verbesserung seiner Produkte; anderswo schon. Der Key
+        bleibt auf diesem Gerät (keine Sicherung, kein Drive-Abgleich).
+      </p>
+    </div>
+  )
+}

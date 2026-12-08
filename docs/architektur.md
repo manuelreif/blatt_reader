@@ -118,6 +118,15 @@ nach Änderungen hier nachtragen.
   Schema-Version); `src/translate/pending.ts` holt das nach (App-Start, `online`-Event, nächster
   erfolgreicher Lookup, Knopf in den Einstellungen) und ersetzt `Term.translation` nur, solange dort
   noch der Wörterbuch-Ersatz von damals steht.
+- **Key-Hilfen** (`src/onboarding/KeyHelp.tsx`): `DeeplKeyHelp` und `GeminiKeyHelp` bündeln pro Dienst, was man
+  zum eigenen Key wissen muss: wofür er gut ist und was ohne ihn passiert, eine nummerierte Anleitung mit Links
+  (`<details class="key-guide">`, offen, solange öffentlich noch kein DeepL-Key da ist, sonst zu; `guideOpen`
+  überschreibt das), Eingabefeld, Test-Knopf mit Ergebnis (`deepl-test-result`/`gemini-test-result`, Klasse `ok`
+  bei Erfolg), Kosten und Datenschutz. Dieselben Blöcke stehen in den Einstellungen (beide Ausgaben; das
+  Gemini-Modell bleibt dort extra) und im Einrichtungs-Assistenten der öffentlichen Ausgabe, damit die Anleitung
+  nur einmal existiert. Links: `DEEPL_SIGNUP_URL`, `DEEPL_KEYS_URL` (laut DeepL-Quickstart), `GEMINI_KEYS_URL`.
+  Die Texte vermeiden unsichere Zahlen (DeepL-Kontingent „bisher 500.000 Zeichen“, Zahlungsdaten „falls DeepL
+  fragt“), Stand der geprüften Fakten in `docs/veroeffentlichen.md`.
 - **App installieren:** `src/pwa/install.ts` fängt `beforeinstallprompt` ab (`initInstallPrompt()` in `main.tsx`,
   vor dem ersten Render, sonst ist das Ereignis schon vorbei), unterdrückt damit Chromes eigenes Banner und spielt
   den Dialog per Knopf ab (`InstallButton`: leere Bibliothek, Einstellungen → „App“). Ein Ereignis taugt nur für einen
