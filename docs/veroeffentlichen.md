@@ -265,6 +265,10 @@ und bietet zum Schluss ‚App installieren‘ an; sonst im Browsermenü ⋮ → 
 nach dem Scannen gibt es nicht (Abschnitt 4). Vor dem Verteilen einmal mit der Kamera-App und mit Google Lens
 testen: Manche Scanner öffnen Links in einer eigenen Ansicht ohne Installation, dort hilft „Im Browser öffnen“.
 
+Eine eigene Website, die den QR-Code beim Build selbst erzeugt, ist geplant: `docs/website.md`. Dort wird
+empfohlen, die App unter `app.<domain>` zu betreiben und die Website unter `<domain>`. Wird das so entschieden,
+ändern sich in diesem Dokument die App-Adresse und die Google-Quellen.
+
 ## 4. Was die öffentliche Ausgabe ausmacht
 
 | Datei im Build | Inhalt | erzeugt von |

@@ -14,6 +14,7 @@ Weitere Dokumente, **bei Bedarf lesen**:
 - `docs/stand.md`: was fertig ist, was echt geprüft wurde, Android-Testcheckliste, offene Punkte, Phase 2/3.
   Nach einem Feature oder Test dort ergänzen (nicht hier).
 - `docs/veroeffentlichen.md`: öffentliche Ausgabe Schritt für Schritt (Domain, Cloudflare, Google, Deploy, Fehler).
+- `docs/website.md`: Plan für die Website mit QR-Code (noch nicht begonnen; zuerst die zwei offenen Fragen klären).
 - `README.md` (Setup, Deploy, Bedienung), `docs/google-drive-einrichten.md`, `docs/plan.md` (Ursprungsplan, veraltet).
 - `CLAUDE.local.md` (gitignored): Live-Adresse, Cloudflare-/Google-Projekte, Deploy-Befehl.
 

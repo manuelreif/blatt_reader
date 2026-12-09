@@ -166,6 +166,8 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
 - [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt und vorher einen Test am Handy)
 - [ ] Einrichtung durch den Besitzer (`docs/veroeffentlichen.md` Abschnitt 3): Domain, Cloudflare-Projekt,
       `IMPRESSUM_*` in `.env.public`, Google-Projekt, QR-Code; Test auf echten Geräten (Abschnitt 7)
+- [ ] Website mit QR-Code: Plan in `docs/website.md`, noch nicht begonnen. Offen sind die Adresse (Empfehlung:
+      Website `<domain>`, App `app.<domain>`) und der Stil (Empfehlung: Editorial).
 
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:
