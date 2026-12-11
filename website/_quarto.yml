@@ -1,0 +1,24 @@
+# Blatt-Reader website (docs/website.md). Texts: index.qmd. Look: assets/style.css. Demo, tabs, questions: assets/site.js.
+# npm run dev:website (quarto preview) / npm run build:website (quarto render) → ../dist-website/
+project:
+  type: default
+  output-dir: ../dist-website
+  pre-render: node prerender.ts
+  render:
+    - index.qmd
+  resources:
+    - _generated/
+    - assets/
+
+format:
+  html:
+    # no Bootstrap, no Quarto scripts: the page brings its own look
+    minimal: true
+    section-divs: false
+    anchor-sections: false
+    lang: de
+    css:
+      - _generated/fonts.css
+      - assets/style.css
+    include-in-header: head.html
+    include-after-body: foot.html

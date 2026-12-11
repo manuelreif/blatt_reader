@@ -1,0 +1,299 @@
+---
+pagetitle: "Blatt-Reader – Englisch lernen mit deinen eigenen Büchern"
+description-meta: "Lies englische Bücher als EPUB oder PDF, tippe auf ein Wort und sieh die Übersetzung im Satz. Gespeicherte Wörter kommen wieder, kurz bevor du sie vergessen würdest. Kostenlos, ohne Konto."
+---
+
+<!--
+  Texte der Website. Anleitung: docs/website.md, Abschnitt „Pflegen“. Kurz:
+  - ::: {.klasse} … ::: sind Blöcke, die Klasse bestimmt das Aussehen (assets/style.css).
+  - {{{< var app_url >}}} usw. füllt der Build ein (prerender.ts), nie echte Adressen hineinschreiben.
+  - Jede Aussage muss die App heute schon erfüllen.
+-->
+
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<div class="backdrop" aria-hidden="true"></div>
+
+::: {.bar role="banner"}
+::: {.bar-inner}
+[<img src="_generated/icon.svg" alt="" width="32" height="32"> Blatt-Reader](#top){.brand}
+
+::: {.bar-nav role="navigation" aria-label="Abschnitte"}
+[Funktionen](#funktionen) [So geht's](#so-gehts) [Datenschutz](#datenschutz) [Fragen](#fragen)
+:::
+
+[App öffnen]({{< var app_url >}}){.btn .btn-cream .btn-small}
+:::
+:::
+
+::: {#inhalt role="main"}
+
+<!-- ===== Startbereich ===== -->
+
+::: {#top .hero}
+::: {.hero-text}
+[**Kostenlos** Ohne Konto · funktioniert offline]{.pill}
+
+# Englisch lernen mit den Büchern, die du ohnehin lesen willst.
+
+::: lede
+Tippe auf ein Wort und sieh die Übersetzung **im Satz**. Speichere es, und der Blatt-Reader fragt dich ab,
+**kurz bevor du es vergessen würdest.** Deine Bücher und Wörter bleiben auf deinem Gerät.
+:::
+
+<!-- am Computer: QR-Code; am Handy: Knöpfe -->
+::: {.scan .for-desktop}
+<img class="qr" src="_generated/qr.svg" alt="QR-Code, der die App öffnet" width="148" height="148">
+
+::: scan-text
+**Mit dem Handy scannen**
+
+Die Kamera öffnet die App. Oder tippe die Adresse ein:
+
+[{{< var app_host >}}]({{< var app_url >}}){.addr}
+:::
+:::
+
+::: {.cta-row .for-touch}
+[App öffnen →]({{< var app_url >}}){.btn .btn-cream} [So geht's](#so-gehts){.btn .btn-ghost}
+:::
+:::
+
+::: hero-stage
+<div class="phone tilt"><div class="screen"><img src="_generated/img/narrow-1.jpg" alt="Der Blatt-Reader zeigt zum Wort „fortune“ die Übersetzung „Vermögen“ im Satz aus Pride and Prejudice." width="720" height="1280"></div></div>
+:::
+:::
+
+<!-- ===== Demo =====
+  Antippbare Wörter: [wort]{.w pos="Wortart" de="Bedeutung im Satz" senses="Bedeutung 1; Bedeutung 2"}.
+  Die Bedeutungen sind von Hand geschrieben, nie aus dem Ding-Wörterbuch kopieren (GPL). -->
+
+::: {#ausprobieren .part}
+## Tippe auf ein Wort. {eyebrow="Probier's aus"}
+
+So fühlt sich Nachschlagen im Blatt-Reader an. In der App geht das mit jedem Wort, hier mit den unterstrichenen.
+
+::: demo
+::: {.book lang="en"}
+[Jane Austen · Pride and Prejudice · 1813]{.book-meta}
+
+### Chapter 1
+
+It is a truth [universally]{.w pos="Adverb" de="allgemein" senses="allgemein; überall; ausnahmslos"}
+[acknowledged]{.w pos="Verb, Partizip" de="anerkannt" senses="anerkannt; zugegeben; bestätigt"}, that a single man
+in [possession]{.w pos="Nomen" de="Besitz" senses="Besitz; Eigentum; Besessenheit"} of a good
+[fortune]{.w pos="Nomen" de="Vermögen" senses="Glück; Vermögen, Reichtum; Schicksal"}, must be in
+[want]{.w pos="Nomen" de="Bedarf" senses="Mangel; Bedarf, Bedürfnis; be in want of: etwas brauchen"} of a wife.
+
+However little known the feelings or views of such a man may be on his first entering a
+[neighbourhood]{.w pos="Nomen" de="Nachbarschaft" senses="Nachbarschaft; Gegend, Viertel; Umgebung"}, this truth is
+so well [fixed]{.w pos="Adjektiv" de="fest verankert" senses="fest, befestigt; festgelegt; starr"} in the minds of
+the surrounding families, that he is considered as the
+[rightful]{.w pos="Adjektiv" de="rechtmäßig" senses="rechtmäßig; gebührend; berechtigt"}
+[property]{.w pos="Nomen" de="Eigentum" senses="Eigentum, Besitz; Grundstück, Immobilie; Eigenschaft"} of some one
+or other of their daughters.
+:::
+:::
+
+::: note
+Die Bedeutungen dieser Vorschau sind von Hand geschrieben. In der App kommen sie aus dem Offline-Wörterbuch und,
+wenn du willst, von DeepL.
+:::
+:::
+
+<!-- ===== Drei Schritte ===== -->
+
+::: {#so-gehts .part}
+## Lesen, antippen, wiederholen. {eyebrow="So geht's"}
+
+::: steps
+::: step
+### Lesen
+Öffne dein eigenes englisches Buch als EPUB oder PDF, am Handy wie am Computer.
+:::
+
+::: step
+### Antippen
+Ein Tipp auf ein unbekanntes Wort zeigt, was es genau in diesem Satz bedeutet. Ein zweiter speichert es mit dem
+Satz.
+:::
+
+::: step
+### Wiederholen
+Das Quiz fragt jedes Wort wieder ab, kurz bevor du es vergessen würdest. Was sitzt, kommt seltener, was wackelt,
+öfter.
+:::
+:::
+
+::: hint
+Dahinter steckt **Spaced Repetition** mit dem Verfahren FSRS: Es rechnet für jedes Wort aus, wann du es am besten
+wiedersiehst.
+:::
+:::
+
+<!-- ===== Funktionen =====
+  Symbole (icon="…"): book, translate, lines, pen, spark, offline, moon. Neue Symbole in assets/style.css. -->
+
+::: {#funktionen .part}
+## Alles, was du zum Lesen und Lernen brauchst. {eyebrow="Funktionen"}
+
+::: bento
+::: {.tile .tile-quiz}
+### Quiz mit Karten und Kacheln
+Englisch → Deutsch, Deutsch → Englisch oder als Lückentext mit deinem Originalsatz. Bei den Kacheln drehst du
+Wörter um und ziehst sie zu „Kenn ich“ oder „Kenn ich nicht“.
+
+<div class="phone phone-small"><div class="screen"><img src="_generated/img/narrow-2.jpg" alt="Das Quiz im Blatt-Reader mit einem Lückentext aus Pride and Prejudice." width="720" height="1280" loading="lazy"></div></div>
+:::
+
+::: {.tile icon="book"}
+### EPUB und PDF
+Deine eigenen Bücher. Sie bleiben auf deinem Gerät, nichts wird hochgeladen.
+:::
+
+::: {.tile icon="translate"}
+### Offline-Wörterbuch
+**{{< var dict_entries >}}** Einträge Englisch–Deutsch, auf Wunsch ganz auf dem Gerät gespeichert.
+:::
+
+::: {.tile icon="lines"}
+### DeepL im Satz
+Übersetzt das Wort so, wie es im Satz gemeint ist. Freiwillig, mit deinem eigenen kostenlosen Key.
+:::
+
+::: {.tile icon="pen"}
+### Markierungen
+Textstellen in Farben markieren, mit Notizen versehen und pro Buch wiederfinden.
+:::
+
+::: {.tile icon="spark"}
+### Erklärungen per KI
+Erklärung, Beispielsatz und Lautschrift: per Kopieren und Einfügen mit Claude oder ChatGPT, oder direkt mit deinem
+kostenlosen Gemini-Key.
+:::
+
+::: {.tile icon="offline"}
+### Funktioniert offline
+Einmal geöffnet, läuft die App auch ohne Netz. Nur DeepL und Gemini brauchen Internet.
+:::
+
+::: {.tile icon="moon"}
+### Hell und dunkel
+Folgt der Einstellung deines Geräts, auch beim Lesen am Abend.
+:::
+:::
+:::
+
+<!-- ===== Datenschutz ===== -->
+
+::: {#datenschutz .part .band}
+## Deine Bücher gehen niemanden etwas an. {eyebrow="Datenschutz"}
+
+::: promises
+::: promise
+### Kein Konto
+Keine Anmeldung, keine E-Mail-Adresse. Öffnen und lesen.
+:::
+
+::: promise
+### Kein Tracking
+Keine Analyse, keine Werbung, keine Cookies.
+:::
+
+::: promise
+### Daten bei dir
+Bücher, Wörter und Lernstand liegen im Speicher deines Browsers.
+:::
+
+::: promise
+### Offener Quellcode
+Jede Zeile ist öffentlich einsehbar. [Zum Quellcode]({{< var source_url >}})
+:::
+:::
+
+::: hint
+Nur was du selbst einschaltest, verlässt dein Gerät: Mit einem DeepL- oder Gemini-Key gehen die Sätze, die du
+übersetzen oder erklären lässt, an diesen Dienst.
+:::
+:::
+
+<!-- ===== Installieren =====
+  Ein Reiter pro ::: {.tab label="…" device="…"}; device (android, desktop, ios) wählt den Reiter fürs Gerät vor. -->
+
+::: {#installieren .part}
+## Wie eine App, ohne App Store. {eyebrow="Installieren"}
+
+Der Blatt-Reader läuft im Browser. Installiert bekommt er ein eigenes Symbol und startet ohne Adressleiste.
+
+::: tabs
+::: {.tab label="Android" device="android"}
+1. Öffne [{{< var app_host >}}]({{< var app_url >}}) in Chrome, am schnellsten über den QR-Code oben.
+2. Der Einrichtungs-Assistent führt dich durch die ersten Schritte und bietet am Ende „App installieren“ an.
+3. Kein Knopf zu sehen? Menü ⋮ → „App installieren“ oder „Zum Startbildschirm hinzufügen“.
+:::
+
+::: {.tab label="Computer" device="desktop"}
+1. Öffne [{{< var app_host >}}]({{< var app_url >}}) in Chrome oder Edge.
+2. Klicke rechts in der Adressleiste auf das Installieren-Symbol.
+3. Kein Symbol? Im Browsermenü unter „Apps“ bzw. „Streamen, speichern und teilen“.
+:::
+
+::: {.tab label="iPhone" device="ios"}
+1. Öffne [{{< var app_host >}}]({{< var app_url >}}) in Safari.
+2. Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.
+
+Am iPhone ist der Blatt-Reader noch nicht getestet.
+:::
+:::
+:::
+
+<!-- ===== Fragen =====
+  Jede Frage ist eine Überschrift ###, die Antwort steht darunter. -->
+
+::: {#fragen .part}
+## Gut zu wissen. {eyebrow="Fragen"}
+
+::: faq
+### Was kostet das?
+Nichts. Der Blatt-Reader ist kostenlos, ohne Werbung und ohne Abo. Auch die freiwilligen Zusatzdienste DeepL und
+Gemini bieten kostenlose Zugänge an.
+
+### Brauche ich DeepL?
+Nein. Das Offline-Wörterbuch funktioniert immer. DeepL ergänzt eine Übersetzung, die den ganzen Satz berücksichtigt,
+wenn du einen eigenen kostenlosen Key einträgst. Die App erklärt dir, wie du ihn bekommst.
+
+### Wo liegen meine Bücher?
+Im Speicher deines Browsers, auf deinem Gerät. Bücher, Wörter und Lernstand werden auf keinen Server geladen.
+
+### Welche Sprachen gehen?
+Englische Bücher mit Übersetzungen und Erklärungen auf Deutsch. Andere Sprachen gibt es derzeit nicht.
+
+### Geht das am iPhone?
+Der Blatt-Reader läuft im Browser und sollte auch in Safari funktionieren. Gebaut ist er für Android und den
+Computer, am iPhone ist er noch nicht getestet.
+
+### Wie sichere ich meine Daten?
+In den Einstellungen unter „Sicherung herunterladen“ speicherst du Wörter, Lernstand und Markierungen als Datei. Auf
+einem anderen Gerät spielst du sie mit „Sicherung einspielen“ wieder ein. Die App erinnert dich regelmäßig daran.
+:::
+:::
+
+<!-- ===== Schluss ===== -->
+
+::: {.part .closing}
+## Dein nächstes Buch wartet.
+
+[App öffnen →]({{< var app_url >}}){.btn .btn-cream}
+:::
+
+:::
+
+::: {.foot role="contentinfo"}
+::: foot-inner
+[<img src="_generated/icon.svg" alt="" width="24" height="24"> Blatt-Reader]{.brand .brand-small}
+
+::: {.foot-nav role="navigation" aria-label="Rechtliches"}
+[Impressum]({{< var app_url >}}impressum) [Datenschutz]({{< var app_url >}}datenschutz)
+[Lizenzen]({{< var app_url >}}lizenzen) [Quellcode]({{< var source_url >}})
+:::
+:::
+:::

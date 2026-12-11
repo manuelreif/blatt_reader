@@ -1,6 +1,11 @@
 node_modules/
 dist/
 dist-public/
+dist-website/
+# website: generated before every Quarto render (website/prerender.ts)
+website/_variables.yml
+website/_generated/
+website/.quarto/
 dev-dist/
 .cache/
 .env

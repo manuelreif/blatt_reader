@@ -18,5 +18,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client", "node", "vite-plugin-pwa/client"]
   },
-  "include": ["src", "server", "functions", "tests", "e2e", "scripts/screenshots", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "server", "website", "functions", "tests", "e2e", "scripts/screenshots", "vite.config.ts", "playwright.config.ts"]
 }

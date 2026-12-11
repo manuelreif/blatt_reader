@@ -54,6 +54,11 @@ Schluss die Installation an. In den Einstellungen lässt er sich erneut starten.
 Schritt einrichtet: [`docs/veroeffentlichen.md`](docs/veroeffentlichen.md). Im Code unterscheidet
 `src/edition.ts` die Ausgaben.
 
+Dazu kommt eine **Website** (`website/`, Quarto) unter der eigenen Domain, die die App vorstellt und am Computer
+einen QR-Code zur App zeigt. Die Texte stehen in `website/index.qmd`; `npm run dev:website` zeigt sie mit
+Live-Vorschau (braucht [Quarto](https://quarto.org)), `npm run build:website` baut nach `dist-website/`. Aufbau
+und Pflege: [`docs/website.md`](docs/website.md).
+
 ## Online stellen (Cloudflare Pages, kostenlos)
 
 DeepL blockiert Aufrufe direkt aus dem Browser. Darum läuft `/api/translate` als kleine

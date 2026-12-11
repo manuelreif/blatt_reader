@@ -159,6 +159,14 @@ nach Änderungen hier nachtragen.
   **Service Worker:** alle diese Pfade stehen in `navigateFallbackDenylist`, sonst bekäme man die App statt der
   Seite. **Verlinkt** über `LegalLinks` (`src/legal/LegalLinks.tsx`) im Fuß der Einstellungen und im
   Willkommensschritt; jede Seite hat unten „Zur App“, Datenschutz, Impressum, Lizenzen.
+- **Website** (`website/`, Plan und Pflege: `docs/website.md`): eigenes Quarto-Projekt neben der App, ausgeliefert
+  unter `<domain>`, die App unter `app.<domain>`. `minimal: true` (kein Bootstrap), Aussehen ganz aus
+  `assets/style.css`, Verhalten aus `assets/site.js` ohne Build-Schritt. Die Texte stehen in `index.qmd`, Klassen
+  der `:::`-Blöcke steuern das Aussehen; Demo-Wörter tragen ihre Bedeutungen als Attribute (`[word]{.w de=…}`), den
+  Satz sucht `site.js` mit `Intl.Segmenter`. `prerender.ts` (Node, vor jedem Rendern) schreibt `_variables.yml`
+  (App-Adresse aus `PUBLIC_APP_URL`, Wörterbuchgröße, Quellcode-Link) und `_generated/` (QR-Code aus `qr.ts`,
+  Symbol, Screenshots, Schrift), beide gitignored: So steht keine echte Adresse im Repo. `site.ts` hat eine Kopie
+  von `repoWebUrl`, weil `server/pages.ts` über `src/edition.ts` Vite braucht; ein Test vergleicht beide.
 - **Manifest** (`vite.config.ts`, vite-plugin-pwa): `id: '/'` ist dasselbe, was Chrome ohne `id` aus `start_url`
   ableitet, schon installierte Apps behalten also ihre Identität. `screenshots` (je `form_factor` ein
   Seitenverhältnis) holen das große Installationsfenster auf Android; `npm run screenshots`

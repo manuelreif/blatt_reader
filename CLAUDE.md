@@ -14,7 +14,7 @@ Weitere Dokumente, **bei Bedarf lesen**:
 - `docs/stand.md`: was fertig ist, was echt geprüft wurde, Android-Testcheckliste, offene Punkte, Phase 2/3.
   Nach einem Feature oder Test dort ergänzen (nicht hier).
 - `docs/veroeffentlichen.md`: öffentliche Ausgabe Schritt für Schritt (Domain, Cloudflare, Google, Deploy, Fehler).
-- `docs/website.md`: Plan für die Website mit QR-Code (noch nicht begonnen; zuerst die zwei offenen Fragen klären).
+- `docs/website.md`: Website mit QR-Code (Quarto, `website/`): Entscheidungen, Aufbau, offene Schritte, Pflege-Anleitung.
 - `README.md` (Setup, Deploy, Bedienung), `docs/google-drive-einrichten.md`, `docs/plan.md` (Ursprungsplan, veraltet).
 - `CLAUDE.local.md` (gitignored): Live-Adresse, Cloudflare-/Google-Projekte, Deploy-Befehl.
 
@@ -46,6 +46,7 @@ npm run deploy         # beide Ausgaben bauen + hochladen (nur von main, alles c
 npm run build:dict     # Ding laden (.cache/) → public/dict/en-de/*.json
 node scripts/make-icons.mjs                 # Logo-Bausteine + PWA-Icons aus images/*.svg neu erzeugen
 npm run screenshots    # Bilder fürs Installationsfenster (public/screenshots/) aus der öffentlichen Ausgabe
+npm run dev:website    # Website (Quarto) mit Live-Vorschau, Port 5181; build:website → dist-website/
 ```
 
 Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`.
@@ -71,6 +72,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Einstellungen | `src/settings/settings.ts` (`db.settings`) |
 | Einrichtung, Key-Hilfen | `src/onboarding/` (`Onboarding.tsx` öffentlich beim ersten Start, `KeyHelp.tsx` auch in den Einstellungen) |
 | Logo | `images/*.svg` → `scripts/make-icons.mjs` → `src/brand/logoPaths.ts` (generiert), `src/brand/Logo.tsx` |
+| Website | `website/index.qmd` (Texte), `assets/style.css`, `assets/site.js`, `prerender.ts` (Variablen, QR-Code) |
 
 ## Regeln, die man nicht aus dem Code sieht
 
@@ -125,6 +127,9 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   `/third-party-licenses.txt`) müssen in `navigateFallbackDenylist` bleiben, sonst liefert der Service
   Worker die gecachte App statt der Seite. Manifest, Icons und Screenshots (`PUBLIC_PATHS`) bleiben ohne Login
   erreichbar: Chrome holt sie ohne Cookies.
+- **Website (Quarto):** nur aus `website/` heraus rendern (die npm-Skripte tun das), sonst liest Quarto `.env.example`
+  und bricht ab. Keine Block-Klassen `section`, `aside`, `column-margin` (Pandoc/Quarto deuten sie um). Echte
+  Adressen nur über `{{< var … >}}` aus `prerender.ts`.
 - Wörterbuch-Cache `dict` teilen sich `downloadDictionary` und der Service Worker: Namen synchron halten.
 
 ### Tests

@@ -1,8 +1,7 @@
-# Website für den Blatt-Reader (Plan, noch nicht begonnen)
+# Website für den Blatt-Reader
 
-Stand: 09.12.2026. Diese Datei hält fest, wie die Website gebaut werden soll, damit die Arbeit jederzeit direkt
-beginnen kann. Gebaut ist davon noch nichts. Zuerst sind zwei Fragen zu klären (Abschnitt 2), danach geht es mit
-Schritt 1 der Reihenfolge weiter (Abschnitt 7).
+Stand: 11.12.2026. Die Seite ist gebaut (`website/`, Abschnitt 3) und läuft lokal mit `npm run dev:website`. Noch nicht
+online: Es fehlen die rechtlichen Seiten, das Deploy-Ziel und die E2E-Tests (Reihenfolge in Abschnitt 7).
 
 ## 1. Ziel
 
@@ -15,57 +14,51 @@ Eine eigene Website, schlank und hochwertig:
 Die Seite ist auf Deutsch, denn sie richtet sich an Deutschsprachige, die Englisch lernen. Eine englische Fassung
 kann später dazukommen.
 
-## 2. Zuerst entscheiden
+## 2. Entscheidungen (11.12.2026)
 
-### 2.1 Adresse
-
-**Empfehlung:** die Website unter `<domain>`, die App unter `app.<domain>`.
-
-- So bleiben beide getrennt und schlank. Wer nur schaut, lädt nicht die rund 6,5 MB der App mit Service Worker,
-  und an der App ändert sich nichts.
-- Folgen:
+- **Adresse:** Die Website liegt unter `<domain>`, die App unter `app.<domain>`. So bleiben beide getrennt und schlank:
+  Wer nur schaut, lädt nicht die rund 6,5 MB der App mit Service Worker, und an der App ändert sich nichts. Die
+  Domain ist gemietet (Name nur in `CLAUDE.local.md`).
   - In `docs/veroeffentlichen.md` wird die App-Adresse zu `app.<domain>`: Custom Domain in Cloudflare,
     JavaScript-Quellen im Google-Projekt `https://app.<domain>`.
-  - Der QR-Code zeigt auf `https://app.<domain>/`.
-  - Noch ist nichts online, die Umstellung betrifft also nur die Doku.
-
-**Alternativen:**
-
-- **Website unter `<domain>/`, App unter `<domain>/app/`.** Dafür müsste die App umgebaut werden: Pfade, Service
-  Worker, Manifest, `_routes.json`, rechtliche Seiten und Tests gehen heute alle von `/` aus.
-- **Keine eigene Website, nur eine Startseite in der App.** Besucher laden dann sofort die ganze App, und
-  Suchmaschinen finden wenig.
-
-### 2.2 Stil
-
-**Empfehlung: Editorial,** also wie ein schön gesetztes Buch:
-
-- Creme-Papier und Navy-Tinte
-- eine Serifenschrift für die Überschriften
-- viel Weißraum
-
-Das passt zum Namen „Blatt“ und zum Lesen, und es wirkt hochwertig und ruhig.
-
-**Alternativen:**
-
-- **Dunkel & modern:** eine Tech-Produktseite mit Lichtschein und viel Bewegung. Wirkt dynamisch, aber
-  austauschbarer.
-- **Mischung:** ein Navy-Startbereich wie „Lesen am Abend“, darunter helle Buchseiten.
+  - Der QR-Code zeigt auf `https://app.<domain>/` (`PUBLIC_APP_URL`).
+- **Stil: Dunkel & modern.** Der Besitzer hat aus drei Stilproben gewählt (Editorial, Dunkel & modern, Mischung).
+  Eine Produktseite wie bei Tech-Start-ups: fast schwarzer Grund mit Lichtschein und feinem Raster, fette
+  serifenlose Schrift, Glas-Flächen, schräg gestelltes Handy. Die Farben bleiben die der App (Abschnitt 5).
+- Verworfen: App unter `<domain>/app/` (die App müsste umgebaut werden: Pfade, Service Worker, Manifest,
+  `_routes.json`, rechtliche Seiten und Tests gehen von `/` aus) und eine Startseite in der App (Besucher laden die
+  ganze App, Suchmaschinen finden wenig).
 
 ## 3. Aufbau im Repo
 
-- Ein Ordner `website/` im selben Repo mit eigener `website/vite.config.ts`. Ausgabe nach `dist-website/`, das kommt
-  in die `.gitignore`.
-- Reines HTML und CSS mit wenig TypeScript, ohne React.
-  - Ziel: Lighthouse 100 in allen Kategorien.
-  - Ziel: ohne Bilder unter 150 KB.
-- Neue Befehle:
-  - `npm run dev:website` mit eigenem Port, z. B. 5181; die Ports 5173, 5179, 5180, 4179 und 4180 sind schon belegt
-  - `npm run build:website`
-- `npm run deploy` bekommt in `scripts/deploy.mjs` ein drittes Ziel `website`:
-  - Der Projektname kommt aus `CF_PAGES_PROJECT_WEBSITE` in `.env`.
-  - Die App-Adresse kommt aus `PUBLIC_APP_URL` in `.env.public`. Fehlt sie, lädt der Deploy die Website nicht hoch.
-  - Echte Adressen nie ins Repo, im Repo stehen Platzhalter wie `<domain>` (siehe `CLAUDE.md`).
+Die Website ist ein **Quarto-Projekt** im Ordner `website/`, damit der Besitzer die Texte selbst in Markdown pflegen
+kann (Anleitung: Abschnitt 9). Quarto läuft mit `minimal: true`: kein Bootstrap, keine Quarto-Skripte, das Aussehen
+kommt ganz aus dem eigenen CSS.
+
+| Datei | Inhalt |
+|---|---|
+| `website/index.qmd` | alle Texte und der Aufbau der Seite (Markdown mit `:::`-Blöcken) |
+| `website/assets/style.css` | das Aussehen; jede Block-Klasse aus `index.qmd` hat hier ihre Regeln |
+| `website/assets/site.js` | Demo, Installations-Reiter, aufklappbare Fragen (reines JavaScript, ohne Build) |
+| `website/assets/demo-lib.js` | reine Hilfsfunktionen der Demo (Satz finden, Wort trennen), getestet |
+| `website/prerender.ts` | läuft vor jedem Rendern: schreibt `_variables.yml` und `_generated/` (beide gitignored) |
+| `website/qr.ts`, `website/site.ts` | QR-Code als SVG, Variablen für `index.qmd` |
+| `website/_quarto.yml`, `head.html`, `foot.html` | Quarto-Einstellungen, Kopf- und Fußzeilen des HTML |
+
+- **Befehle:** `npm run dev:website` (`quarto preview`, Port 5181, lädt bei jeder Änderung neu) und
+  `npm run build:website` (`quarto render`) → `dist-website/`. Beide wechseln erst in den Ordner `website/`: Aus dem
+  Repo-Ordner heraus liest Quarto `.env.example` und bricht ab, weil die Variablen dort leer sind.
+- **Was der Build einfüllt** (`prerender.ts`): `{{< var app_url >}}` und `app_host` aus `PUBLIC_APP_URL` in
+  `.env.public` (fehlt sie, zeigt alles auf den Dev-Server der öffentlichen App, `http://localhost:5180/`),
+  `dict_entries` aus `public/dict/en-de/index.json`, `source_url` aus `SOURCE_URL` oder dem Git-Remote. Dazu kommen nach
+  `_generated/`: QR-Code, App-Symbol, die zwei App-Screenshots aus `public/screenshots/` und die Schrift Inter
+  (latin und latin-ext) aus `@fontsource-variable/inter`.
+- **Echte Adressen nie ins Repo:** `index.qmd` enthält nur Variablen, `tests/website.test.ts` prüft das.
+- **Gewicht** (ungepackt): HTML 14 KB, CSS 22 KB, JavaScript 9 KB, Schrift 48 KB (latin), Symbol 13 KB, QR-Code
+  23 KB. Ohne die zwei Screenshots also deutlich unter 150 KB. `npm run build:website` leert `dist-website/` vorher,
+  denn Quarto räumt den Ausgabeordner nicht selbst auf.
+- **Noch offen:** `npm run deploy` bekommt in `scripts/deploy.mjs` ein drittes Ziel `website` (Projektname aus
+  `CF_PAGES_PROJECT_WEBSITE`, ohne `PUBLIC_APP_URL` kein Upload; Quarto muss installiert sein).
 - Die Arbeit läuft auf dem Branch `oeffentliche-version`, weil die Website `server/pages.ts` und
   `scripts/deploy.mjs` von dort braucht. Es gelten dieselben Regeln: ein Commit pro Schritt mit Doku, kein Push und
   kein Deploy ohne ausdrückliches Wort des Besitzers.
@@ -122,43 +115,43 @@ Das passt zum Namen „Blatt“ und zum Lesen, und es wirkt hochwertig und ruhig
 - keine erfundenen Bewertungen, Nutzerzahlen oder Funktionen
 - jede Aussage muss die App heute schon erfüllen
 
-## 5. Gestaltung (für Editorial)
+## 5. Gestaltung (Dunkel & modern)
 
-- **Farben** wie in `src/styles.css`:
+- **Farben** aus `src/styles.css`, in `website/src/style.css` als Variablen:
 
-  | Farbe | Wert |
-  |---|---|
-  | Navy | `#141f2d` |
-  | Creme | `#e6dfca` |
-  | Papier | `#f4efe3` |
-  | Markierungsgelb | `#f3d97a` |
+  | Farbe | Wert | Einsatz |
+  |---|---|---|
+  | Grund | `#070b11` | Seite |
+  | Navy | `#141f2d` | Datenschutz-Band, Text auf Creme |
+  | Creme | `#e6dfca` | Schrift, Hauptknopf |
+  | Papier | `#f4efe3` | Buchseite der Demo, QR-Code |
+  | Markierungsgelb | `#f3d97a` | Überschriften-Kicker, markiertes Wort, Fokusrahmen |
+  | Blau `rgb(54 92 158)` | | Lichtschein |
 
-  Hell und dunkel über `prefers-color-scheme`.
-- **Schrift:**
-  - Überschriften in einer Serifenschrift mit Charakter, Vorschlag Fraunces oder Newsreader (beide SIL OFL)
-  - Fließtext in der Systemschrift oder Inter
-  - alles selbst gehostet über `@fontsource-variable/*`, ohne Verbindung zu Google Fonts (DSGVO)
+  Nur dunkel (`color-scheme: dark`), kein heller Modus: Der Stil lebt vom dunklen Grund.
+- **Schrift:** Inter (SIL OFL) als variable Schrift, selbst gehostet über `@fontsource-variable/inter`, ohne
+  Verbindung zu Google Fonts (DSGVO). Die Buchseite der Demo nutzt eine Systemserife wie die App.
 - **Gestaltungselemente:**
-  - eine Initiale
-  - eine feine Papierkörnung
-  - das Muster aus `/brand/pattern.svg`
-  - Wörter mit gelber Markierung wie in der App
-  - ein Handy-Rahmen aus CSS, ohne Abbildungen echter Herstellergeräte
-- **Bewegung:** Animationen beim Scrollen (CSS scroll-driven animations) nur als Zugabe. Ohne Unterstützung bleibt
-  alles sichtbar, `prefers-reduced-motion` schaltet sie ab.
+  - Lichtschein und Raster hinter dem oberen Teil (`.backdrop`)
+  - schwebende Glas-Leiste oben (`backdrop-filter`), Glas-Kacheln mit feinem Rand
+  - Überschrift mit Farbverlauf von Creme nach Blaugrau
+  - ein Handy-Rahmen aus CSS, ohne Abbildungen echter Herstellergeräte, im Startbereich leicht schräg
+- **Bewegung:** Kacheln und Abschnitte gleiten beim Scrollen herein (CSS scroll-driven animations, nur als Zugabe).
+  Ohne Unterstützung bleibt alles sichtbar, `prefers-reduced-motion` schaltet alle Bewegungen ab. Achtung:
+  Ganzseiten-Screenshots von Playwright zeigen die Elemente unsichtbar, dafür `reducedMotion: 'reduce'` setzen.
 - **Barrierefreiheit:**
   - Kontrast nach WCAG AA
-  - alles per Tastatur bedienbar, auch die Demo
-  - sichtbarer Fokus
+  - alles per Tastatur bedienbar: Demo-Wörter sind Knöpfe, Escape schließt die Karte, Reiter nach dem
+    WAI-ARIA-Muster (Pfeiltasten, Pos1/Ende)
+  - sichtbarer Fokus (gelber Rahmen), „Zum Inhalt“-Link
   - Alt-Texte
 
 ## 6. Technik
 
-- **QR-Code:**
-  - Er entsteht beim Build als SVG, mit npm `uqr` oder `qrcode` (beide MIT).
-  - Fehlerkorrektur H, das Emblem in der Mitte, Navy auf Creme.
-  - Ein E2E-Test macht einen Screenshot des Codes und dekodiert ihn mit jsQR (Apache-2.0). Das Ergebnis muss genau
-    `PUBLIC_APP_URL` sein.
+- **QR-Code** (fertig): `website/qr.ts` mit npm `qrcode` (MIT), Fehlerkorrektur H, das App-Emblem in der Mitte (deckt
+  rund 7 % der Felder ab, H verkraftet 30 %), Navy auf Creme, runde Felder. Geprüft: Screenshot der gerenderten
+  Seite, mit jsQR dekodiert, Ergebnis genau `PUBLIC_APP_URL`. Der E2E-Test dafür kommt mit Schritt 6.
+
 - **Bilder:**
   - `scripts/screenshots` bekommt mehr Szenen: Bibliothek, Nachschlagen, Quiz, Dunkelmodus. Ausgabe nach
     `website/public/shots/`.
@@ -178,24 +171,58 @@ Das passt zum Namen „Blatt“ und zum Lesen, und es wirkt hochwertig und ruhig
 
 ## 7. Reihenfolge (je ein Commit mit Doku)
 
-1. **Entwurf:**
-   - Gerüst, Startbereich und Demo in zwei Varianten
-   - Screenshots mit 390 und 1440 px Breite, je hell und dunkel
-   - Der Besitzer wählt eine Variante, bevor der Rest gebaut wird. Ansehen geht lokal mit `npm run dev:website`.
-2. Die restlichen Abschnitte und die Texte.
-3. QR-Code, Screenshots und das Vorschaubild zum Teilen.
-4. Rechtliche Seiten, `_headers` und die Dateien für Suchmaschinen.
-5. Das Deploy-Ziel `website` in `scripts/deploy.mjs`, mit Prüfungen.
-6. **Tests:**
-   - E2E: QR-Code dekodierbar, alle Links erreichbar, Handy- und Computer-Ansicht, keine Anfragen an fremde Server,
-     bei 400 px kein Querscrollen
-   - Unit-Tests für die Build-Teile
-7. **Doku:** README, `docs/veroeffentlichen.md` (Adresse, drittes Cloudflare-Projekt), `docs/architektur.md`,
-   `CLAUDE.md`, `docs/stand.md`, `.env.example`.
+1. [x] **Entwurf:** drei Stilproben als Screenshots, der Besitzer hat „Dunkel & modern“ gewählt (11.12.2026).
+2. [x] **Die ganze Seite** mit allen Abschnitten, Texten und der Demo, als Quarto-Projekt. QR-Code beim Build.
+   Geprüft: Unit (`tests/website.test.ts`: Adresse, Variablen, QR-Code, Demo-Wörter), Screenshots mit 390 und
+   1440 px, Demo per Klick (Wort → Karte → Speichern → Aufdecken), kein Querscrollen bei 390 px, keine Fehler in der
+   Konsole, QR-Code der gerenderten Seite dekodiert.
+3. [ ] Mehr Screenshots aus der App (`scripts/screenshots`: Bibliothek, Quiz, Dunkelmodus) und das Vorschaubild zum
+   Teilen.
+4. [ ] Rechtliche Seiten, `_headers` und die Dateien für Suchmaschinen. Achtung CSP: Quarto schreibt einen kleinen
+   `<style>`-Block in den Kopf, also `style-src` mit dessen Hash oder `'unsafe-inline'`.
+5. [ ] Das Deploy-Ziel `website` in `scripts/deploy.mjs`, mit Prüfungen.
+6. [ ] **E2E-Tests:** QR-Code dekodierbar, alle Links erreichbar, Handy- und Computer-Ansicht, keine Anfragen an
+   fremde Server, bei 400 px kein Querscrollen, Demo und Reiter per Tastatur.
+7. [ ] **Doku:** `docs/veroeffentlichen.md` (Adresse `app.<domain>`, drittes Cloudflare-Projekt, Nameserver von OVH
+   auf Cloudflare).
 
 ## 8. Was der Besitzer vorher erledigen muss
 
-- **Für den Entwurf (Schritt 1) nichts:** Er läuft lokal ohne Domain.
+- **Zum Ansehen und Pflegen nichts:** `npm run dev:website` läuft lokal ohne Domain.
+- **Erledigt:** Domain gemietet (11.12.2026), Nameserver noch beim Anbieter.
 - **Vor dem Hochladen:**
   - die Punkte aus `docs/veroeffentlichen.md`, Abschnitte 3 und 7: Domain, Cloudflare, Impressum, Google-Projekt
   - zusätzlich ein drittes Cloudflare-Projekt für die Website mit der Custom Domain `<domain>`
+
+
+## 9. Pflegen (für den Besitzer)
+
+Alle Texte stehen in `website/index.qmd`. Ansehen beim Bearbeiten:
+
+```bash
+npm run dev:website      # öffnet http://localhost:5181, lädt nach jedem Speichern neu
+```
+
+- **Blöcke:** `::: {.klasse}` … `:::` umschließt einen Abschnitt, die Klasse bestimmt das Aussehen. Ein einzelnes
+  Wort reicht auch: `::: hint`. Die Blöcke dürfen ineinander stehen, jeder braucht sein schließendes `:::`.
+- **Abschnitt:** `::: {#anker .part}`, darin `## Überschrift {eyebrow="Kleine Zeile darüber"}` und darunter
+  optional ein Einleitungsabsatz. Der `#anker` ist das Ziel der Links in der Kopfzeile (`[Fragen](#fragen)`).
+- **Knopf:** `[Text](ziel){.btn .btn-cream}` (hell) oder `{.btn .btn-ghost}` (umrandet).
+- **App-Adresse:** immer `{{< var app_url >}}` (Link) bzw. `{{< var app_host >}}` (lesbar), nie die echte
+  Adresse hineinschreiben. Weitere: `{{< var dict_entries >}}`, `{{< var source_url >}}`.
+- **Funktions-Kachel:** `::: {.tile icon="book"}` mit `### Titel` und einem Absatz. Symbole: `book`, `translate`,
+  `lines`, `pen`, `spark`, `offline`, `moon`. Ein neues Symbol braucht eine Zeile in `assets/style.css`
+  (`.tile[data-icon="name"]`, ein SVG-Pfad mit 24×24).
+- **Schritt, Datenschutz-Versprechen:** `::: step` bzw. `::: promise` mit `### Titel` und Text. Die Nummern der
+  Schritte zählt das CSS.
+- **Frage:** im Block `::: faq` eine Überschrift `### Frage?` und darunter die Antwort. Das Aufklappen macht
+  `assets/site.js`.
+- **Installations-Reiter:** `::: {.tab label="Android" device="android"}` mit einer nummerierten Liste. `device`
+  (`android`, `desktop`, `ios`) wählt den Reiter für das Gerät des Besuchers vor.
+- **Demo-Wort:** `[fortune]{.w pos="Nomen" de="Vermögen" senses="Glück; Vermögen, Reichtum; Schicksal"}`. Den
+  Satz findet die Seite selbst. Bedeutungen von Hand schreiben, nie aus dem Ding-Wörterbuch kopieren (GPL).
+- **Nicht als Klassen verwenden:** `section` (Pandoc verschluckt sie), `aside` und `column-margin` (Quarto macht
+  daraus Randnotizen). Neue Klassen brauchen Regeln in `assets/style.css`.
+- **Ehrlichkeit:** Jede Aussage muss die App heute schon erfüllen.
+- Vor dem Commit: `npm test` (prüft u. a. die Variablen und die Demo-Wörter) und ein Blick auf `npm run dev:website`
+  am Handy-Format (Chrome-Entwicklertools, 390 px).
