@@ -78,19 +78,24 @@ function devServerApi(env: TranslateEnv & AuthEnv): Plugin {
 // scripts embedded in EPUBs from running (see foliate-js README, "Security").
 // Only in production: the Vite dev server needs inline scripts for hot reload.
 // Google: login script (Identity Services) and the Drive REST API (src/drive/);
-// Gemini API for the optional live AI (src/enrich/gemini.ts).
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client",
-  "style-src 'self' 'unsafe-inline' blob:",
-  "img-src 'self' blob: data:",
-  "font-src 'self' blob: data:",
-  "connect-src 'self' blob: data: https://www.googleapis.com https://accounts.google.com/gsi/ https://generativelanguage.googleapis.com",
-  "frame-src 'self' blob: https://accounts.google.com/gsi/",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-].join('; ')
+// Gemini API for the optional live AI (src/enrich/gemini.ts). The public edition also loads
+// Google's file picker (src/drive/picker.ts): its loader and scripts from apis.google.com, the
+// picker itself is a frame from docs.google.com.
+const cspFor = (edition: Edition) => {
+  const picker = edition === 'public'
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client${picker ? ' https://apis.google.com' : ''}`,
+    "style-src 'self' 'unsafe-inline' blob:",
+    "img-src 'self' blob: data:",
+    "font-src 'self' blob: data:",
+    "connect-src 'self' blob: data: https://www.googleapis.com https://accounts.google.com/gsi/ https://generativelanguage.googleapis.com",
+    `frame-src 'self' blob: https://accounts.google.com/gsi/${picker ? ' https://docs.google.com' : ''}`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+  ].join('; ')
+}
 
 // Cloudflare Pages files that differ per edition (server/pagesConfig.ts), written into the build output.
 const pagesFilesPlugin = (edition: Edition): Plugin => ({
@@ -182,11 +187,11 @@ function legalPagesPlugin(edition: Edition, env: Record<string, string>, outDir:
   }
 }
 
-const cspPlugin = (): Plugin => ({
+const cspPlugin = (edition: Edition): Plugin => ({
   name: 'csp-meta',
   apply: 'build',
   transformIndexHtml: () => [
-    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' },
+    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: cspFor(edition) }, injectTo: 'head-prepend' },
   ],
 })
 
@@ -202,7 +207,14 @@ export default defineConfig(({ mode }) => {
       // The public edition has its own Google Cloud project (only the scope drive.file, see
       // docs/veroeffentlichen.md). Its IDs live under VITE_PUBLIC_*, so the private client ID from .env
       // never ends up in the public build; the app itself only reads VITE_GOOGLE_CLIENT_ID.
-      ...(isPublic ? { 'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? '') } : {}),
+      // The picker (src/drive/picker.ts) also needs the project's API key and number.
+      ...(isPublic
+        ? {
+            'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? ''),
+            'import.meta.env.VITE_GOOGLE_API_KEY': JSON.stringify(env.VITE_PUBLIC_GOOGLE_API_KEY ?? ''),
+            'import.meta.env.VITE_GOOGLE_APP_ID': JSON.stringify(env.VITE_PUBLIC_GOOGLE_APP_ID ?? ''),
+          }
+        : {}),
     },
     // two editions side by side: `vite preview --mode public` serves dist-public
     build: { outDir },
@@ -222,7 +234,7 @@ export default defineConfig(({ mode }) => {
               LOGIN_ATTEMPTS: memoryAttemptStore(),
             },
       ),
-      cspPlugin(),
+      cspPlugin(edition),
       pagesFilesPlugin(edition),
       legalPagesPlugin(edition, env, outDir),
       VitePWA({

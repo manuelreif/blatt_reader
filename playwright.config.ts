@@ -13,6 +13,8 @@ const port = E2E_WEBSITE ? 4181 : (preview ? 4179 : 5179) + (E2E_PUBLIC ? 1 : 0)
 export const E2E_PASSWORD = 'e2e-password'
 /** shows the Google Drive features in the dev server; the tests replace Google with a stub (e2e/drive.spec.ts) */
 const E2E_GOOGLE_CLIENT_ID = 'e2e-client.apps.googleusercontent.com'
+/** what the public dev server hands Google's picker (src/drive/picker.ts); e2e/public.spec.ts checks it arrives */
+export const E2E_PICKER = { VITE_PUBLIC_GOOGLE_API_KEY: 'e2e-picker-key', VITE_PUBLIC_GOOGLE_APP_ID: '123456789' }
 
 const mode = E2E_PUBLIC ? ' --mode public' : ''
 /** operator details for the legal pages of the public dev server (server/pages.ts); they win over .env.public */
@@ -24,7 +26,7 @@ const serverEnv = (): Record<string, string> => {
   // the preview serves the build as it is: Drive tests only run if that build had a client ID
   if (preview) return E2E_PUBLIC ? {} : { APP_PASSWORD: E2E_PASSWORD }
   return E2E_PUBLIC
-    ? { VITE_PUBLIC_GOOGLE_CLIENT_ID: process.env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? E2E_GOOGLE_CLIENT_ID, ...E2E_IMPRINT }
+    ? { VITE_PUBLIC_GOOGLE_CLIENT_ID: process.env.VITE_PUBLIC_GOOGLE_CLIENT_ID ?? E2E_GOOGLE_CLIENT_ID, ...E2E_PICKER, ...E2E_IMPRINT }
     : { VITE_GOOGLE_CLIENT_ID: process.env.VITE_GOOGLE_CLIENT_ID ?? E2E_GOOGLE_CLIENT_ID }
 }
 

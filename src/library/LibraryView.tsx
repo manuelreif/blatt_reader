@@ -6,6 +6,8 @@ import { deleteBook, quizBooks, type QuizBook } from '../db/repo'
 import { db, type Book } from '../db/schema'
 import { booksFolders, DriveBar } from '../drive/DriveBar'
 import { useDriveState } from '../drive/driveSync'
+import { pickerConfigured, preloadGis } from '../drive/googleAuth'
+import { importFromDrive, preloadPicker, type PickProgress } from '../drive/picker'
 import { booksBySource } from '../drive/syncBooks'
 import { href, navigate } from '../router'
 import { setSetting, useSettings } from '../settings/settings'
@@ -71,6 +73,29 @@ export function LibraryView() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
+  const picker = pickerConfigured()
+  const [fromDrive, setFromDrive] = useState<PickProgress | null>(null)
+  useEffect(() => {
+    if (!picker) return
+    // loaded before the tap, so Google's login popup and picker open without delay
+    preloadGis()
+    preloadPicker()
+  }, [picker])
+
+  /** "Aus Google Drive": Google's picker, then the picked books are downloaded and imported. */
+  async function pickFromDrive() {
+    setError('')
+    setFromDrive({ done: 0, total: 0 })
+    try {
+      const { books: got, failed, lastError } = await importFromDrive(setFromDrive)
+      if (failed) setError(failed > 1 ? `${failed} Dateien nicht geladen. ${lastError}` : lastError!)
+      else if (got.length === 1) navigate({ name: 'read', bookId: got[0].id })
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setFromDrive(null)
+    }
+  }
 
   async function handleFiles(fileList: FileList | File[]) {
     // copy first: resetting the <input> empties its FileList
@@ -109,6 +134,15 @@ export function LibraryView() {
         <button className="primary" onClick={() => input.current?.click()} disabled={busy}>
           {busy ? 'Importiere …' : '+ Buch öffnen'}
         </button>
+        {picker && (
+          <button onClick={() => void pickFromDrive()} disabled={!!fromDrive} data-testid="drive-pick">
+            {!fromDrive
+              ? 'Aus Google Drive'
+              : fromDrive.total
+                ? `Lade ${Math.min(fromDrive.done + 1, fromDrive.total)} von ${fromDrive.total} …`
+                : 'Google Drive …'}
+          </button>
+        )}
         <input
           ref={input}
           type="file"
@@ -129,7 +163,10 @@ export function LibraryView() {
       {books && books.length === 0 && (
         <div className="empty">
           <Emblem />
-          <p>Noch keine Bücher. Öffne eine EPUB- oder PDF-Datei (oder zieh sie hierher).</p>
+          <p>
+            Noch keine Bücher. Öffne eine EPUB- oder PDF-Datei (oder zieh sie hierher)
+            {picker ? ' oder hol sie aus deinem Google Drive' : ''}.
+          </p>
           <p className="muted">Die Dateien bleiben auf diesem Gerät, im Speicher des Browsers.</p>
           <InstallButton className="primary" />
         </div>

@@ -21,7 +21,7 @@ als zwei getrennte Cloudflare-Projekte laufen:
 | Adresse | `https://<privat>.pages.dev` | `https://app.<domain>` |
 | Zugang | Passwort (`APP_PASSWORD`) | offen |
 | DeepL | Key des Servers, auf Wunsch eigener Key | nur mit eigenem Key pro Gerät |
-| Google Drive | ganze Ordner automatisch abgleichen | Bücher einzeln über Googles Auswahlfenster holen (noch nicht gebaut, bis dahin ohne Drive) |
+| Google Drive | ganze Ordner automatisch abgleichen, Vokabeln zwischen Geräten | Bücher einzeln über Googles Auswahlfenster holen |
 | Einrichtungs-Assistent | nein | beim ersten Start |
 | Suchmaschinen | ausgesperrt (`noindex`) | erlaubt |
 | Build | `npm run build` → `dist/` | `npm run build:public` → `dist-public/` |
@@ -97,12 +97,14 @@ Beim Generalschlüssel ist Google streng, weil eine böse App damit die Dateien 
   mehrere Wochen, jedes Jahr erneut. Der wahrscheinliche Ausgang: „Das geht auch mit dem kleinen Schlüssel und
   unserem Auswahlfenster.“
 
-Darum bekommt die **öffentliche Ausgabe den kleinen Schlüssel** (Stand 12/2026 noch nicht gebaut: Dafür braucht
-es das eigene Google-Projekt aus Abschnitt 3.6 und einen Test am Handy). Man tippt auf „Bücher aus Drive holen“,
-Googles Auswahlfenster zeigt das eigene Drive, man tippt Bücher an, und die App lädt sie herunter und speichert sie auf dem
-Gerät, wie bisher. Neue Bücher in einem Ordner tauchen nicht von selbst auf, man holt sie mit drei Tipps. Der
-Abgleich von Vokabeln und Lernstand zwischen Geräten funktioniert weiter, weil die App diese Datei selbst anlegt.
-Mit dem kleinen Schlüssel gibt es **keine Warnseite und keine 100er-Grenze**.
+Darum bekommt die **öffentliche Ausgabe den kleinen Schlüssel** (gebaut am 12.12.2026, mit dem eigenen
+Google-Projekt aus Abschnitt 3.6). Man tippt in der Bibliothek auf **„Aus Google Drive“**, meldet sich beim ersten
+Mal bei Google an, Googles Auswahlfenster zeigt das eigene Drive, man tippt ein oder mehrere Bücher an, und die App
+lädt sie herunter und speichert sie auf dem Gerät, wie ein Buch vom Gerät. Neue Bücher in einem Ordner tauchen
+nicht von selbst auf, man holt sie mit ein paar Tipps. Mit dem kleinen Schlüssel gibt es **keine Warnseite und
+keine 100er-Grenze**. Einen Abgleich von Vokabeln und Lernstand zwischen Geräten hat die öffentliche Ausgabe noch
+nicht (dort hilft die Sicherung unter Einstellungen → Daten); möglich wäre er auch mit dem kleinen Schlüssel, weil
+die App diese Datei selbst anlegt.
 
 Die öffentliche Ausgabe hat dafür ein **eigenes Google-Cloud-Projekt**. Das private Projekt bleibt, wie es ist,
 und seine 100er-Grenze betrifft nur dich.
@@ -274,7 +276,9 @@ Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit
 2. **APIs einschalten:** **APIs und Dienste → Bibliothek**: „Google Drive API“ und „Google Picker API“ jeweils
    öffnen und **Aktivieren**.
 3. **Zustimmungsfenster** (**Google Auth Platform**, früher „OAuth-Zustimmungsbildschirm“):
-   - **Branding:** App-Name „Blatt-Reader“, Support-E-Mail (die Adresse aus dem Impressum), Startseite
+   - **Branding:** App-Name „Blatt-Reader“, Support-E-Mail (Google erlaubt nur das eigene Google-Konto
+     oder eine selbst verwaltete Google-Gruppe; eine Gruppe `…@googlegroups.com`, an die alle schreiben dürfen, hält die
+     private Adresse aus dem Zustimmungsfenster heraus), Startseite
      `https://<domain>/` (die Website), Datenschutzerklärung `https://app.<domain>/datenschutz`, autorisierte
      Domain `<domain>` (gilt auch für `app.<domain>`).
      Ein Logo ist optional; mit Logo prüft Google die Marke, das dauert ein paar Tage.
@@ -288,11 +292,13 @@ Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit
 5. **Schlüssel für das Auswahlfenster:** **APIs und Dienste → Anmeldedaten → Anmeldedaten erstellen →
    API-Schlüssel**. Danach einschränken: Websites `https://app.<domain>/*` und `http://localhost:5173/*`, APIs nur
    „Google Picker API“. Dazu braucht das Auswahlfenster die **Projektnummer** (Startseite des Projekts bzw.
-   **IAM und Verwaltung → Einstellungen**). Beides kommt ebenfalls in `.env.public`; die Variablennamen legt
-   Schritt 7 fest und trägt sie in `.env.example` ein. Der API-Schlüssel ist kein Geheimnis (er steht im
-   JavaScript), die Einschränkungen schützen ihn.
+   **IAM und Verwaltung → Einstellungen**). Beides kommt ebenfalls in `.env.public`:
+   `VITE_PUBLIC_GOOGLE_API_KEY=…` und `VITE_PUBLIC_GOOGLE_APP_ID=<Projektnummer>`. Der API-Schlüssel ist kein
+   Geheimnis (er steht im JavaScript), die Einschränkungen schützen ihn. Fehlt einer der drei Werte, zeigt die
+   öffentliche Ausgabe kein Drive.
 6. **Domain bestätigen:** [Google Search Console](https://search.google.com/search-console) → Property vom Typ
-   **Domain** → `<domain>` → den angezeigten TXT-Eintrag bei Cloudflare unter **DNS** anlegen → **Bestätigen**.
+   **Domain** → `<domain>` → bei „Anleitung für“ **Alle DNS-Anbieter** wählen (die Cloudflare-Variante will Zugriff
+   aufs Cloudflare-Konto) → den angezeigten TXT-Eintrag bei Cloudflare unter **DNS** anlegen → **Bestätigen**.
    Google verlangt das, sobald es Name und Startseite im Zustimmungsfenster prüft.
 7. **Veröffentlichen:** **Zielgruppe → App veröffentlichen** („In Produktion“). Mit `drive.file` als einzigem Scope
    braucht es keine Sicherheitsprüfung; ohne Veröffentlichung dürften nur eingetragene Testnutzer Drive verbinden.
@@ -335,8 +341,8 @@ sonst erklärt die App den Weg über das Browsermenü.
 
 Die Google-Client-ID der öffentlichen Ausgabe heißt in `.env`/`.env.public` `VITE_PUBLIC_GOOGLE_CLIENT_ID`.
 `vite.config.ts` setzt sie im öffentlichen Build an die Stelle von `VITE_GOOGLE_CLIENT_ID`, so landet die
-private Client-ID nie im öffentlichen Build. Bis das Auswahlfenster gebaut ist, bleibt Drive in der
-öffentlichen Ausgabe ausgeblendet.
+private Client-ID nie im öffentlichen Build. Ebenso werden `VITE_PUBLIC_GOOGLE_API_KEY` und
+`VITE_PUBLIC_GOOGLE_APP_ID` zu den Werten, die das Auswahlfenster liest.
 
 ## 5. Hochladen im Alltag
 

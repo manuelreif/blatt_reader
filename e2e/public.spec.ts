@@ -1,8 +1,9 @@
 // The public edition (src/edition.ts): `E2E_EDITION=public npm run e2e`, against the production build
 // with `npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e`. The private edition's
 // tests (password gate, folder sync …) are in app.spec.ts.
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { E2E_IMPRINT } from '../playwright.config'
+import { E2E_IMPRINT, E2E_PICKER } from '../playwright.config'
 import { bookFrame, clickWord, fixture } from './helpers'
 
 /** A fresh device starts in the setup assistant; most tests skip it. */
@@ -115,11 +116,105 @@ test('the DeepL proxy never uses a server key: without an own key it asks for on
   expect(((await res.json()) as { error: string }).error).toContain('eigenen DeepL-Key')
 })
 
-test('Google Drive stays hidden until the picker mode exists', async ({ page }) => {
-  await skipSetup(page)
-  await page.goto('/#/settings')
-  await expect(page.getByRole('heading', { name: 'Google Drive' })).toBeVisible()
-  await expect(page.getByText('Mit Google verbinden')).toHaveCount(0)
+/**
+ * Google replaced by stubs: the login hands out a token, the picker "picks" what `window.__pick` says and
+ * records how it was built in `window.__picker`. Both merge into window.google like the real scripts.
+ */
+const GIS_STUB = `window.google = Object.assign(window.google || {}, { accounts: { oauth2: {
+  initTokenClient: cfg => ({ requestAccessToken: () => { window.__scopes = cfg.scope; setTimeout(() => cfg.callback({ access_token: 'e2e-token', expires_in: 3599, scope: cfg.scope }), 50) } }),
+  hasGrantedAllScopes: () => true,
+  revoke: (_token, done) => { window.__revoked = true; done && done() },
+} } })`
+const GAPI_STUB = `window.gapi = { load: (name, cfg) => {
+  const rec = window.__picker = { features: [] }
+  class DocsView { setMimeTypes(t) { rec.mimeTypes = t; return this } setIncludeFolders() { return this } setSelectFolderEnabled() { return this } setMode(m) { rec.mode = m; return this } }
+  class PickerBuilder {
+    addView() { return this } enableFeature(f) { rec.features.push(f); return this }
+    setOAuthToken(t) { rec.token = t; return this } setDeveloperKey(k) { rec.key = k; return this } setAppId(id) { rec.appId = id; return this }
+    setLocale() { return this } setTitle() { return this } setOrigin() { return this } setCallback(cb) { this.cb = cb; return this }
+    build() { const cb = this.cb; return { setVisible: () => { setTimeout(() => cb({ action: 'loaded' }), 10); setTimeout(() => cb(window.__pick || { action: 'cancel' }), 50) } } }
+  }
+  window.google = Object.assign(window.google || {}, { picker: {
+    DocsView, PickerBuilder, ViewId: { DOCS: 'all' }, DocsViewMode: { LIST: 'list' }, Feature: { MULTISELECT_ENABLED: 'multiselectEnabled' },
+    Action: { PICKED: 'picked', CANCEL: 'cancel' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' },
+    Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType', SIZE_BYTES: 'sizeBytes' },
+  } })
+  setTimeout(cfg.callback, 10)
+} }`
+
+test.describe('Google Drive through the picker (Google replaced by stubs)', () => {
+  // page.route does not see requests that a service worker makes
+  test.use({ serviceWorkers: 'block' })
+
+  test('picked books land in the library; only drive.file is asked for; sign-out in the settings', async ({ page }) => {
+    const epub = readFileSync(fixture('sample.epub'))
+    const downloads: string[] = []
+    await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: GIS_STUB }))
+    await page.route('https://apis.google.com/js/api.js', route => route.fulfill({ contentType: 'text/javascript', body: GAPI_STUB }))
+    await page.route('https://www.googleapis.com/**', async route => {
+      const req = route.request()
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      downloads.push(`${new URL(req.url()).pathname} ${(await req.allHeaders())['authorization']}`)
+      if (req.url().includes('/files/book1?alt=media')) return route.fulfill({ headers: cors, contentType: 'application/epub+zip', body: epub })
+      return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: '{"error":{"message":"not found"}}' })
+    })
+    await skipSetup(page)
+
+    const button = page.getByTestId('drive-pick')
+    // the preview serves the build as it is: only with the picker IDs from .env.public
+    test.skip(!!process.env.E2E_PREVIEW && (await button.count()) === 0, 'built without VITE_PUBLIC_GOOGLE_*')
+    await expect(button).toHaveText('Aus Google Drive')
+    // closed without picking: nothing happens
+    await button.click()
+    await expect(button).toHaveText('Aus Google Drive')
+    await expect(page.locator('.book')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { __scopes: string }).__scopes)).toBe('https://www.googleapis.com/auth/drive.file')
+    const picker = await page.evaluate(() => (window as unknown as { __picker: Record<string, unknown> }).__picker)
+    expect(picker).toMatchObject(
+      process.env.E2E_PREVIEW
+        ? { token: 'e2e-token', key: expect.stringMatching(/.+/), appId: expect.stringMatching(/^\d+$/) }
+        : { token: 'e2e-token', key: E2E_PICKER.VITE_PUBLIC_GOOGLE_API_KEY, appId: E2E_PICKER.VITE_PUBLIC_GOOGLE_APP_ID },
+    )
+    expect(picker.features).toContain('multiselectEnabled')
+    expect(picker.mimeTypes).toContain('application/epub+zip')
+
+    // one book picked: downloaded with the token, imported, opened
+    await page.evaluate(() => {
+      ;(window as unknown as { __pick: unknown }).__pick = {
+        action: 'picked',
+        docs: [{ id: 'book1', name: 'The Test Book.epub', mimeType: 'application/epub+zip', sizeBytes: 1000 }],
+      }
+    })
+    await button.click()
+    await expect(page).toHaveURL(/#\/read\//)
+    expect(downloads).toEqual(['/drive/v3/files/book1 Bearer e2e-token'])
+    await page.goto('/')
+    await expect(page.locator('.book')).toHaveCount(1)
+
+    // two picked, one of them gone at Google: the other still arrives, with a message
+    await page.evaluate(() => {
+      ;(window as unknown as { __pick: unknown }).__pick = {
+        action: 'picked',
+        docs: [
+          { id: 'gone', name: 'Gone.epub', mimeType: 'application/epub+zip' },
+          { id: 'book1', name: 'The Test Book.epub', mimeType: 'application/epub+zip' },
+        ],
+      }
+    })
+    await page.getByTestId('drive-pick').click()
+    await expect(page.locator('.library .error')).toContainText('Gone.epub')
+    // the same file again: still one book
+    await expect(page.locator('.book')).toHaveCount(1)
+
+    await page.goto('/#/settings')
+    const section = page.getByTestId('drive-settings')
+    await expect(section).toContainText('Googles Auswahlfenster')
+    await expect(page.getByText('Mit Google verbinden')).toHaveCount(0)
+    await section.getByRole('button', { name: 'Google-Zugriff auf diesem Gerät beenden' }).click()
+    await expect(section.getByRole('button')).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { __revoked?: boolean }).__revoked)).toBe(true)
+  })
 })
 
 test('without an own DeepL key the popups offer to enter one; with a key DeepL works', async ({ page }) => {

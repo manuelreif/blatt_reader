@@ -5,7 +5,7 @@ EPUB/PDF-Reader als PWA zum Englischlernen (bis 22.11.2026 „Vokabel-Reader“)
 durch Claude per Copy-Paste.
 
 **Zwei Ausgaben aus einem Code** (`src/edition.ts`): `private` (Besitzer: Passwort, Server-DeepL-Key,
-Drive-Ordnerabgleich) und `public` (alle, eigene Domain: eigene Keys pro Gerät, Drive später nur per Google Picker, bis dahin ausgeblendet).
+Drive-Ordnerabgleich) und `public` (alle, eigene Domain: eigene Keys pro Gerät, Drive nur einzeln über Googles Auswahlfenster, `src/drive/picker.ts`).
 `npm run deploy` baut und lädt beide hoch, dazu die Website (`<domain>`, die öffentliche App liegt unter `app.<domain>`).
 Anleitung und Begründungen: `docs/veroeffentlichen.md`.
 
@@ -70,7 +70,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Rechtliche Seiten | `server/pages.ts` (Datenschutz, Impressum, Lizenzen), `server/licenses.ts`, `server/pageShell.ts`, `public/licenses/`, `src/legal/LegalLinks.tsx` |
 | Claude-Anreicherung | `src/enrich/` (`templates.ts`, `importResponse.ts`, `apply.ts`), optional Gemini `gemini.ts` |
 | Sicherung/Merge | `src/vocab/export.ts` (`backupJson`, `mergeBackup`) |
-| Google Drive | `src/drive/` (`googleAuth.ts`, `driveApi.ts`, `driveSync.ts`, `syncBooks.ts`, `syncVocab.ts`) |
+| Google Drive | `src/drive/` (`googleAuth.ts`, `driveApi.ts`, `driveSync.ts`, `syncBooks.ts`, `syncVocab.ts`; öffentlich `picker.ts`) |
 | Quiz | `src/quiz/scheduler.ts` (ts-fsrs), `QuizView.tsx` (Weiche Karten/Kacheln), `TileQuiz.tsx` + `tiles.ts`, `QuizParts.tsx` |
 | Einstellungen | `src/settings/settings.ts` (`db.settings`) |
 | Einrichtung, Key-Hilfen | `src/onboarding/` (`Onboarding.tsx` öffentlich beim ersten Start, `KeyHelp.tsx` auch in den Einstellungen) |

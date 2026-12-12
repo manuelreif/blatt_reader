@@ -200,6 +200,16 @@ ${contact(info.imprint)}
   <h2>Live-KI (Google Gemini, optional)</h2>
   <p>Nur wenn du einen eigenen Gemini-Key einträgst und Wörter mit Gemini anreicherst: Die ausgewählten Wörter samt Satz und Buchtitel gehen direkt von deinem Browser an Google, ohne Server dieser App dazwischen. ${GEMINI_DATA} Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
+  <h2>Google Drive (optional)</h2>
+  <p>Nur wenn du in der Bibliothek „Aus Google Drive“ wählst:</p>
+  <ul>
+    <li>Du meldest dich in einem Fenster von Google an und wählst in Googles Auswahlfenster die Bücher aus. Die App bekommt nur Zugriff auf genau diese Dateien (Berechtigung „drive.file“); den Rest deines Drive sieht sie nicht.</li>
+    <li>Sie lädt die gewählten Dateien direkt von Google auf dein Gerät und speichert sie dort wie ein Buch, das du vom Gerät öffnest.</li>
+    <li>Der Zugriff läuft direkt zwischen deinem Browser und Google. Kein Server dieser App sieht deine Drive-Daten oder dein Google-Token. Das Token gilt etwa eine Stunde und liegt nur auf deinem Gerät; in den Einstellungen unter „Google Drive“ kannst du es vorher widerrufen.</li>
+    <li>Daten aus Google werden nur dafür verwendet, nicht weitergegeben und nicht für Werbung genutzt. Die Nutzung hält sich an die Google API Services User Data Policy, einschließlich der Regeln zur eingeschränkten Nutzung (Limited Use).</li>
+  </ul>
+  <p>Bei Google gelten dessen Datenschutzbestimmungen (Google Ireland Limited). Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
+
   <h2>Anreichern per Copy-Paste</h2>
   <p>Kopierst du die Anfrage der App in einen Chat-Dienst wie claude.ai oder ChatGPT, tust du das selbst; dort gelten die Bedingungen dieses Dienstes. Die App überträgt dabei nichts.</p>
 

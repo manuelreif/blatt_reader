@@ -3,12 +3,21 @@
 // needs a user gesture (it opens a popup), so background syncs only run while the
 // last token is still valid (see driveSync.ts).
 
-import { features } from '../edition'
+import { features, type DriveMode } from '../edition'
 
 export const GIS_URL = 'https://accounts.google.com/gsi/client'
 
-/** read the books folder, write only files the app created itself (no permission to delete anything) */
-export const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file']
+const READONLY = 'https://www.googleapis.com/auth/drive.readonly'
+const FILE = 'https://www.googleapis.com/auth/drive.file'
+
+/**
+ * folders (private): read the books folders, write only files the app created itself (no permission to
+ * delete anything). picker (public): only the files the user picks in Google's picker and the app's own
+ * files; Google limits drive.readonly to 100 users without a review, drive.file has no such limit.
+ */
+export const scopesFor = (mode: DriveMode): string[] => (mode === 'picker' ? [FILE] : [READONLY, FILE])
+
+export const DRIVE_SCOPES = scopesFor(features.driveMode)
 
 const TOKEN_KEY = 'vr_google_token'
 /** a token with less time left is not used for a sync that may take a while */
@@ -39,7 +48,8 @@ interface GoogleOAuth2 {
 
 declare global {
   interface Window {
-    google?: { accounts?: { oauth2?: GoogleOAuth2 } }
+    // picker: Google's file picker (src/drive/picker.ts), typed there
+    google?: { accounts?: { oauth2?: GoogleOAuth2 }; picker?: unknown }
   }
 }
 
@@ -47,12 +57,20 @@ export class DriveAuthError extends Error {}
 
 export const googleClientId = (): string => (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim()
 
+/** API key for Google's picker; restricted at Google to the Picker API and the app's address, so no secret */
+export const googleApiKey = (): string => (import.meta.env.VITE_GOOGLE_API_KEY ?? '').trim()
+/** the Google Cloud project number; the picker needs it to give the app access to the picked files */
+export const googleAppId = (): string => (import.meta.env.VITE_GOOGLE_APP_ID ?? '').trim()
+
 /**
- * false: the build has no VITE_GOOGLE_CLIENT_ID, the Drive features stay hidden. The public edition
- * (src/edition.ts) keeps them hidden until its picker mode exists: the folder sync needs drive.readonly,
- * which Google limits to 100 users without a review.
+ * The folder sync of the private edition (src/edition.ts). false: the build has no VITE_GOOGLE_CLIENT_ID,
+ * the Drive features stay hidden.
  */
 export const driveConfigured = (): boolean => !!googleClientId() && features.driveMode === 'folders'
+
+/** The picker of the public edition: needs the client ID, the API key and the project number. */
+export const pickerConfigured = (): boolean =>
+  features.driveMode === 'picker' && !!googleClientId() && !!googleApiKey() && !!googleAppId()
 
 interface StoredToken {
   accessToken: string
@@ -102,7 +120,7 @@ function loadGis(): Promise<GoogleOAuth2> {
 }
 
 export function preloadGis() {
-  if (driveConfigured()) void loadGis().catch(() => {})
+  if (driveConfigured() || pickerConfigured()) void loadGis().catch(() => {})
 }
 
 const POPUP_ERRORS: Record<string, string> = {
@@ -125,7 +143,13 @@ export async function requestToken(): Promise<string> {
         if (response.error || !response.access_token)
           return reject(new DriveAuthError(`Google-Anmeldung fehlgeschlagen${response.error ? ` (${response.error})` : ''}`))
         if (!oauth2.hasGrantedAllScopes(response, ...DRIVE_SCOPES))
-          return reject(new DriveAuthError('Bitte beide Google-Drive-Berechtigungen erlauben (Lesen und eigene Dateien)'))
+          return reject(
+            new DriveAuthError(
+              DRIVE_SCOPES.length > 1
+                ? 'Bitte beide Google-Drive-Berechtigungen erlauben (Lesen und eigene Dateien)'
+                : 'Bitte den Zugriff auf Google Drive erlauben',
+            ),
+          )
         const expiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000
         try {
           localStorage.setItem(TOKEN_KEY, JSON.stringify({ accessToken: response.access_token, expiresAt } satisfies StoredToken))

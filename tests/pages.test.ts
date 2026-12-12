@@ -69,6 +69,8 @@ describe('legal pages', () => {
     const html = privacyPage(info('public'))
     for (const part of ['Cloudflare', 'DeepL SE', 'Gemini', 'claude.ai', 'Art. 6 Abs. 1 lit. f', 'Art. 15 bis 21', 'Cookies setzt die App keine'])
       expect(html).toContain(part)
+    // Google Drive through the picker: only the picked files; Google requires the Limited Use statement
+    for (const part of ['Aus Google Drive', 'drive.file', 'Limited Use', 'widerrufen']) expect(html).toContain(part)
     // no login, no password, no folder sync in the public edition
     expect(html).not.toContain('Passwort')
     expect(html).not.toContain('Drive-Ordnern')

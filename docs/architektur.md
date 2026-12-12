@@ -19,7 +19,7 @@ nach Änderungen hier nachtragen.
   Farben selbst mit; Palette dort mitziehen.
 - **Zwei Ausgaben** (`src/edition.ts`, Anleitung und Begründungen in `docs/veroeffentlichen.md`): `private` (Besitzer,
   Passwort, Server-DeepL-Key, Drive-Ordnerabgleich) und `public` (alle, eigene Domain, eigene Keys pro Gerät,
-  Drive später nur über Googles Picker, bis dahin ausgeblendet). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
+  Drive nur einzeln über Googles Auswahlfenster). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
   build:public`, Ausgabe `dist-public/`); `vite.config.ts` macht aus dem Modus per `define`
   `import.meta.env.VITE_EDITION` (für den Dev-Server geht auch `VITE_EDITION=public`). Der Code fragt nur
   `features` ab (`driveMode`, `serverDeeplKey`, `appTokenField`, `onboarding`, `passwordGate`), nie den Namen der
@@ -306,11 +306,25 @@ nach Änderungen hier nachtragen.
   `bookProgress`), `mergeBackup` (neueres `updatedAt` gewinnt, Karte mit späterem `last_review` gewinnt,
   Kontexte/Reviews vereinigt, Grabstein neuer als `updatedAt` → Wort samt Zeilen weg, `suspended` folgt dem
   Status, Lesefortschritt nach `progressAt`). Auch „Sicherung einspielen“ läuft über `mergeBackup`.
-- **Google Drive** (`src/drive/`, optional, nur mit `VITE_GOOGLE_CLIENT_ID` beim Build; in der öffentlichen Ausgabe
-  vorerst ausgeblendet, `driveConfigured()` verlangt `features.driveMode === 'folders'`):
-  - `googleAuth.ts`: Google Identity Services, Token-Modell, nur im Browser, kein Secret. Scopes
-    `drive.readonly` + `drive.file`. Token ca. 1 h in `localStorage` (`vr_google_token`), ein neues braucht
-    eine Nutzergeste (Popup).
+- **Google Drive** (`src/drive/`, optional, nur mit `VITE_GOOGLE_CLIENT_ID` beim Build). Privat der
+  Ordnerabgleich (`driveConfigured()`, `features.driveMode === 'folders'`), öffentlich Googles Auswahlfenster
+  (`pickerConfigured()`, `'picker'`, braucht dazu `VITE_GOOGLE_API_KEY` und `VITE_GOOGLE_APP_ID`):
+  - `googleAuth.ts`: Google Identity Services, Token-Modell, nur im Browser, kein Secret. Scopes `scopesFor(mode)`:
+    privat `drive.readonly` + `drive.file`, öffentlich nur `drive.file`. Token ca. 1 h in `localStorage`
+    (`vr_google_token`), ein neues braucht eine Nutzergeste (Popup).
+  - **Auswahlfenster** (`picker.ts`, nur öffentlich): Knopf „Aus Google Drive“ in der Bibliothek →
+    `importFromDrive`: Token (gespeichertes oder `requestToken()` direkt im Tippen) → `gapi.load('picker')` von
+    `apis.google.com` (vorgeladen beim Öffnen der Bibliothek) → `DocsView` mit `BOOK_MIME_TYPES`, Ordner zum
+    Durchklicken, Mehrfachauswahl, am Handy Listenansicht → `pickedDocs` liest die Antwort (`cancel` → `[]`,
+    `loaded` u. Ä. ignoriert) → `importPicked` lädt jede Datei mit dem Token über `driveApi.download` und gibt sie
+    an `importBook` (Platzprüfung, falsches Format, 404 zählen als Fehler, die anderen laufen weiter; 401 bricht ab,
+    `forgetToken`, Hinweis „noch einmal tippen“). Kein Eintrag in `driveFiles`: Die Bücher sind danach gewöhnliche
+    Bücher, ein entferntes lässt sich jederzeit wieder holen. Ein Buch genau → es öffnet sich. Die CSP der
+    öffentlichen Ausgabe erlaubt dafür `script-src https://apis.google.com` und `frame-src https://docs.google.com`
+    (`cspFor` in `vite.config.ts`), die private bleibt ohne. Einstellungen zeigen öffentlich nur eine Erklärung und
+    „Google-Zugriff auf diesem Gerät beenden“ (`revokeToken`). E2E: `e2e/public.spec.ts` ersetzt GIS und
+    `api.js` durch Attrappen (`window.__pick` bestimmt die Auswahl) und prüft Scope, Schlüssel, Projektnummer,
+    Download mit Token und Import.
   - `driveApi.ts`: REST v3 mit injizierbarem `fetchImpl`. Uploads resumable (kein 5-MB-Limit).
   - `driveSync.ts` (`syncDrive`): App-Ordner „Blatt-Reader“ (gefunden über `appProperties.vokabelReader=root`,
     nicht über den Namen; vor der Umbenennung angelegte Ordner heißen „Vokabel-Reader“ und bleiben in Gebrauch,

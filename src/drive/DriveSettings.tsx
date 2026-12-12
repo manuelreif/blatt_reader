@@ -15,7 +15,8 @@ import {
   type BookSource,
 } from './driveSync'
 import { FolderPicker } from './FolderPicker'
-import { driveConfigured, preloadGis } from './googleAuth'
+import { features } from '../edition'
+import { driveConfigured, pickerConfigured, preloadGis, revokeToken, storedToken } from './googleAuth'
 import { booksBySource, countSkippedDriveFiles } from './syncBooks'
 import { SYNC_FILE } from './syncVocab'
 
@@ -23,8 +24,45 @@ const when = (ms: number) => new Date(ms).toLocaleString('de-AT', { dateStyle: '
 
 const bookCount = (n: number) => (n === 1 ? '1 Buch' : `${n} Bücher`)
 
-/** Settings section "Google Drive": connect, books folders, sync, disconnect. */
+/** Settings section "Google Drive": folder sync (private edition) or Google's picker (public edition). */
 export function DriveSettings() {
+  return features.driveMode === 'picker' ? <PickerSettings /> : <FolderSettings />
+}
+
+/** Public edition: books come one by one through Google's picker in the library; here only the sign-out. */
+function PickerSettings() {
+  const [signedIn, setSignedIn] = useState(() => !!storedToken(0))
+  if (!pickerConfigured())
+    return (
+      <p className="muted" data-testid="drive-settings">
+        In dieser Installation nicht eingerichtet.
+      </p>
+    )
+  return (
+    <div data-testid="drive-settings">
+      <p className="muted">
+        Bücher aus deinem Google Drive holst du in der Bibliothek mit „Aus Google Drive“. Die App sieht dabei nur die
+        Dateien, die du in Googles Auswahlfenster antippst, und lädt sie auf dieses Gerät; danach sind sie auch ohne Drive
+        lesbar. Neue Bücher kommen nicht von selbst, du holst sie jeweils mit ein paar Tipps.
+      </p>
+      {signedIn && (
+        <div className="row">
+          <button
+            onClick={async () => {
+              await revokeToken()
+              setSignedIn(false)
+            }}
+          >
+            Google-Zugriff auf diesem Gerät beenden
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Private edition: connect, books folders, sync, disconnect. */
+function FolderSettings() {
   const state = useDriveState()
   const status = useDriveStatus()
   const skipped = useLiveQuery(countSkippedDriveFiles, [], 0)

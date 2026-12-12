@@ -33,7 +33,7 @@ export interface BookFolder {
 /** EPUB, PDF and the other formats the reader opens; no Google Docs, shortcuts or other files. */
 export const isBookFile = (f: DriveFile) => !f.mimeType.startsWith('application/vnd.google-apps.') && formatOf(f.name) !== 'other'
 
-async function enoughSpace(bytes: number): Promise<boolean> {
+export async function enoughSpace(bytes: number): Promise<boolean> {
   const e = await navigator.storage?.estimate?.().catch(() => undefined)
   if (!e?.quota || e.usage === undefined) return true
   return e.quota - e.usage > bytes * 1.2 + 20e6

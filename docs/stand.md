@@ -168,7 +168,13 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       „Letzte Sicherung von diesem Gerät“ in den Einstellungen (beide Ausgaben). Geprüft: Unit (Regeln, Zählung ohne
       ignorierte Wörter, Download setzt den Zeitpunkt, nichts davon in der Sicherung), E2E öffentlich (Wort von vor
       40 Tagen → Hinweis, Später, Download).
-- [ ] Drive mit Google Picker (braucht das öffentliche Google-Projekt und vorher einen Test am Handy)
+- [x] Drive mit Google Picker (12.12.2026): „Aus Google Drive“ in der Bibliothek, nur Scope `drive.file`,
+      Mehrfachauswahl, Bücher werden heruntergeladen und importiert; Einstellungen mit Erklärung und Abmelden;
+      Datenschutztext ergänzt; CSP der öffentlichen Ausgabe um `apis.google.com`/`docs.google.com` erweitert.
+      Google-Projekt seit 12.12.2026 (`docs/veroeffentlichen.md` 3.6). Geprüft: Unit (`tests/drive-picker.test.ts`),
+      E2E öffentlich Dev + Preview mit Attrappen für Google. **Noch offen:** echter Durchgang mit Google am
+      Computer und am Handy (Auswahlfenster am Handy brauchbar?), Vokabel-Abgleich über Drive für die öffentliche
+      Ausgabe (ginge mit `drive.file`, weil die App die Datei selbst anlegt).
 - [ ] Einrichtung durch den Besitzer (`docs/veroeffentlichen.md` Abschnitt 3): Domain, Cloudflare-Projekt,
       `IMPRESSUM_*` in `.env.public`, Google-Projekt, QR-Code; Test auf echten Geräten (Abschnitt 7)
 - [x] Website (Quarto, `website/`, Stil „Dunkel & modern“, App unter `app.<domain>`): alle Abschnitte, Demo zum
