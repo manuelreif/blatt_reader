@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (23.11.2026)
 
-**Neu (12.12.2026, nicht deployt):** Karten-Quiz: Die Antwortknöpfe stehen direkt unter der Antwort, Erklärung,
+**Neu (deployt 12.12.2026):** Karten-Quiz: Die Antwortknöpfe stehen direkt unter der Antwort, Erklärung,
 Lesesatz und Beispiele darunter (vorher oft weit unten). Englisch→Deutsch zeigt klein einen englischen Beispielsatz
 unter dem Wort (reihum, ohne Beispiele der Lesesatz), die Rückseite wiederholt ihn nicht. E2E prüft beides,
 Screenshot in 400 px Breite angesehen, am Gerät noch nicht.
