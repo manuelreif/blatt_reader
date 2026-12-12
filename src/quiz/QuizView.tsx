@@ -5,7 +5,7 @@ import { syncDrive } from '../drive/driveSync'
 import { getSettings, setSetting, type QuizStyle } from '../settings/settings'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
-import { Back, BookPicker, clozeSource, QuizEnd, StyleSwitch, TypeSwitch, type EndInfo, type QuizMode } from './QuizParts'
+import { Back, BookPicker, clozeSource, frontSentence, hintSentence, QuizEnd, StyleSwitch, TypeSwitch, type EndInfo, type QuizMode } from './QuizParts'
 import { formatInterval, preview, Rating, type Grade } from './scheduler'
 import { TileQuiz } from './TileQuiz'
 
@@ -41,6 +41,7 @@ function Front({ item }: { item: QuizItem }) {
     )
   // the form the translation belongs to ("grabbed" for "schnappte"), the lemma below it
   const word = item.form ?? term.lemma
+  const hint = hintSentence(item)
   return (
     <div className="card-front">
       <span className="card-kind">Englisch → Deutsch</span>
@@ -53,6 +54,11 @@ function Front({ item }: { item: QuizItem }) {
         )}
       </p>
       {item.form && <p className="muted card-lemma">Grundform: {term.lemma}</p>}
+      {hint && (
+        <p className="muted card-hint" data-testid="card-hint">
+          <Highlighted text={hint.sentence} word={hint.word} />
+        </p>
+      )}
     </div>
   )
 }
@@ -252,23 +258,28 @@ function CardQuiz({
       <div className="quiz-card">
         <Front item={item} />
         {revealed ? (
-          <Back item={item} />
+          <Back
+            item={item}
+            shown={frontSentence(item)}
+            ratings={
+              intervals && (
+                <div className="ratings">
+                  {BUTTONS.map(b => (
+                    <button key={b.grade} className={`rating ${b.cls}`} onClick={() => void rate(b.grade)} data-testid={`rate-${b.cls}`}>
+                      {b.label}
+                      <span className="muted">{formatInterval(new Date(), intervals[b.grade])}</span>
+                    </button>
+                  ))}
+                </div>
+              )
+            }
+          />
         ) : (
           <button className="primary reveal" onClick={() => setRevealed(true)} data-testid="reveal">
             Antwort zeigen <span className="kbd">Leertaste</span>
           </button>
         )}
       </div>
-      {revealed && intervals && (
-        <div className="ratings">
-          {BUTTONS.map(b => (
-            <button key={b.grade} className={`rating ${b.cls}`} onClick={() => void rate(b.grade)} data-testid={`rate-${b.cls}`}>
-              {b.label}
-              <span className="muted">{formatInterval(new Date(), intervals[b.grade])}</span>
-            </button>
-          ))}
-        </div>
-      )}
     </section>
   )
 }

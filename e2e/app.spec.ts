@@ -237,10 +237,15 @@ test('enrich: words enriched with the old prompt come again, the new answer with
     'The estimator is one.\nA second estimator here.\nYet another estimator.',
   )
 
-  // all three on the back of a quiz card
+  // one small under the word, the other two on the back of the quiz card
   await page.goto('/#/quiz')
+  await expect(page.getByTestId('card-hint')).toHaveText('The estimator is one.')
   await page.getByTestId('reveal').click()
-  await expect(page.getByTestId('card-examples').locator('li')).toHaveCount(3)
+  await expect(page.getByTestId('card-examples').locator('li')).toHaveCount(2)
+  // the answer buttons come before the explanation and the examples
+  const buttons = await page.getByTestId('rate-good').boundingBox()
+  const examples = await page.getByTestId('card-examples').boundingBox()
+  expect(buttons!.y).toBeLessThan(examples!.y)
 })
 
 const center = (b: { x: number; y: number; width: number; height: number } | null) => ({ x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 })

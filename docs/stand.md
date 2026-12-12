@@ -5,6 +5,11 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (23.11.2026)
 
+**Neu (12.12.2026, nicht deployt):** Karten-Quiz: Die Antwortknöpfe stehen direkt unter der Antwort, Erklärung,
+Lesesatz und Beispiele darunter (vorher oft weit unten). Englisch→Deutsch zeigt klein einen englischen Beispielsatz
+unter dem Wort (reihum, ohne Beispiele der Lesesatz), die Rückseite wiederholt ihn nicht. E2E prüft beides,
+Screenshot in 400 px Breite angesehen, am Gerät noch nicht.
+
 **Behoben (12.12.2026, nicht deployt):** Im Quiz passten die Seiten nicht zusammen, wenn die angetippte Form nicht
 die Grundform war: „grab“ ↔ „schnappte“ (DeepL übersetzt „grabbed“ im Satz, gespeichert wird „grab“). Jetzt fragt
 das Quiz in dem Fall die Form aus dem Text („grabbed“, klein „Grundform: grab“), und die Claude-Anreicherung

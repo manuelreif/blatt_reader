@@ -382,6 +382,11 @@ nach Änderungen hier nachtragen.
   - **Antworten:** drei Knöpfe, „Falsch“ = `Again`, „Richtig, langsam“ = `Hard`, „Richtig, schnell“ = `Good`.
     `Easy` gibt es im Quiz nicht mehr (der Bonus vergrößert die Abstände sprunghaft), alte Logs mit Rating 4
     bleiben gültig und zählen als richtig. Unter jedem Knopf steht der Abstand, den FSRS daraus macht.
+    Die Knöpfe stehen in der Rückseite direkt nach Antwort und IPA (Prop `ratings` von `Back`), Erklärung,
+    Lesesatz und Beispiele erst darunter: sonst rutschen sie bei viel Inhalt aus dem Bild.
+  - **Satz unter dem Wort:** Englisch→Deutsch zeigt klein einen englischen Satz (`hintSentence`): einen
+    Beispielsatz von Claude, nach `fsrs.reps` reihum, ohne Beispiele den Lesesatz. Die Rückseite wiederholt den
+    Satz der Vorderseite nicht (`frontSentence` → Prop `shown`, gilt auch für den Lückentext).
   - **Ohne Ende:** `QuizView` lädt in Stapeln zu 20 (`loadQuizSession`). Ist ein Stapel durch, kommt sofort der
     nächste. „Geschafft!“ erscheint erst, wenn nichts mehr fällig ist. „Weiter üben“ lädt mit `extra: true`:
     erst Fälliges, dann gelernte, nicht fällige Karten (`practiceCards`: `state !== 0`, nicht gesperrt,

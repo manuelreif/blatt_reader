@@ -33,11 +33,31 @@ export function clozeSource(item: QuizItem): { sentence: string; answer: string 
   return { sentence: fits[item.card.fsrs.reps % fits.length], answer: item.term.lemma }
 }
 
-export function Back({ item }: { item: QuizItem }) {
+/**
+ * Small English sentence under the word of an "Englisch → Deutsch" card: one of Claude's example
+ * sentences (a different one after each answer), else the sentence it was saved from.
+ */
+export function hintSentence(item: QuizItem): { sentence: string; word: string } | null {
+  const examples = exampleSentences(item.term)
+  if (examples.length) return { sentence: examples[item.card.fsrs.reps % examples.length], word: item.term.lemma }
+  const c = item.context
+  return c ? { sentence: c.sentence, word: c.surface } : null
+}
+
+/** The sentence the front of a card shows, so the back does not repeat it. */
+export function frontSentence(item: QuizItem): string | undefined {
+  if (item.card.type === 'cloze') return clozeSource(item)?.sentence
+  if (item.card.type === 'en-de') return hintSentence(item)?.sentence
+}
+
+/**
+ * The answer, then `ratings` (the card quiz's buttons, so they need no scrolling), then the rest:
+ * explanation, reading context, examples. `shown` is a sentence the front already shows.
+ */
+export function Back({ item, shown, ratings }: { item: QuizItem; shown?: string; ratings?: ReactNode }) {
   const { term, card, context } = item
   const cloze = card.type === 'cloze' ? clozeSource(item) : null
-  // the sentence on the front is not repeated as an example
-  const examples = exampleSentences(term).filter(s => s !== cloze?.sentence)
+  const examples = exampleSentences(term).filter(s => s !== shown)
   // the answer to "schnappte" is "grabbed", the form the translation belongs to
   const answer = cloze ? cloze.answer : (item.form ?? term.lemma)
   return (
@@ -55,8 +75,9 @@ export function Back({ item }: { item: QuizItem }) {
       {card.type === 'de-en' && item.form && <p className="muted card-lemma">Grundform: {term.lemma}</p>}
       {card.type !== 'de-en' && <p className="card-answer">{term.translation}</p>}
       {term.ipa && <p className="muted">{term.ipa}</p>}
+      {ratings}
       {term.explanationDe && <p>{term.explanationDe}</p>}
-      {context && card.type !== 'cloze' && (
+      {context && context.sentence !== shown && (
         <p className="card-sentence">
           <Highlighted text={context.sentence} word={context.surface} />
           <span className="muted"> — {context.bookTitle}</span>
