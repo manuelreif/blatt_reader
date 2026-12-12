@@ -61,3 +61,27 @@ describe('stemVariants', () => {
     expect(stemVariants('quickly')).toContain('quick')
   })
 })
+
+describe('lemmatize without compromise', () => {
+  it('still gives dictionary candidates when the chunk fails to load, and retries next time', async () => {
+    const { setNlpImporterForTests } = await import('../src/nlp/lemmatize')
+    const real = (await import('compromise')).default
+    let calls = 0
+    setNlpImporterForTests(async () => {
+      if (calls++ === 0) throw new TypeError('Failed to fetch dynamically imported module')
+      return real
+    })
+    const warn = console.warn
+    console.warn = () => {}
+    try {
+      const fallback = await lemmatize('estimators', 'The estimators were biased.')
+      expect(fallback.lemma).toBe('estimators')
+      expect(fallback.candidates).toContain('estimator')
+      expect((await lemmatize('went', 'She went home early.')).lemma).toBe('go')
+      expect(calls).toBe(2)
+    } finally {
+      console.warn = warn
+      setNlpImporterForTests(() => import('compromise').then(m => m.default))
+    }
+  })
+})

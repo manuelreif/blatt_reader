@@ -104,6 +104,11 @@ nach Änderungen hier nachtragen.
   („jointly“, nicht das Adjektiv „joint“ → „ausfugen“), das Adjektiv ist nur Ersatzkandidat. **Wort mit Bindestrich**
   bleibt wie geschrieben: compromise formt jeden Teil einzeln um und fügt mit Leerzeichen zusammen („fine grained“,
   „left-to-right“ → „leave to right“); Wortart kommt vom letzten Teil („well-known“ → Adjektiv).
+  **Ohne compromise geht es weiter:** Der Chunk importiert aus dem Haupt-Chunk und heißt darum nach jedem Deploy
+  anders. Läuft eine Seite noch mit der alten Version, während der neue Service Worker schon übernommen und den
+  alten Precache gelöscht hat, schlägt das Nachladen fehl. Dann sucht `lemmatize` ohne Grundform weiter (Wort wie im
+  Text + Suffix-Varianten) und versucht den Import beim nächsten Mal neu. Früher blieb das abgelehnte Promise
+  gespeichert, und bis zum Neustart zeigte jedes Wort „Kein Eintrag im Offline-Wörterbuch“.
 - **DeepL:** Browser → `/api/translate` → `server/translate.ts` → DeepL. Derselbe Handler läuft als
   Cloudflare Pages Function (`functions/api/translate.ts`) und als Vite-Middleware (dev und preview,
   `vite.config.ts`). Wort geht als `text`, Satz als `context` (wird nicht abgerechnet). Free-Keys enden

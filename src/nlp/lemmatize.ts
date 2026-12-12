@@ -23,10 +23,30 @@ const POS_ORDER: [string, string][] = [
 type Nlp = typeof nlpType
 
 // compromise is ~350 kB; load it with the first lookup instead of at startup
-let nlpModule: Promise<Nlp> | null = null
-const loadNlp = () => (nlpModule ??= import('compromise').then(m => m.default))
+let nlpModule: Promise<Nlp | null> | null = null
 
-function rootInSentence(nlp: Nlp, surface: string, sentence: string): { root?: string; tags: string[][] } {
+/** For tests: makes the next loadNlp() use `importer` instead of the real import. */
+let importNlp = (): Promise<Nlp> => import('compromise').then(m => m.default)
+export function setNlpImporterForTests(importer: () => Promise<Nlp>) {
+  importNlp = importer
+  nlpModule = null
+}
+
+/**
+ * compromise, or null if its chunk cannot be loaded. Its file name changes with every deploy
+ * (it imports from the main chunk), so a page still running the previous version, whose service
+ * worker has already swapped in the new one, finds the old file gone. The lookup then goes on
+ * without base forms, and the next one tries the import again.
+ */
+const loadNlp = () =>
+  (nlpModule ??= importNlp().catch(e => {
+    console.warn('compromise not available, looking up without base forms', e)
+    nlpModule = null
+    return null
+  }))
+
+function rootInSentence(nlp: Nlp | null, surface: string, sentence: string): { root?: string; tags: string[][] } {
+  if (!nlp) return { tags: [] }
   try {
     const doc = nlp(sentence || surface)
     doc.compute('root')

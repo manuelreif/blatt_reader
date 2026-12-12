@@ -5,6 +5,11 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (23.11.2026)
 
+**Behoben (12.12.2026):** Wörterbuch zeigte nach einem Deploy für jedes Wort „Kein Eintrag“, bis die App neu
+gestartet wurde. Ursache: Der compromise-Chunk der alten Version war weg (neuer Name nach jedem Deploy), und das
+fehlgeschlagene Nachladen blieb gespeichert. Jetzt geht es ohne Grundform weiter, beim nächsten Wort wird neu
+geladen (Unit-Test in `tests/lemmatize.test.ts`, im Produktions-Build mit abgebrochenem Chunk nachgestellt).
+
 **Fertig (Phase 0 + MVP):** Bibliothek (Import, Cover, Fortschritt), Reader für EPUB und PDF (TOC,
 Schriftgröße, Zoom, Positionsregler), Nachschlage-Popup (Wörterbuch + DeepL, Vorlesen, Speichern,
 Ignorieren, Auto-Speichern), Vokabelliste mit Detailansicht und „im Buch zeigen“, Claude-Anreicherung,
