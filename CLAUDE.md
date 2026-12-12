@@ -72,7 +72,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Einstellungen | `src/settings/settings.ts` (`db.settings`) |
 | Einrichtung, Key-Hilfen | `src/onboarding/` (`Onboarding.tsx` öffentlich beim ersten Start, `KeyHelp.tsx` auch in den Einstellungen) |
 | Logo | `images/*.svg` → `scripts/make-icons.mjs` → `src/brand/logoPaths.ts` (generiert), `src/brand/Logo.tsx` |
-| Website | `website/index.qmd` (Texte), `assets/style.css`, `assets/site.js`, `prerender.ts` (Variablen, QR-Code) |
+| Website | `website/index.qmd` (Texte), `assets/style.css`, `assets/site.js`, `prerender.ts` (Variablen, QR-Code), `postrender.ts` (rechtliche Seiten, `_headers`) |
 
 ## Regeln, die man nicht aus dem Code sieht
 
@@ -129,7 +129,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   erreichbar: Chrome holt sie ohne Cookies.
 - **Website (Quarto):** nur aus `website/` heraus rendern (die npm-Skripte tun das), sonst liest Quarto `.env.example`
   und bricht ab. Keine Block-Klassen `section`, `aside`, `column-margin` (Pandoc/Quarto deuten sie um). Echte
-  Adressen nur über `{{< var … >}}` aus `prerender.ts`.
+  Adressen nur über `{{< var … >}}` aus `prerender.ts`. Die CSP der Website erlaubt Inline-Stile nur per Hash
+  (`postrender.ts`): kein `style="…"` in `index.qmd`, Stile gehören nach `assets/style.css`.
 - Wörterbuch-Cache `dict` teilen sich `downloadDictionary` und der Service Worker: Namen synchron halten.
 
 ### Tests

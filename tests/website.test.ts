@@ -1,10 +1,24 @@
 import { readFileSync } from 'node:fs'
 import QRCode from 'qrcode'
 import { describe, expect, it } from 'vitest'
-import { repoWebUrl as appRepoWebUrl } from '../server/pages.ts'
+import { createHash } from 'node:crypto'
+import { imprintFromEnv, repoWebUrl as appRepoWebUrl, websitePages, type SiteInfo } from '../server/pages.ts'
 import { parseSenses, sentenceAround, splitAt } from '../website/assets/demo-lib.js'
 import { qrSvg } from '../website/qr.ts'
-import { appUrlFrom, displayHost, repoWebUrl, siteVariables, variablesYaml } from '../website/site.ts'
+import {
+  appUrlFrom,
+  displayHost,
+  headersFile,
+  headMeta,
+  OG_IMAGE,
+  pageTextFrom,
+  repoWebUrl,
+  robotsTxt,
+  siteVariables,
+  sitemapXml,
+  styleHashes,
+  variablesYaml,
+} from '../website/site.ts'
 
 const qmd = readFileSync(new URL('../website/index.qmd', import.meta.url), 'utf8')
 
@@ -21,9 +35,8 @@ describe('website: app address', () => {
     expect(displayHost('https://app.example.org/')).toBe('app.example.org')
     expect(displayHost('http://localhost:5180/')).toBe('localhost:5180')
   })
-  it('reads the repository address like the app does', () => {
-    for (const remote of ['git@github.com:someone/repo.git', 'https://github.com/someone/repo.git', 'https://user@host.org/a/b', '', 'nonsense'])
-      expect(repoWebUrl(remote)).toBe(appRepoWebUrl(remote))
+  it('reads the repository address with the function of the app', () => {
+    expect(repoWebUrl).toBe(appRepoWebUrl)
   })
 })
 
@@ -110,5 +123,98 @@ describe('website: demo', () => {
   it('reads senses separated by semicolons', () => {
     expect(parseSenses('Glück; Vermögen, Reichtum ;; Schicksal')).toEqual(['Glück', 'Vermögen, Reichtum', 'Schicksal'])
     expect(parseSenses(undefined)).toEqual([])
+  })
+})
+
+describe('website: head, search engines, headers', () => {
+  const build = { appUrl: 'https://app.example.org/', siteUrl: 'https://example.org/' }
+
+  it('takes title and description from the front matter of index.qmd', () => {
+    const text = pageTextFrom(qmd)
+    expect(text.title).toMatch(/^Blatt-Reader/)
+    expect(text.description.length).toBeGreaterThan(50)
+    expect(() => pageTextFrom('---\ntitle: x\n---')).toThrow(/pagetitle/)
+  })
+
+  it('writes canonical address, preview for shared links and JSON-LD, escaped', () => {
+    const html = headMeta(build, { title: 'A "B" <C>', description: 'D </script> E' })
+    expect(html).toContain('<link rel="canonical" href="https://example.org/">')
+    expect(html).toContain('<meta property="og:title" content="A &quot;B&quot; &lt;C&gt;">')
+    expect(html).toContain(`<meta property="og:image" content="https://example.org/${OG_IMAGE.path}">`)
+    const ld = html.match(/<script type="application\/ld\+json">(.*)<\/script>/)![1]!
+    expect(ld).not.toContain('</script')
+    expect(JSON.parse(ld)).toMatchObject({ '@type': 'WebApplication', url: build.appUrl, description: 'D </script> E', offers: { price: '0' } })
+  })
+
+  it('has the preview picture it announces', () => {
+    const jpeg = readFileSync(new URL(`../website/${OG_IMAGE.path}`, import.meta.url))
+    expect(jpeg.subarray(0, 2).toString('hex')).toBe('ffd8')
+    // SOF0 frame: height and width
+    const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]))
+    expect([jpeg.readUInt16BE(sof + 7), jpeg.readUInt16BE(sof + 5)]).toEqual([OG_IMAGE.width, OG_IMAGE.height])
+  })
+
+  it('points search engines to the sitemap', () => {
+    expect(robotsTxt(build.siteUrl)).toBe('User-agent: *\nAllow: /\n\nSitemap: https://example.org/sitemap.xml\n')
+    expect(sitemapXml(build.siteUrl)).toContain('<loc>https://example.org/</loc>')
+  })
+
+  it('allows inline styles only by their hash', () => {
+    const css = 'body { color: red; }'
+    const hash = `'sha256-${createHash('sha256').update(css).digest('base64')}'`
+    expect(styleHashes(`<style>${css}</style><p>x</p><style media="x">${css}</style>`)).toEqual([hash, hash])
+    const headers = headersFile([hash, hash])
+    const csp = headers.match(/Content-Security-Policy: (.*)/)![1]!
+    expect(csp).toContain(`style-src 'self' ${hash};`)
+    for (const part of ["default-src 'none'", "script-src 'self'", "frame-ancestors 'none'", "img-src 'self' data:"]) expect(csp).toContain(part)
+    expect(csp).not.toContain('unsafe-inline')
+    expect(headers).toContain('X-Content-Type-Options: nosniff')
+  })
+})
+
+describe('website: legal pages', () => {
+  const info: SiteInfo = {
+    edition: 'public',
+    imprint: imprintFromEnv({ IMPRESSUM_NAME: 'Erika Muster', IMPRESSUM_ADDRESS: 'Wien | Österreich', IMPRESSUM_EMAIL: 'kontakt@example.org' }),
+    sourceUrl: 'https://github.com/example/blatt-reader',
+    copyright: 'Copyright (c) 2026 Example',
+    packages: [],
+  }
+  const pages = websitePages(info, 'https://app.example.org/')
+
+  it('has imprint, privacy notice and licenses as directories', () => {
+    expect(Object.keys(pages).sort()).toEqual(['datenschutz/index.html', 'impressum/index.html', 'lizenzen/index.html'])
+    for (const html of Object.values(pages)) {
+      expect(html).toContain('href="/impressum/"')
+      expect(html).toContain('href="https://app.example.org/"')
+      expect(html).not.toContain('noindex')
+    }
+  })
+
+  it('names the operator, the e-mail address only as entities', () => {
+    for (const path of ['impressum/index.html', 'datenschutz/index.html']) {
+      const html = pages[path]!
+      expect(html).toContain('Erika Muster')
+      expect(html).toContain('Wien<br>Österreich')
+      expect(html).not.toContain('kontakt@example.org')
+      expect(html).not.toContain('mailto:')
+      const decoded = html.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+      expect(decoded).toContain('<a href="mailto:kontakt@example.org">kontakt@example.org</a>')
+    }
+  })
+
+  it('privacy notice covers the website: no cookies, nothing from other servers', () => {
+    const html = pages['datenschutz/index.html']!
+    expect(html).toContain('<h2>Website</h2>')
+    expect(html).toContain('keine Cookies')
+    expect(html).toContain('lädt nichts von fremden Servern')
+  })
+
+  it('licenses name the font and the QR code library', () => {
+    const html = pages['lizenzen/index.html']!
+    expect(html).toContain('SIL Open Font License 1.1')
+    expect(html).toContain('/licenses/Inter-OFL.txt')
+    expect(html).toContain('node-qrcode')
+    expect(html).toContain('href="https://app.example.org/lizenzen"')
   })
 })

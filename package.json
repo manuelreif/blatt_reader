@@ -12,6 +12,7 @@
     "preview:public": "vite preview --mode public",
     "dev:website": "cd website && quarto preview --port 5181",
     "build:website": "rm -rf dist-website && cd website && quarto render",
+    "og:website": "node website/make-og.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",

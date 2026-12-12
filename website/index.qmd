@@ -292,8 +292,7 @@ einem anderen Gerät spielst du sie mit „Sicherung einspielen“ wieder ein. D
 [<img src="_generated/icon.svg" alt="" width="24" height="24"> Blatt-Reader]{.brand .brand-small}
 
 ::: {.foot-nav role="navigation" aria-label="Rechtliches"}
-[Impressum]({{< var app_url >}}impressum) [Datenschutz]({{< var app_url >}}datenschutz)
-[Lizenzen]({{< var app_url >}}lizenzen) [Quellcode]({{< var source_url >}})
+[Impressum](/impressum/) [Datenschutz](/datenschutz/) [Lizenzen](/lizenzen/) [Quellcode]({{< var source_url >}})
 :::
 :::
 :::

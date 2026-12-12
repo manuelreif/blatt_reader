@@ -1,7 +1,8 @@
 # Website für den Blatt-Reader
 
-Stand: 11.12.2026. Die Seite ist gebaut (`website/`, Abschnitt 3) und läuft lokal mit `npm run dev:website`. Noch nicht
-online: Es fehlen die rechtlichen Seiten, das Deploy-Ziel und die E2E-Tests (Reihenfolge in Abschnitt 7).
+Stand: 12.12.2026. Die Seite ist gebaut (`website/`, Abschnitt 3), mit Impressum, Datenschutz, Lizenzen, Headern und
+den Dateien für Suchmaschinen, und läuft lokal mit `npm run dev:website`. Noch nicht online: Es fehlen das Deploy-Ziel
+und die E2E-Tests (Reihenfolge in Abschnitt 7). Die Domain liegt seit 11.12.2026 bei Cloudflare.
 
 ## 1. Ziel
 
@@ -41,8 +42,10 @@ kommt ganz aus dem eigenen CSS.
 | `website/assets/style.css` | das Aussehen; jede Block-Klasse aus `index.qmd` hat hier ihre Regeln |
 | `website/assets/site.js` | Demo, Installations-Reiter, aufklappbare Fragen (reines JavaScript, ohne Build) |
 | `website/assets/demo-lib.js` | reine Hilfsfunktionen der Demo (Satz finden, Wort trennen), getestet |
-| `website/prerender.ts` | läuft vor jedem Rendern: schreibt `_variables.yml` und `_generated/` (beide gitignored) |
-| `website/qr.ts`, `website/site.ts` | QR-Code als SVG, Variablen für `index.qmd` |
+| `website/prerender.ts` | läuft vor jedem Rendern: schreibt `_variables.yml`, `_generated/` und `_build/` (gitignored) |
+| `website/postrender.ts` | läuft nach jedem Rendern: rechtliche Seiten, `robots.txt`, `sitemap.xml`, `_headers` in die Ausgabe |
+| `website/qr.ts`, `website/site.ts` | QR-Code als SVG; Variablen, Kopfzeilen, Header, Sitemap (reine Funktionen, getestet) |
+| `website/make-og.ts`, `assets/og.jpg` | `npm run og:website`: das Vorschaubild für geteilte Links (committet) |
 | `website/_quarto.yml`, `head.html`, `foot.html` | Quarto-Einstellungen, Kopf- und Fußzeilen des HTML |
 
 - **Befehle:** `npm run dev:website` (`quarto preview`, Port 5181, lädt bei jeder Änderung neu) und
@@ -52,7 +55,14 @@ kommt ganz aus dem eigenen CSS.
   `.env.public` (fehlt sie, zeigt alles auf den Dev-Server der öffentlichen App, `http://localhost:5180/`),
   `dict_entries` aus `public/dict/en-de/index.json`, `source_url` aus `SOURCE_URL` oder dem Git-Remote. Dazu kommen nach
   `_generated/`: QR-Code, App-Symbol, die zwei App-Screenshots aus `public/screenshots/` und die Schrift Inter
-  (latin und latin-ext) aus `@fontsource-variable/inter`.
+  (latin und latin-ext) aus `@fontsource-variable/inter`. Nach `_build/` (nicht in die Ausgabe): `meta.html` mit
+  kanonischer Adresse, Vorschau für geteilte Links (Open Graph) und JSON-LD, Titel und Beschreibung aus dem Kopf von
+  `index.qmd`, die Website-Adresse aus `PUBLIC_SITE_URL` (fehlt sie: `http://localhost:5181/`).
+- **Was danach dazukommt** (`postrender.ts`, schreibt direkt in die Ausgabe, auch in der Vorschau):
+  `impressum/`, `datenschutz/`, `lizenzen/` aus `websitePages()` in `server/pages.ts` (derselbe Text wie in der App,
+  im dunklen Stil der Website, Angaben aus `IMPRESSUM_*` in `.env.public`); was diese Seiten verlinken (`icon.svg`,
+  `brand/pattern.svg`, Lizenztext der Schrift); `robots.txt`, `sitemap.xml`; `_headers` mit strenger CSP. Die Seiten
+  liegen als Ordner (`impressum/index.html`), damit die Vorschau und Cloudflare Pages dieselben Links bedienen.
 - **Echte Adressen nie ins Repo:** `index.qmd` enthält nur Variablen, `tests/website.test.ts` prüft das.
 - **Gewicht** (ungepackt): HTML 14 KB, CSS 22 KB, JavaScript 9 KB, Schrift 48 KB (latin), Symbol 13 KB, QR-Code
   23 KB. Ohne die zwei Screenshots also deutlich unter 150 KB. `npm run build:website` leert `dist-website/` vorher,
@@ -153,21 +163,33 @@ kommt ganz aus dem eigenen CSS.
   Seite, mit jsQR dekodiert, Ergebnis genau `PUBLIC_APP_URL`. Der E2E-Test dafür kommt mit Schritt 6.
 
 - **Bilder:**
-  - `scripts/screenshots` bekommt mehr Szenen: Bibliothek, Nachschlagen, Quiz, Dunkelmodus. Ausgabe nach
-    `website/public/shots/`.
-  - Das Vorschaubild zum Teilen (Open Graph, 1200×630) entsteht ebenfalls per Playwright.
-- **Rechtliche Seiten:**
-  - Impressum und Datenschutz baut die Website aus `server/pages.ts` mit, damit es nur einen Text gibt.
-  - Der öffentliche Datenschutztext bekommt einen Absatz „Diese Website“, danach `PRIVACY_UPDATED` anpassen.
-  - `/lizenzen` der Website nennt die Schriften (SIL OFL) und die QR-Bibliothek.
-- **Suchmaschinen und Teilen:**
-  - `meta description`, `canonical`, `sitemap.xml`, `robots.txt`
-  - JSON-LD `SoftwareApplication`
-  - Die Website ist indexierbar, anders als die private Ausgabe.
-- **Sicherheit und Datenschutz:**
-  - `_headers` mit strenger CSP ohne fremde Quellen, dazu `nosniff`, `Referrer-Policy` und
-    `frame-ancestors 'none'`
+  - Vorschaubild zum Teilen (fertig): `website/make-og.ts` setzt es mit Playwright aus Überschrift (`# …` in
+    `index.qmd`), Symbol, Schrift und `public/screenshots/narrow-1.jpg` zusammen, 1200×630, JPEG, ohne Adresse
+    (darum darf es ins Repo). Die Website selbst braucht zum Bauen keinen Browser.
+  - Mehr App-Screenshots (Bibliothek, Quiz, Dunkelmodus) zurückgestellt: Sie brauchen neue Plätze auf der Seite,
+    das würde das gewählte Aussehen ändern. Erst nach Rücksprache mit dem Besitzer.
+- **Rechtliche Seiten** (fertig):
+  - Impressum, Datenschutz und Lizenzen baut `postrender.ts` aus `server/pages.ts` (`websitePages`), damit es nur
+    einen Text gibt. Der Datenschutztext (App und Website gleich) hat einen Absatz „Website“; „Hosting“ nennt beide.
+  - Die E-Mail-Adresse steht nur als HTML-Entities im Quelltext (`emailLink`): Browser zeigen und öffnen sie wie
+    gewohnt, einfache Adress-Sammler finden sie nicht. Das gilt auch für die Seiten der App.
+  - `/lizenzen/` der Website nennt die Schrift (SIL OFL, Volltext unter `/licenses/Inter-OFL.txt`), die
+    QR-Bibliothek und verlinkt die Lizenzen der App.
+  - Impressum nur mit Name und Wohnort (§ 25 Abs. 5 MedienG für kleine Websites): Die Seite ist kostenlos, ohne
+    Werbung und ohne Einnahmen. Kommt je Geld ins Spiel (Werbung, Spenden), braucht es eine Anschrift (§ 5 ECG),
+    dann reicht eine Zustelladresse. Keine Rechtsberatung.
+- **Suchmaschinen und Teilen** (fertig):
+  - `meta description` (aus dem Kopf von `index.qmd`), `canonical`, Open Graph, `twitter:card`
+  - JSON-LD `WebApplication` (Unterart von `SoftwareApplication`): kostenlos, im Browser, Sprache Deutsch
+  - `sitemap.xml` (nur die Startseite) und `robots.txt`; die Website ist indexierbar, anders als die private Ausgabe.
+- **Sicherheit und Datenschutz** (fertig):
+  - `_headers`: CSP ohne fremde Quellen (`default-src 'none'`, Skript, Stile, Schrift und Bilder nur `'self'`,
+    CSS-Masken als `data:`), Inline-Stile nur mit Hash (Quartos `<style>` im Kopf und die der rechtlichen Seiten,
+    `postrender.ts` rechnet sie aus jeder HTML-Datei der Ausgabe aus, kein `'unsafe-inline'`), dazu `nosniff`,
+    `Referrer-Policy`, `Permissions-Policy` und `frame-ancestors 'none'`.
   - keine Cookies und kein Tracking, darum auch kein Cookie-Banner
+  - **Cloudflare:** Die „E-Mail-Adressverschleierung“ der Zone (Scrape Shield) würde Adressen im Klartext durch ein
+    Skript ersetzen, das die CSP verbietet. Weil die Adresse nur als Entities im HTML steht, greift sie nicht.
 
 ## 7. Reihenfolge (je ein Commit mit Doku)
 
@@ -176,10 +198,12 @@ kommt ganz aus dem eigenen CSS.
    Geprüft: Unit (`tests/website.test.ts`: Adresse, Variablen, QR-Code, Demo-Wörter), Screenshots mit 390 und
    1440 px, Demo per Klick (Wort → Karte → Speichern → Aufdecken), kein Querscrollen bei 390 px, keine Fehler in der
    Konsole, QR-Code der gerenderten Seite dekodiert.
-3. [ ] Mehr Screenshots aus der App (`scripts/screenshots`: Bibliothek, Quiz, Dunkelmodus) und das Vorschaubild zum
-   Teilen.
-4. [ ] Rechtliche Seiten, `_headers` und die Dateien für Suchmaschinen. Achtung CSP: Quarto schreibt einen kleinen
-   `<style>`-Block in den Kopf, also `style-src` mit dessen Hash oder `'unsafe-inline'`.
+3. [x] Das Vorschaubild zum Teilen (`npm run og:website`, 12.12.2026). Mehr App-Screenshots zurückgestellt (Abschnitt 6).
+4. [x] Rechtliche Seiten, `_headers` und die Dateien für Suchmaschinen (12.12.2026). Geprüft: Unit
+   (`tests/website.test.ts`: Kopfzeilen, JSON-LD, Vorschaubild, Sitemap, CSP-Hashes, rechtliche Seiten, Adresse nur
+   als Entities), gebaute Seite mit den Headern aus `_headers` in Chromium: Start und alle drei Seiten bei 390 und
+   1440 px ohne CSP-Fehler, ohne fehlgeschlagene Anfragen, ohne Querscrollen, Demo per Klick; Vorschau von leerem
+   Stand (`quarto preview`) liefert alle Seiten.
 5. [ ] Das Deploy-Ziel `website` in `scripts/deploy.mjs`, mit Prüfungen.
 6. [ ] **E2E-Tests:** QR-Code dekodierbar, alle Links erreichbar, Handy- und Computer-Ansicht, keine Anfragen an
    fremde Server, bei 400 px kein Querscrollen, Demo und Reiter per Tastatur.
@@ -189,7 +213,8 @@ kommt ganz aus dem eigenen CSS.
 ## 8. Was der Besitzer vorher erledigen muss
 
 - **Zum Ansehen und Pflegen nichts:** `npm run dev:website` läuft lokal ohne Domain.
-- **Erledigt:** Domain gemietet (11.12.2026), Nameserver noch beim Anbieter.
+- **Erledigt:** Domain gemietet (11.12.2026) und zu Cloudflare umgezogen (Nameserver und DNSSEC, 11.12.2026);
+  Impressum-Angaben und `PUBLIC_SITE_URL` in `.env.public`; Weiterleitung der Kontaktadresse beim Anbieter.
 - **Vor dem Hochladen:**
   - die Punkte aus `docs/veroeffentlichen.md`, Abschnitte 3 und 7: Domain, Cloudflare, Impressum, Google-Projekt
   - zusätzlich ein drittes Cloudflare-Projekt für die Website mit der Custom Domain `<domain>`
@@ -210,6 +235,12 @@ npm run dev:website      # öffnet http://localhost:5181, lädt nach jedem Speic
 - **Knopf:** `[Text](ziel){.btn .btn-cream}` (hell) oder `{.btn .btn-ghost}` (umrandet).
 - **App-Adresse:** immer `{{< var app_url >}}` (Link) bzw. `{{< var app_host >}}` (lesbar), nie die echte
   Adresse hineinschreiben. Weitere: `{{< var dict_entries >}}`, `{{< var source_url >}}`.
+- **Titel und Beschreibung** im Kopf von `index.qmd` (`pagetitle`, `description-meta`, in Anführungszeichen)
+  gelten auch für die Vorschau beim Teilen und für Suchmaschinen.
+- **Vorschaubild:** Nach einer neuen Hauptüberschrift (`# …`) `npm run og:website` laufen lassen und
+  `website/assets/og.jpg` mitcommitten.
+- **Impressum, Datenschutz:** Die Texte stehen in `server/pages.ts` (gemeinsam mit der App), deine Angaben in
+  `.env.public` (`IMPRESSUM_*`).
 - **Funktions-Kachel:** `::: {.tile icon="book"}` mit `### Titel` und einem Absatz. Symbole: `book`, `translate`,
   `lines`, `pen`, `spark`, `offline`, `moon`. Ein neues Symbol braucht eine Zeile in `assets/style.css`
   (`.tile[data-icon="name"]`, ein SVG-Pfad mit 24×24).

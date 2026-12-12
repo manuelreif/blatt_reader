@@ -149,7 +149,9 @@ nach Änderungen hier nachtragen.
   Preview-Server liefert die Dateien des Builds; beide hängen hinter dem Gate (Reihenfolge der Plugins).
   **Angaben:** `imprintFromEnv` liest `IMPRESSUM_NAME`, `IMPRESSUM_ADDRESS`, `IMPRESSUM_EMAIL`, `IMPRESSUM_EXTRA`
   (Zeilen mit `|`) aus `.env.public`, nie aus dem Repo; fehlen sie, trägt die Seite `MISSING_IMPRINT`, und
-  `scripts/deploy.mjs` lädt nichts hoch. Der Link zum Quellcode kommt aus `SOURCE_URL` oder `git remote get-url
+  `scripts/deploy.mjs` lädt nichts hoch. Die E-Mail-Adresse schreibt `emailLink` Zeichen für Zeichen als HTML-Entities
+  (gegen Adress-Sammler, und Cloudflares E-Mail-Verschleierung bleibt so draußen, deren Skript die CSP verbieten
+  würde). Der Link zum Quellcode kommt aus `SOURCE_URL` oder `git remote get-url
   origin` (`repoWebUrl`). **Lizenzen:** `server/licenses.ts` sammelt in `generateBundle` die Pakete aller Module
   mit `renderedLength > 0` (`packageDirOf`, innerstes `node_modules`), dazu die Workbox-Pakete des Service
   Workers (`SW_PACKAGES`, der entsteht außerhalb des Bundles), und liest `package.json` und Lizenzdateien.
@@ -158,15 +160,20 @@ nach Änderungen hier nachtragen.
   fflate (Volltexte in `public/licenses/` aus den npm-Paketen der vendorten Versionen bzw. bei foliate-js).
   **Service Worker:** alle diese Pfade stehen in `navigateFallbackDenylist`, sonst bekäme man die App statt der
   Seite. **Verlinkt** über `LegalLinks` (`src/legal/LegalLinks.tsx`) im Fuß der Einstellungen und im
-  Willkommensschritt; jede Seite hat unten „Zur App“, Datenschutz, Impressum, Lizenzen.
+  Willkommensschritt; jede Seite hat unten „Zur App“, Datenschutz, Impressum, Lizenzen. **Website:** `websitePages`
+  liefert dieselben Texte (Datenschutz wie öffentlich, Impressum, eigene Lizenzseite für Schrift und QR-Bibliothek)
+  im dunklen Stil der Website und als Ordner (`impressum/index.html`); `website/postrender.ts` schreibt sie.
 - **Website** (`website/`, Plan und Pflege: `docs/website.md`): eigenes Quarto-Projekt neben der App, ausgeliefert
   unter `<domain>`, die App unter `app.<domain>`. `minimal: true` (kein Bootstrap), Aussehen ganz aus
   `assets/style.css`, Verhalten aus `assets/site.js` ohne Build-Schritt. Die Texte stehen in `index.qmd`, Klassen
   der `:::`-Blöcke steuern das Aussehen; Demo-Wörter tragen ihre Bedeutungen als Attribute (`[word]{.w de=…}`), den
   Satz sucht `site.js` mit `Intl.Segmenter`. `prerender.ts` (Node, vor jedem Rendern) schreibt `_variables.yml`
   (App-Adresse aus `PUBLIC_APP_URL`, Wörterbuchgröße, Quellcode-Link) und `_generated/` (QR-Code aus `qr.ts`,
-  Symbol, Screenshots, Schrift), beide gitignored: So steht keine echte Adresse im Repo. `site.ts` hat eine Kopie
-  von `repoWebUrl`, weil `server/pages.ts` über `src/edition.ts` Vite braucht; ein Test vergleicht beide.
+  Symbol, Screenshots, Schrift) und `_build/` (Kopfzeilen `meta.html`, `build.json`), alle gitignored: So steht
+  keine echte Adresse im Repo. `postrender.ts` (nach jedem Rendern, auch in der Vorschau) schreibt in die Ausgabe
+  die rechtlichen Seiten, `robots.txt`, `sitemap.xml` und `_headers`; die CSP erlaubt Inline-Stile nur mit Hash,
+  den es aus allen HTML-Dateien der Ausgabe rechnet (darum nach dem Rendern). `server/pages.ts` läuft auch in reinem
+  Node (`import.meta.env?.` in `src/edition.ts`), die Website importiert `repoWebUrl` und `websitePages` direkt.
 - **Manifest** (`vite.config.ts`, vite-plugin-pwa): `id: '/'` ist dasselbe, was Chrome ohne `id` aus `start_url`
   ableitet, schon installierte Apps behalten also ihre Identität. `screenshots` (je `form_factor` ein
   Seitenverhältnis) holen das große Installationsfenster auf Android; `npm run screenshots`

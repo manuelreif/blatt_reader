@@ -1,4 +1,9 @@
-// Helpers of the pre-render step (prerender.ts): what Quarto fills into index.qmd via {{< var … >}}.
+// Helpers of the build (prerender.ts, postrender.ts): what Quarto fills into index.qmd via {{< var … >}},
+// the extra lines in the page head, and the files for Cloudflare Pages and search engines. Pure functions,
+// tested in tests/website.test.ts.
+import { createHash } from 'node:crypto'
+
+export { repoWebUrl } from '../server/pages.ts'
 
 export interface SiteConfig {
   /** the public app, e.g. https://app.<domain>/ (PUBLIC_APP_URL) */
@@ -9,7 +14,21 @@ export interface SiteConfig {
   sourceUrl?: string
 }
 
-/** PUBLIC_APP_URL as an absolute http(s) URL ending in `/`; undefined if missing or not a URL. */
+/** What postrender.ts needs from prerender.ts (_build/build.json). */
+export interface BuildInfo {
+  appUrl: string
+  /** the website itself, e.g. https://<domain>/ (PUBLIC_SITE_URL) */
+  siteUrl: string
+  sourceUrl?: string
+}
+
+/** Title and description of the page, from the front matter of index.qmd (one source for both). */
+export interface PageText {
+  title: string
+  description: string
+}
+
+/** PUBLIC_APP_URL or PUBLIC_SITE_URL as an absolute http(s) URL ending in `/`; undefined if missing or not a URL. */
 export function appUrlFrom(value: string | undefined): string | undefined {
   const v = value?.trim()
   if (!v) return undefined
@@ -31,19 +50,6 @@ export function displayHost(appUrl: string): string {
   return (url.host + url.pathname).replace(/\/$/, '')
 }
 
-/**
- * Web address of the repository from `git remote get-url origin`. Same rules as `repoWebUrl` in
- * server/pages.ts (that module needs Vite, this one runs in plain Node; tests/website.test.ts compares them).
- */
-export function repoWebUrl(remote: string | undefined): string | undefined {
-  const r = remote?.trim()
-  if (!r) return undefined
-  const ssh = r.match(/^[\w.-]+@([\w.-]+):(.+?)(\.git)?$/)
-  if (ssh) return `https://${ssh[1]}/${ssh[2]}`
-  const https = r.match(/^https?:\/\/(?:[^@/]+@)?(.+?)(\.git)?$/)
-  return https ? `https://${https[1]}` : undefined
-}
-
 /** The variables for index.qmd, as Quarto reads them from _variables.yml. */
 export function siteVariables(site: SiteConfig): Record<string, string> {
   return {
@@ -63,4 +69,100 @@ export function variablesYaml(vars: Record<string, string>): string {
       .join('\n') +
     '\n'
   )
+}
+
+/** `pagetitle` and `description-meta` from the YAML front matter of index.qmd (double-quoted values). */
+export function pageTextFrom(qmd: string): PageText {
+  const front = qmd.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? ''
+  const field = (name: string) => {
+    const raw = front.match(new RegExp(`^${name}:\\s*(".*")\\s*$`, 'm'))?.[1]
+    if (!raw) throw new Error(`index.qmd: ${name} fehlt im Kopf (in Anführungszeichen)`)
+    return JSON.parse(raw) as string
+  }
+  return { title: field('pagetitle'), description: field('description-meta') }
+}
+
+const attr = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+
+/** The preview picture for shared links (website/assets/og.jpg, npm run og:website), 1200×630. */
+export const OG_IMAGE = { path: 'assets/og.jpg', width: 1200, height: 630, alt: 'Blatt-Reader: ein Wort im Buch antippen, die Übersetzung im Satz sehen' }
+
+/**
+ * Lines for the page head (prerender.ts writes them to _build/meta.html, _quarto.yml includes it):
+ * canonical address, preview for shared links (Open Graph) and the app as structured data (JSON-LD).
+ */
+export function headMeta(build: BuildInfo, text: PageText): string {
+  const image = build.siteUrl + OG_IMAGE.path
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Blatt-Reader',
+    url: build.appUrl,
+    description: text.description,
+    applicationCategory: 'EducationalApplication',
+    operatingSystem: 'Browser',
+    inLanguage: 'de',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+    image,
+  }
+  return [
+    `<link rel="canonical" href="${attr(build.siteUrl)}">`,
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="Blatt-Reader">',
+    `<meta property="og:title" content="${attr(text.title)}">`,
+    `<meta property="og:description" content="${attr(text.description)}">`,
+    `<meta property="og:url" content="${attr(build.siteUrl)}">`,
+    `<meta property="og:image" content="${attr(image)}">`,
+    `<meta property="og:image:width" content="${OG_IMAGE.width}">`,
+    `<meta property="og:image:height" content="${OG_IMAGE.height}">`,
+    `<meta property="og:image:alt" content="${attr(OG_IMAGE.alt)}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+    // "<" escaped, so no text can close the script element
+    `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
+    '',
+  ].join('\n')
+}
+
+export const robotsTxt = (siteUrl: string) => `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}sitemap.xml\n`
+
+export function sitemapXml(siteUrl: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${attr(siteUrl)}</loc></url>
+</urlset>
+`
+}
+
+/** CSP hashes of all inline <style> blocks (Quarto writes one into the head, the legal pages bring theirs). */
+export function styleHashes(html: string): string[] {
+  return [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(
+    m => `'sha256-${createHash('sha256').update(m[1]!, 'utf8').digest('base64')}'`,
+  )
+}
+
+/**
+ * _headers for Cloudflare Pages. The website loads nothing from elsewhere: script, styles, font and
+ * pictures come from its own server; inline styles only with their hash, CSS masks as data: URIs.
+ * No other site may embed it in a frame.
+ */
+export function headersFile(hashes: string[]): string {
+  const csp = [
+    "default-src 'none'",
+    "script-src 'self'",
+    ["style-src 'self'", ...new Set(hashes)].join(' '),
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ')
+  return [
+    '/*',
+    `  Content-Security-Policy: ${csp}`,
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    '',
+  ].join('\n')
 }

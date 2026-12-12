@@ -1,20 +1,25 @@
 // Runs before every `quarto render` / `quarto preview` (pre-render in _quarto.yml), in plain Node.
 // Writes what index.qmd needs but must not be in the repo or comes from elsewhere in it:
 //   _variables.yml   app address (PUBLIC_APP_URL from .env.public), dictionary size, source link
-//   _generated/      QR code, app icon, app screenshots, self-hosted Inter font
+//   _generated/      QR code, app icon, app screenshots, self-hosted Inter font (copied to the output)
+//   _build/          meta.html (extra head lines: canonical, preview for shared links, JSON-LD) and
+//                    build.json for postrender.ts; not copied to the output
 // Both are gitignored. Real addresses never go into the repo (CLAUDE.md).
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadEnv } from 'vite'
 import { qrSvg } from './qr.ts'
-import { appUrlFrom, repoWebUrl, siteVariables, variablesYaml } from './site.ts'
+import { appUrlFrom, headMeta, pageTextFrom, repoWebUrl, siteVariables, variablesYaml, type BuildInfo } from './site.ts'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const repo = fileURLToPath(new URL('..', import.meta.url))
 const out = here + '_generated/'
+const buildDir = here + '_build/'
 /** the public app's dev server (npm run dev with VITE_EDITION=public, or E2E_EDITION=public) */
 const DEV_APP_URL = 'http://localhost:5180/'
+/** quarto preview (npm run dev:website) */
+const DEV_SITE_URL = 'http://localhost:5181/'
 
 // .env and .env.public, as for the public app; the shell wins
 const env = { ...loadEnv('public', repo, ''), ...process.env } as Record<string, string>
@@ -23,6 +28,12 @@ let appUrl = appUrlFrom(env.PUBLIC_APP_URL)
 if (!appUrl) {
   console.warn(`⚠ PUBLIC_APP_URL fehlt oder ist keine Adresse (.env.public): QR-Code und Links zeigen auf ${DEV_APP_URL}`)
   appUrl = DEV_APP_URL
+}
+
+let siteUrl = appUrlFrom(env.PUBLIC_SITE_URL)
+if (!siteUrl) {
+  console.warn(`⚠ PUBLIC_SITE_URL fehlt oder ist keine Adresse (.env.public): Vorschau für geteilte Links und Sitemap zeigen auf ${DEV_SITE_URL}`)
+  siteUrl = DEV_SITE_URL
 }
 
 let dictEntries: number | undefined
@@ -50,6 +61,10 @@ mkdirSync(out + 'fonts', { recursive: true })
 const icon = readFileSync(repo + 'public/icon.svg', 'utf8')
 writeFileSync(out + 'icon.svg', icon)
 writeFileSync(out + 'qr.svg', qrSvg(appUrl, icon))
+const build: BuildInfo = { appUrl, siteUrl, sourceUrl }
+mkdirSync(buildDir, { recursive: true })
+writeFileSync(buildDir + 'build.json', JSON.stringify(build, null, 2) + '\n')
+writeFileSync(buildDir + 'meta.html', headMeta(build, pageTextFrom(readFileSync(here + 'index.qmd', 'utf8'))))
 for (const shot of ['narrow-1.jpg', 'narrow-2.jpg']) copyFileSync(repo + 'public/screenshots/' + shot, out + 'img/' + shot)
 
 // Inter, latin and latin-ext only: the browser loads a file only for characters of its unicode-range
@@ -65,4 +80,4 @@ for (const [, subset, face] of faces) {
 }
 writeFileSync(out + 'fonts.css', css)
 
-console.log(`Website: App-Adresse ${appUrl}, Wörterbuch ${dictEntries ?? '–'}, Quellcode ${sourceUrl ?? '–'}`)
+console.log(`Website: ${siteUrl}, App-Adresse ${appUrl}, Wörterbuch ${dictEntries ?? '–'}, Quellcode ${sourceUrl ?? '–'}`)

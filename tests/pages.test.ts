@@ -55,7 +55,9 @@ describe('legal pages', () => {
     for (const html of [pages['impressum.html'], pages['datenschutz.html']]) {
       expect(html).toContain('Erika &lt;Muster&gt;')
       expect(html).toContain('Beispielgasse 1<br>1010 Wien')
-      expect(html).toContain('href="mailto:hallo@example.org"')
+      // e-mail as entities only (server/pages.ts emailLink)
+      expect(html).not.toContain('hallo@example.org')
+      expect(html.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))).toContain('href="mailto:hallo@example.org"')
       expect(html).not.toContain(MISSING_IMPRINT)
       expect(html).not.toContain('noindex')
       expect(html).toContain('href="/impressum"')

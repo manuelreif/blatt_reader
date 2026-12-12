@@ -4,6 +4,7 @@ project:
   type: default
   output-dir: ../dist-website
   pre-render: node prerender.ts
+  post-render: node postrender.ts
   render:
     - index.qmd
   resources:
@@ -20,5 +21,7 @@ format:
     css:
       - _generated/fonts.css
       - assets/style.css
-    include-in-header: head.html
+    include-in-header:
+      - head.html
+      - _build/meta.html
     include-after-body: foot.html

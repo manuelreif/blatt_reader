@@ -5,6 +5,7 @@ dist-website/
 # website: generated before every Quarto render (website/prerender.ts)
 website/_variables.yml
 website/_generated/
+website/_build/
 website/.quarto/
 dev-dist/
 .cache/

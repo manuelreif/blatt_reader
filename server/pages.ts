@@ -7,6 +7,9 @@
 // never from the repo. Without them the pages carry MISSING_IMPRINT and `npm run deploy` refuses to
 // upload the public edition. The texts are a careful description of what the app does, not legal advice:
 // docs/veroeffentlichen.md says what the owner has to check.
+//
+// The website (website/, Quarto) gets the same imprint and privacy notice through websitePages(), in
+// the website's dark look, written by website/postrender.ts.
 
 import { featuresFor, type Edition } from '../src/edition.ts'
 import type { PackageLicense } from './licenses.ts'
@@ -99,6 +102,14 @@ const STYLE = `
 
 const a = (href: string, text: string) => `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`
 
+/**
+ * Every character as an HTML entity: browsers show and open the address as usual, simple address
+ * harvesters that search the HTML for "name@domain" find nothing. It also keeps Cloudflare's e-mail
+ * obfuscation away, which would replace the address with a script the legal pages' CSP forbids.
+ */
+const entities = (s: string) => [...s].map(c => `&#${c.codePointAt(0)};`).join('')
+export const emailLink = (email: string) => `<a href="${entities(`mailto:${email}`)}">${entities(email)}</a>`
+
 function page(info: SiteInfo, title: string, body: string): string {
   const links = [
     a('/', 'Zur App'),
@@ -106,7 +117,11 @@ function page(info: SiteInfo, title: string, body: string): string {
     ...(featuresFor(info.edition).imprint ? [a('/impressum', 'Impressum')] : []),
     a('/lizenzen', 'Lizenzen'),
   ]
-  return `${pageHead(title, STYLE, { index: info.edition === 'public' })}
+  return shell(title, body, links, STYLE, info.edition === 'public')
+}
+
+function shell(title: string, body: string, links: string[], style: string, index: boolean): string {
+  return `${pageHead(title, style, { index })}
 <body>
 <main>
 ${LOGO_HTML}
@@ -128,7 +143,7 @@ function missing(): string {
 /** Name, address and e-mail as a paragraph, or the missing marker */
 function contact(i: Imprint): string {
   if (!imprintComplete(i)) return missing()
-  return `  <p><strong>${escapeHtml(i.name)}</strong><br>${i.address.map(escapeHtml).join('<br>')}<br>E-Mail: ${a(`mailto:${i.email}`, i.email)}</p>`
+  return `  <p><strong>${escapeHtml(i.name)}</strong><br>${i.address.map(escapeHtml).join('<br>')}<br>E-Mail: ${emailLink(i.email)}</p>`
 }
 
 const GEMINI_DATA = `Bist du im EWR, in der Schweiz oder in Großbritannien, verwendet Google diese Daten laut seinen Gemini-Bedingungen auch im kostenlosen Kontingent nicht zur Verbesserung seiner Dienste; anderswo darf es das. Es gelten die Bedingungen der Gemini API.`
@@ -174,7 +189,10 @@ ${contact(info.imprint)}
   <p>Bücher, Vokabeln, Markierungen, Lernstand, Einstellungen und deine Keys liegen im Speicher deines Browsers. Sie werden nicht auf einen Server dieser App hochgeladen. Cookies setzt die App keine. Löschen kannst du alles, indem du die App deinstallierst oder die Websitedaten im Browser löschst; vorher lässt sich eine Sicherung herunterladen (Einstellungen → Daten).</p>
 
   <h2>Hosting (Cloudflare)</h2>
-  <p>Die App wird über Cloudflare Pages ausgeliefert (Cloudflare, Inc., USA). Dabei verarbeitet Cloudflare technisch nötige Verbindungsdaten wie IP-Adresse, Zeitpunkt und abgerufene Adresse, um die Seiten auszuliefern und vor Missbrauch zu schützen. Wir werten keine Zugriffsprotokolle aus. Auch das Offline-Wörterbuch lädt die App in Teilen von dort; nachgeschlagen wird auf deinem Gerät. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren, funktionierenden Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
+  <p>Die App und ihre Website werden über Cloudflare Pages ausgeliefert (Cloudflare, Inc., USA). Dabei verarbeitet Cloudflare technisch nötige Verbindungsdaten wie IP-Adresse, Zeitpunkt und abgerufene Adresse, um die Seiten auszuliefern und vor Missbrauch zu schützen. Wir werten keine Zugriffsprotokolle aus. Auch das Offline-Wörterbuch lädt die App in Teilen von dort; nachgeschlagen wird auf deinem Gerät. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren, funktionierenden Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
+  <h2>Website</h2>
+  <p>Die Startseite mit der Beschreibung und dem QR-Code setzt keine Cookies und lädt nichts von fremden Servern, auch die Schrift kommt vom selben Server. Tracking oder eine Besucherstatistik binden wir nicht ein. Die Demo zum Ausprobieren läuft nur in deinem Browser und speichert nichts, der QR-Code enthält nur die Adresse der App.</p>
 
   <h2>Übersetzung (DeepL, optional)</h2>
   <p>Nur wenn du einen eigenen DeepL-Key einträgst und eine Übersetzung abrufst: Das Wort bzw. die markierte Passage, der Satz drumherum und dein Key gehen über eine Funktion dieser App bei Cloudflare an DeepL SE (Köln). Die Funktion reicht die Anfrage nur weiter und speichert nichts. Bei DeepL gelten die Bedingungen deines DeepL-Kontos; beim kostenlosen Plan darf DeepL die Texte laut seinen Bedingungen speichern. Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
@@ -195,17 +213,20 @@ export function privacyPage(info: SiteInfo): string {
   return page(info, 'Datenschutz', info.edition === 'public' ? publicPrivacy(info) : privatePrivacy())
 }
 
-export function imprintPage(info: SiteInfo): string {
+function imprintBody(info: SiteInfo): string {
   const i = info.imprint
-  const body = [
+  return [
     '  <h2>Medieninhaber und Betreiber</h2>',
     contact(i),
     ...i.extra.map(line => `  <p>${escapeHtml(line)}</p>`),
     '  <h2>Über die App</h2>',
     '  <p>Kostenlose, nicht kommerzielle Web-App zum Englischlernen beim Lesen. Ohne Werbung und ohne Tracking.</p>',
     ...(info.sourceUrl ? [`  <p>Quellcode (MIT-Lizenz): ${a(info.sourceUrl, info.sourceUrl)}</p>`] : []),
-  ]
-  return page(info, 'Impressum', body.join('\n'))
+  ].join('\n')
+}
+
+export function imprintPage(info: SiteInfo): string {
+  return page(info, 'Impressum', imprintBody(info))
 }
 
 /** link to a file of the repository, where the host's URL scheme is known (GitHub, GitLab, Codeberg) */
@@ -252,5 +273,40 @@ export function legalPages(info: SiteInfo): Record<string, string> {
     'datenschutz.html': privacyPage(info),
     'lizenzen.html': licensesPage(info),
     ...(featuresFor(info.edition).imprint ? { 'impressum.html': imprintPage(info) } : {}),
+  }
+}
+
+/** The website's dark look (website/assets/style.css): the dark palette of BASE_STYLE, always. */
+const WEBSITE_STYLE = `${STYLE}
+  :root { --bg: #070b11; --surface: #0f1722; --text: #f6f1e2; --muted: #95a1b0; --line: #1e2b3c; --accent: #f3d97a; --accent-text: #070b11; --danger: #f0958b; --watermark: rgb(230 223 202 / 0.03); color-scheme: dark; }`
+
+/** what the website ships besides its own code (website/prerender.ts copies the font) */
+export const WEBSITE_LICENSE_FILES = { inter: '/licenses/Inter-OFL.txt' } as const
+
+/** Website paths (directories, so Quarto's preview serves them as Pages does) → content */
+export function websitePages(info: SiteInfo, appUrl: string): Record<string, string> {
+  const links = [
+    a('/', 'Zur Startseite'),
+    a(appUrl, 'Zur App'),
+    a('/datenschutz/', 'Datenschutz'),
+    a('/impressum/', 'Impressum'),
+    a('/lizenzen/', 'Lizenzen'),
+  ]
+  const page = (title: string, body: string) => shell(title, body, links, WEBSITE_STYLE, true)
+  const licenses = `  <h2>Blatt-Reader</h2>
+  <p>Der Code der App und dieser Website steht unter der MIT-Lizenz, ${escapeHtml(info.copyright)}.${info.sourceUrl ? ` Quellcode: ${a(info.sourceUrl, info.sourceUrl)}` : ''}</p>
+
+  <h2>Schrift</h2>
+  <p>${a('https://rsms.me/inter/', 'Inter')}, The Inter Project Authors: SIL Open Font License 1.1 (${a(WEBSITE_LICENSE_FILES.inter, 'Lizenztext')}). Die Schrift liegt auf dem Server dieser Website.</p>
+
+  <h2>QR-Code</h2>
+  <p>Beim Bauen der Seite erzeugt mit ${a('https://github.com/soldair/node-qrcode', 'node-qrcode')}, Ryan Day: MIT.</p>
+
+  <h2>Die App</h2>
+  <p>Wörterbuch, Bibliotheken und ihre Lizenzen: ${a(`${appUrl}lizenzen`, 'Lizenzen der App')}</p>`
+  return {
+    'datenschutz/index.html': page('Datenschutz', publicPrivacy({ ...info, edition: 'public' })),
+    'impressum/index.html': page('Impressum', imprintBody(info)),
+    'lizenzen/index.html': page('Lizenzen', licenses),
   }
 }
