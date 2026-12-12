@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { createGestureTracker, createPressTracker, modeForKey, nextMode, tapZone, type TouchSample } from '../src/reader/modes'
+import {
+  createGestureTracker,
+  createPressTracker,
+  modeForKey,
+  nextMode,
+  READER_MODES,
+  tapZone,
+  type TouchSample,
+} from '../src/reader/modes'
 
 const at = (t: number, touches: number, ...points: [number, number, number][]): TouchSample => ({
   t,
@@ -12,6 +20,13 @@ describe('reader modes', () => {
     expect(nextMode('read')).toBe('translate')
     expect(nextMode('translate')).toBe('mark')
     expect(nextMode('mark')).toBe('read')
+  })
+
+  it('each have a title and a hint for the wave on a switch', () => {
+    for (const m of READER_MODES) {
+      expect(m.title).toMatch(/modus$/)
+      expect(m.hint.length).toBeGreaterThan(0)
+    }
   })
 
   it('have vim-like keys, not with modifiers', () => {

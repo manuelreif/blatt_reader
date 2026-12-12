@@ -186,6 +186,9 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       CDP, 400 px), App-E2E privat und öffentlich, Screenshots hell/dunkel. Noch offen: Zwei-Finger-Tipp am echten
       Handy (Website und App), `public/screenshots/wide-1.jpg` zeigt noch die alten Emojis: `npm run screenshots` bricht beim breiten Bild
       ab, das DeepL-Feld unter `#/settings/deepl` wird beim Eintragen immer wieder neu gezeichnet (Ursache offen).
+- [x] Moduswechsel mit Welle quer über den Schirm und „Lesemodus“/„Übersetzungsmodus“/„Markiermodus“ darauf
+      (`ModeWave.tsx`, ersetzt den Modus-Toast, 12.12.2026). Geprüft: Unit, App-E2E privat und öffentlich,
+      Screenshots 412 px hell/dunkel in allen drei Modi. Noch offen: am echten Handy ansehen (flüssig?).
 - [x] Website: Impressum, Datenschutz, Lizenzen (aus `server/pages.ts`, E-Mail nur als Entities, auch in der App),
       `_headers` mit CSP ohne `'unsafe-inline'`, `robots.txt`, `sitemap.xml`, Open Graph, JSON-LD, Vorschaubild
       (`npm run og:website`). Geprüft: Unit, gebaute Seite mit ihren Headern in Chromium (390/1440 px, keine
@@ -220,7 +223,7 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
 - [ ] Reader-Leiste läuft nicht über den Rand
 - [ ] Nach einem Deploy: App aus dem Hintergrund zurückholen → lädt kurz neu und zeigt die neue Version
 - [ ] Lesemodus: Blättern per Tippen links/rechts
-- [ ] Zwei-Finger-Tipp wechselt den Modus
+- [ ] Zwei-Finger-Tipp wechselt den Modus, die Welle läuft flüssig über den Schirm
 - [ ] Markieren-Modus: gedrückt halten und ziehen, Farbe, Notiz (ebenfalls ohne Google-Leiste)
 - [ ] Einstellungen → Wörterbuch offline speichern, „dauerhafter Speicher“ ansehen
 - [ ] Flugmodus: App startet, Buch lesbar, Nachschlagen nur Wörterbuch mit Hinweis, Wort speichern;

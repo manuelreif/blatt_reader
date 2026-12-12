@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Emblem } from '../brand/Logo'
 import { db, type Book, type Highlight, type HighlightColor } from '../db/schema'
 import { LookupSheet } from '../lookup/LookupSheet'
@@ -15,6 +15,7 @@ import { addHighlight, bookHighlights, drawnRange, highlightAt, paintHighlights 
 import { HighlightSheet } from './HighlightSheet'
 import { ModeIcon, VocabIcon } from './ModeIcon'
 import { modeForKey, modeInfo, nextMode, tapZone, type ReaderMode } from './modes'
+import { ModeWave, type WaveRun } from './ModeWave'
 import { SelectionHandles } from './SelectionHandles'
 import {
   attachReaderHandlers,
@@ -71,6 +72,9 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
   const [markSheet, setMarkSheet] = useState<MarkSheet | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const [toast, setToast] = useState('')
+  /** the wave across the screen after a mode switch (ModeWave) */
+  const [wave, setWave] = useState<WaveRun | null>(null)
+  const endWave = useCallback(() => setWave(null), [])
   /** an own touch selection is being dragged: the sheets step aside */
   const [selecting, setSelecting] = useState(false)
   /** the last pointer in the book was a finger: the selection gets handles */
@@ -109,8 +113,8 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
     }
     closeLookup()
     setMarkSheet(null)
-    const info = modeInfo(next)
-    setToast(`Modus: ${info.label} – ${info.hint}`)
+    setToast('')
+    setWave(w => ({ mode: next, n: (w?.n ?? 0) + 1 }))
   }
 
   useEffect(() => {
@@ -563,6 +567,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
             onClose={() => setListOpen(false)}
           />
         )}
+        <ModeWave run={wave} onDone={endWave} />
         <div className="reader-toast" role="status" aria-live="polite">
           {toast && <span data-testid="reader-toast">{toast}</span>}
         </div>

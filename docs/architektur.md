@@ -243,6 +243,11 @@ nach Änderungen hier nachtragen.
   foliates abbrechbare Ereignisse `link`/`external-link` ab; im PDF liegt der Link als leere Box über dem Text,
   darum macht `prepareDocument` den `.annotationLayer` durchlässig, solange `html[data-vr-mode]`
   (`setDocumentMode`, folgt dem Setting) nicht `read` ist.
+  **Welle beim Wechsel:** `switchMode` zeigt statt eines Toasts `ModeWave.tsx`: ein SVG-Band mit gewellten Kanten
+  in der Farbe des Modus zieht in 1,1 s über den Schirm (nur `transform`, `pointer-events: none`, liegt in
+  `.overlay-layer`), darauf `title` („Lesemodus“) und `hint` aus `READER_MODES`. Der Wirt bleibt als Live-Region
+  stehen, damit Screenreader den Modus ansagen; `key={n}` startet die Animation bei schnellem Wechsel neu,
+  `animationend` (Rückfall: Timer 2 s) hängt sie aus. Mit `prefers-reduced-motion` nur Einblenden der Schrift.
   **Eigene Touch-Auswahl:** Nach einem Finger-`pointerdown` lehnt `attachReaderHandlers` außerhalb des Lesemodus
   `selectstart` und `contextmenu` ab (keine native Auswahl, also keine Griffe, kein Android-Menü mit „Websuche“,
   kein Chrome „Touch to Search“). Stattdessen: Wort 450 ms gedrückt halten (`LONG_PRESS_MS`, Automat

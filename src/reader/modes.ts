@@ -2,10 +2,11 @@
 
 export type ReaderMode = 'read' | 'translate' | 'mark'
 
-export const READER_MODES: { mode: ReaderMode; label: string; hint: string }[] = [
-  { mode: 'read', label: 'Lesen', hint: 'Tippen links/rechts blättert' },
-  { mode: 'translate', label: 'Übersetzen', hint: 'Wort antippen schlägt nach' },
-  { mode: 'mark', label: 'Markieren', hint: 'Wort antippen oder Text auswählen markiert' },
+/** label: the mode button; title: the wave across the screen on a switch (ModeWave.tsx) */
+export const READER_MODES: { mode: ReaderMode; label: string; title: string; hint: string }[] = [
+  { mode: 'read', label: 'Lesen', title: 'Lesemodus', hint: 'Tippen links/rechts blättert' },
+  { mode: 'translate', label: 'Übersetzen', title: 'Übersetzungsmodus', hint: 'Wort antippen schlägt nach' },
+  { mode: 'mark', label: 'Markieren', title: 'Markiermodus', hint: 'Wort antippen oder Text auswählen markiert' },
 ]
 
 export const modeInfo = (mode: ReaderMode) => READER_MODES.find(m => m.mode === mode) ?? READER_MODES[1]
