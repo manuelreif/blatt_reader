@@ -172,8 +172,11 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
 - [x] Website: Impressum, Datenschutz, Lizenzen (aus `server/pages.ts`, E-Mail nur als Entities, auch in der App),
       `_headers` mit CSP ohne `'unsafe-inline'`, `robots.txt`, `sitemap.xml`, Open Graph, JSON-LD, Vorschaubild
       (`npm run og:website`). Geprüft: Unit, gebaute Seite mit ihren Headern in Chromium (390/1440 px, keine
-      CSP-Fehler, Demo). Domain liegt bei Cloudflare (11.12.2026). **Noch offen** (`docs/website.md` Abschnitt 7):
-      Deploy-Ziel, E2E-Tests, Anleitung in `docs/veroeffentlichen.md`.
+      CSP-Fehler, Demo). Domain liegt bei Cloudflare (11.12.2026).
+- [x] Website: Deploy-Ziel `npm run deploy:website` mit Prüfungen (Adressen https, kein `localhost`), E2E-Tests
+      (`E2E_EDITION=website npm run e2e`: QR-Code dekodiert, Links, Computer/Handy, keine fremden Anfragen, CSP,
+      Tastatur, 400 px), Anleitung `docs/veroeffentlichen.md` für `app.<domain>` und drei Projekte (12.12.2026).
+      **Noch offen:** Cloudflare-Projekte und eigene Domains anlegen, dann hochladen (`docs/website.md` Abschnitt 7).
 
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:

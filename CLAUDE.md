@@ -6,7 +6,8 @@ durch Claude per Copy-Paste.
 
 **Zwei Ausgaben aus einem Code** (`src/edition.ts`): `private` (Besitzer: Passwort, Server-DeepL-Key,
 Drive-Ordnerabgleich) und `public` (alle, eigene Domain: eigene Keys pro Gerät, Drive später nur per Google Picker, bis dahin ausgeblendet).
-`npm run deploy` baut und lädt beide hoch. Anleitung und Begründungen: `docs/veroeffentlichen.md`.
+`npm run deploy` baut und lädt beide hoch, dazu die Website (`<domain>`, die öffentliche App liegt unter `app.<domain>`).
+Anleitung und Begründungen: `docs/veroeffentlichen.md`.
 
 Weitere Dokumente, **bei Bedarf lesen**:
 - `docs/architektur.md`: ausführliche Notizen pro Modul (Gründe, Zusammenspiel). Vor Änderungen an einem Modul
@@ -42,14 +43,16 @@ npm run e2e            # Playwright gegen Dev-Server (Port 5179), erzeugt Fixtur
 npm run build && E2E_PREVIEW=1 npm run e2e   # gegen Produktions-Build (Port 4179), inkl. CSP- und Passwort-Test
 E2E_EDITION=public npm run e2e               # öffentliche Ausgabe: e2e/public.spec.ts, Dev-Server Port 5180
 npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dist-public/, Port 4180
-npm run deploy         # beide Ausgaben bauen + hochladen (nur von main, alles committet); deploy:private/public
+npm run deploy         # beide Ausgaben + Website bauen und hochladen (nur von main, alles committet); deploy:private/public/website
 npm run build:dict     # Ding laden (.cache/) → public/dict/en-de/*.json
 node scripts/make-icons.mjs                 # Logo-Bausteine + PWA-Icons aus images/*.svg neu erzeugen
 npm run screenshots    # Bilder fürs Installationsfenster (public/screenshots/) aus der öffentlichen Ausgabe
 npm run dev:website    # Website (Quarto) mit Live-Vorschau, Port 5181; build:website → dist-website/
+E2E_EDITION=website npm run e2e   # Website frisch mit Testadressen bauen und prüfen (Port 4181)
 ```
 
-Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`.
+Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`, bei Änderungen
+an `website/` oder `server/pages.ts` zusätzlich `E2E_EDITION=website npm run e2e`.
 
 ## Wo was liegt
 

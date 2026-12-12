@@ -204,11 +204,21 @@ kommt ganz aus dem eigenen CSS.
    als Entities), gebaute Seite mit den Headern aus `_headers` in Chromium: Start und alle drei Seiten bei 390 und
    1440 px ohne CSP-Fehler, ohne fehlgeschlagene Anfragen, ohne Querscrollen, Demo per Klick; Vorschau von leerem
    Stand (`quarto preview`) liefert alle Seiten.
-5. [ ] Das Deploy-Ziel `website` in `scripts/deploy.mjs`, mit Prüfungen.
-6. [ ] **E2E-Tests:** QR-Code dekodierbar, alle Links erreichbar, Handy- und Computer-Ansicht, keine Anfragen an
-   fremde Server, bei 400 px kein Querscrollen, Demo und Reiter per Tastatur.
-7. [ ] **Doku:** `docs/veroeffentlichen.md` (Adresse `app.<domain>`, drittes Cloudflare-Projekt, Nameserver von OVH
-   auf Cloudflare).
+5. [x] Das Deploy-Ziel `website` in `scripts/deploy.mjs` (`npm run deploy:website`, auch in `npm run deploy`,
+   12.12.2026). Prüft zusätzlich zu den Apps: alle Seiten und `_headers` im Build, `PUBLIC_APP_URL` und
+   `PUBLIC_SITE_URL` sind verschiedene https-Adressen, keine Datei nennt `localhost`; Adressen und Impressum nur aus
+   den `.env`-Dateien, nie aus der Shell. Geprüft: Probelauf mit `--dry-run`, ohne `PUBLIC_APP_URL` bricht er ab.
+6. [x] **E2E-Tests** (`E2E_EDITION=website npm run e2e`, `e2e/website.spec.ts`, 12.12.2026): baut die Seite frisch
+   mit Testadressen (`E2E_SITE` in `playwright.config.ts`) und liefert sie mit ihren `_headers` aus wie Pages
+   (`e2e/serve-website.mjs`, Port 4181, unbekannte Pfade 404). Prüft: QR-Code dekodiert (jsQR) = App-Adresse,
+   am Computer QR statt Knöpfen, am Handy (400 px, Android) Knopf statt QR und der Android-Reiter vorgewählt; alle
+   vier Seiten ohne fremde Anfragen, CSP- oder Skriptfehler; alle Links (Seiten und Dateien 200, Anker vorhanden,
+   fremde nur https, Mail nur die Impressum-Adresse); Impressum mit den Angaben; Demo, Reiter (Pfeile, Pos1, Ende)
+   und Fragen per Tastatur; kein Querscrollen bei 400 px, auch mit offener Karte.
+7. [x] **Doku:** `docs/veroeffentlichen.md` (Adresse `app.<domain>`, drittes Cloudflare-Projekt, Mail-Einträge und
+   DNSSEC beim Umzug, Platzhalter-Einträge vor den eigenen Domains löschen, 12.12.2026).
+8. [ ] **Online stellen** (mit dem Besitzer): Cloudflare-Projekte `<öffentlich>` und `<website>` anlegen, eigene
+   Domains `app.<domain>` und `<domain>`, dann `npm run deploy` von `main` (`docs/veroeffentlichen.md` 3.2, 3.4).
 
 ## 8. Was der Besitzer vorher erledigen muss
 

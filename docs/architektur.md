@@ -39,13 +39,23 @@ nach Änderungen hier nachtragen.
     `Referrer-Policy`, `Permissions-Policy` und `frame-ancestors 'self'` (geht nur als Header, nicht im
     CSP-`<meta>`; `'self'` lässt foliates `blob:`-Frames zu), privat dazu `X-Robots-Tag: noindex`. Pages wendet
     `_headers` nur auf statische Antworten an, nicht auf Antworten von Functions.
-  - **Deploy:** `scripts/deploy.mjs` (`npm run deploy`, `deploy:private`, `deploy:public`, `-- --dry-run`). Liest
-    nur die Projektnamen aus `.env` (`CF_PAGES_PROJECT_*`, per `util.parseEnv`, nicht in die Umgebung des Builds,
-    sonst hätten sie Vorrang vor `.env.public`), wirft `VITE_*` der aufrufenden Shell weg, baut frisch, bricht ab
-    bei anderem Branch als `main`, uncommitteten Änderungen, fehlendem Wörterbuch oder der E2E-Test-Client-ID im
-    Build.
-  - **E2E:** `E2E_EDITION=public` → `e2e/public.spec.ts` statt `app.spec.ts` (`testIgnore`), Dev-Server mit
+  - **Deploy:** `scripts/deploy.mjs` (`npm run deploy`, `deploy:private`, `deploy:public`, `deploy:website`,
+    `-- --dry-run`). Drei Ziele, je ein Cloudflare-Projekt. Liest nur die Projektnamen aus `.env`
+    (`CF_PAGES_PROJECT_*`, per `util.parseEnv`, nicht in die Umgebung des Builds, sonst hätten sie Vorrang vor
+    `.env.public`), wirft `VITE_*`, `IMPRESSUM_*`, `PUBLIC_APP_URL`, `PUBLIC_SITE_URL` und `SOURCE_URL` der
+    aufrufenden Shell weg (`BUILD_ONLY_FROM_FILES`; Vite und `website/prerender.ts` ließen die Shell sonst gewinnen),
+    baut frisch, bricht ab bei anderem Branch als `main`, uncommitteten Änderungen, fehlendem Wörterbuch (nur Apps),
+    fehlenden rechtlichen Seiten, der Markierung für fehlende Impressum-Angaben oder der E2E-Test-Client-ID im Build.
+    Die Website prüft `checkWebsite` zusätzlich über `website/_build/build.json`: App- und Website-Adresse
+    verschiedene https-Adressen, kein `localhost` in HTML/XML/TXT/SVG (die Rückfallwerte von `prerender.ts`).
+  - **E2E:** `E2E_EDITION=public` → `e2e/public.spec.ts` statt `app.spec.ts` (`testMatch`), Dev-Server mit
     `--mode public` auf Port 5180 bzw. Preview 4180, damit nie ein laufender privater Server wiederverwendet wird.
+    `E2E_EDITION=website` → `e2e/website.spec.ts`: `npm run build:website` mit `E2E_SITE` und `E2E_IMPRINT` aus
+    `playwright.config.ts` (die Shell gewinnt in `prerender.ts` über `.env.public`), dann `e2e/serve-website.mjs`
+    auf 4181. Der kleine Server wendet `_headers` an (CSP wie auf Pages), beantwortet Ordner mit `index.html`,
+    leitet Ordner ohne `/` um und gibt für Unbekanntes 404 (Pages gäbe ohne `404.html` die Startseite). Der
+    QR-Code wird im Browser auf eine Leinwand gezeichnet und mit jsQR (nur devDependency) gelesen. Nie
+    wiederverwendet: Ein laufendes `quarto preview` hätte die echten Adressen.
 - **Name:** sichtbar überall „Blatt-Reader“. Interne Kennungen heißen absichtlich weiter `vokabel-reader`:
   DB-Name, `app` in Sicherungen, Sync-Datei `vokabel-reader-sync.json`, `appProperties.vokabelReader`,
   verstecktes Benutzerfeld der Anmeldeseite (Passwortmanager). Nicht umbenennen, sonst passen alte Daten nicht mehr.

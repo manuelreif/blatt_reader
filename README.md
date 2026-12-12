@@ -86,7 +86,7 @@ jedem neuen Stand, auf `main` und mit allem committet:
 
 ```bash
 npm run build:dict        # nur beim ersten Mal bzw. nach neuem Ding
-npm run deploy:private    # baut frisch und lädt hoch; `npm run deploy` macht zusätzlich die öffentliche Ausgabe
+npm run deploy:private    # baut frisch und lädt hoch; `npm run deploy` macht zusätzlich die öffentliche Ausgabe und die Website
 ```
 
 Das Skript `scripts/deploy.mjs` ruft `npx wrangler pages deploy dist --project-name <projekt> --branch main` auf
@@ -339,7 +339,7 @@ src/edition.ts               private oder öffentliche Ausgabe: alle Schalter, d
 server/pagesConfig.ts        _routes.json und _headers je Ausgabe (schreibt vite.config.ts in den Build)
 server/pages.ts              Datenschutz, Impressum, Lizenzen als statische Seiten (Aussehen: server/pageShell.ts)
 server/licenses.ts           Lizenzen der npm-Pakete im Bundle einsammeln
-scripts/deploy.mjs           npm run deploy: beide Ausgaben bauen, prüfen, hochladen
+scripts/deploy.mjs           npm run deploy: beide Ausgaben und die Website bauen, prüfen, hochladen
 functions/_middleware.ts     Passwortschutz → server/auth.ts + loginLimit.ts (auch im Vite-Dev-/Preview-Server)
 functions/api/translate.ts   Cloudflare Pages Function → server/translate.ts (auch im Vite-Dev-Server)
 scripts/build-dictionary.mjs Ding → public/dict/en-de/<shard>.json

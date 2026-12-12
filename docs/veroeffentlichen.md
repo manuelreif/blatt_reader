@@ -5,9 +5,10 @@ QR-Code, landet in der App und kann sie installieren. Sie richtet sich an dich a
 Vorwissen zu Cloudflare oder Google voraus. Die technischen Details pro Modul stehen in `docs/architektur.md`,
 Setup und Alltag in der `README.md`.
 
-Platzhalter: `<privat>` und `<öffentlich>` sind die Namen deiner beiden Cloudflare-Projekte, `<domain>` ist die
-eigene Domain der öffentlichen Ausgabe. Die echten Werte stehen nur lokal in `CLAUDE.local.md` und `.env`,
-nie im Repo, denn das Repo ist öffentlich.
+Platzhalter: `<privat>`, `<öffentlich>` und `<website>` sind die Namen deiner drei Cloudflare-Projekte, `<domain>`
+ist die eigene Domain. Die Website liegt unter `https://<domain>/`, die öffentliche App unter
+`https://app.<domain>/`. Die echten Werte stehen nur lokal in `CLAUDE.local.md`, `.env` und `.env.public`, nie
+im Repo, denn das Repo ist öffentlich.
 
 ## 1. Das Prinzip: ein Code, zwei Ausgaben
 
@@ -17,7 +18,7 @@ als zwei getrennte Cloudflare-Projekte laufen:
 | | private Ausgabe | öffentliche Ausgabe |
 |---|---|---|
 | Für wen | dich (und wem du das Passwort gibst) | alle |
-| Adresse | `https://<privat>.pages.dev` | `https://<domain>` |
+| Adresse | `https://<privat>.pages.dev` | `https://app.<domain>` |
 | Zugang | Passwort (`APP_PASSWORD`) | offen |
 | DeepL | Key des Servers, auf Wunsch eigener Key | nur mit eigenem Key pro Gerät |
 | Google Drive | ganze Ordner automatisch abgleichen | Bücher einzeln über Googles Auswahlfenster holen (noch nicht gebaut, bis dahin ohne Drive) |
@@ -25,10 +26,25 @@ als zwei getrennte Cloudflare-Projekte laufen:
 | Suchmaschinen | ausgesperrt (`noindex`) | erlaubt |
 | Build | `npm run build` → `dist/` | `npm run build:public` → `dist-public/` |
 
-`npm run deploy` baut beide und lädt sie hoch. Jede Änderung landet also immer bei beiden. Von außen sieht man
-nur die öffentliche Adresse, die private ist durch das Passwort geschützt und nirgends verlinkt. So wirkt
+`npm run deploy` baut beide und lädt sie hoch, dazu die Website (unten). Jede Änderung landet also immer bei
+beiden. Von außen sieht man nur die öffentliche Adresse, die private ist durch das Passwort geschützt und
+nirgends verlinkt. So wirkt
 sie wie eine Testumgebung, die fast jedes Projekt hat: Wer vorsichtig sein will, lädt erst die private
 Ausgabe hoch, probiert sie aus und schickt danach die öffentliche hinterher (siehe Abschnitt 5).
+
+**Dazu kommt die Website** unter `https://<domain>/` (`website/`, Quarto, Aufbau und Pflege in `docs/website.md`):
+eine einzelne Seite, die die App vorstellt, am Computer einen QR-Code zur öffentlichen App zeigt und am Handy den
+Knopf „App öffnen“. Sie ist kein Teil der App, sondern ein drittes Cloudflare-Projekt aus reinen Dateien, ohne
+Funktionen und ohne Daten der Nutzer. Die App liegt absichtlich unter `app.<domain>` und nicht unter `<domain>`:
+So kann sich die Website ändern, ohne dass der Service Worker der App sie für einen Teil der App hält, und die
+Daten der App hängen an einer Adresse, die sich nie mehr ändert.
+
+| | Website | öffentliche App | private App |
+|---|---|---|---|
+| Adresse | `https://<domain>/` | `https://app.<domain>/` | `https://<privat>.pages.dev` |
+| Cloudflare-Projekt | `<website>` | `<öffentlich>` | `<privat>` |
+| Build | `npm run build:website` → `dist-website/` | `npm run build:public` → `dist-public/` | `npm run build` → `dist/` |
+| Hochladen allein | `npm run deploy:website` | `npm run deploy:public` | `npm run deploy:private` |
 
 Im Code fragt alles, was sich zwischen den Ausgaben unterscheidet, die Schalter in `src/edition.ts` ab
 (`features.driveMode`, `features.onboarding` …). Welche Ausgabe gebaut wird, bestimmt der Build-Modus:
@@ -131,15 +147,22 @@ Die Anleitungen zum eigenen Key stehen in der App (`src/onboarding/KeyHelp.tsx`)
 1. Einen Namen wählen und vorher prüfen, ob es eine gleichnamige Marke gibt (TMview, EUIPO).
 2. Die Domain bei einem beliebigen Anbieter registrieren (ca. 10–15 € im Jahr) oder direkt bei Cloudflare
    (Dashboard → **Domain-Registrierung**). Das sind die einzigen laufenden Kosten.
-3. Liegt sie bei einem anderen Anbieter: Im Cloudflare-Dashboard **Website hinzufügen** (Free-Plan) und die zwei
+3. Liegt sie bei einem anderen Anbieter: Im Cloudflare-Dashboard **Domain hinzufügen** (Free-Plan) und die zwei
    Nameserver, die Cloudflare nennt, beim Anbieter eintragen. Nach einigen Minuten bis Stunden ist die Domain
-   „aktiv“.
+   „aktiv“. Dabei beachten (so ist es bei der echten Domain gelaufen):
+   - Cloudflare übernimmt beim Hinzufügen die bisherigen DNS-Einträge. **Die Mail-Einträge** (MX, SPF, die
+     CNAMEs für imap/smtp …) des Anbieters **bleiben stehen**, sonst kommt keine Mail an die Impressum-Adresse
+     mehr an. Die Platzhalter-Einträge des Anbieters für die Domain selbst (A/AAAA auf `<domain>` und `www`)
+     ersetzen später die eigenen Domains der Pages-Projekte (Abschnitt 3.4).
+   - **DNSSEC:** Ist es beim Anbieter eingeschaltet, dort zuerst ausschalten, dann die Nameserver wechseln. Wenn
+     Cloudflare die Domain als aktiv zeigt, in Cloudflare unter **DNS → Einstellungen** DNSSEC einschalten und den
+     angezeigten DS-Eintrag beim Anbieter eintragen. Andersherum wäre die Domain zwischendurch nicht erreichbar.
 
 Die Domain sollte feststehen, **bevor** du den QR-Code verteilst: Bücher und Vokabeln liegen im Browser und
 hängen an der Adresse. Ein späterer Wechsel zwingt alle Nutzer, eine Sicherung zu exportieren und unter der neuen
 Adresse wieder einzuspielen.
 
-### 3.2 Cloudflare-Projekt für die öffentliche Ausgabe
+### 3.2 Cloudflare-Projekte für die öffentliche App und die Website
 
 Einmal im Terminal (im Projektordner):
 
@@ -147,15 +170,25 @@ Einmal im Terminal (im Projektordner):
 npx wrangler login                                                     # falls noch nicht angemeldet
 npx wrangler pages project create <öffentlich> --production-branch main
 npx wrangler pages secret put DEEPL_REQUIRE_OWN_KEY --project-name <öffentlich>   # Wert: 1
+npx wrangler pages project create <website> --production-branch main
 ```
 
-**Kein** `APP_PASSWORD`, **kein** `DEEPL_API_KEY`, **kein** KV-Namespace für dieses Projekt.
+**Kein** `APP_PASSWORD`, **kein** `DEEPL_API_KEY`, **kein** KV-Namespace für diese beiden Projekte. Die Website
+braucht gar keine Secrets: Sie besteht nur aus Dateien.
 
-Dann in `.env` (lokal, nicht im Repo) die Namen beider Projekte eintragen, damit `npm run deploy` weiß, wohin:
+Dann in `.env` (lokal, nicht im Repo) die Namen der drei Projekte eintragen, damit `npm run deploy` weiß, wohin:
 
 ```
 CF_PAGES_PROJECT_PRIVATE=<privat>
 CF_PAGES_PROJECT_PUBLIC=<öffentlich>
+CF_PAGES_PROJECT_WEBSITE=<website>
+```
+
+Und in `.env.public` die beiden Adressen, aus denen die Website QR-Code, Links, Vorschaubild und Sitemap baut:
+
+```
+PUBLIC_APP_URL=https://app.<domain>/
+PUBLIC_SITE_URL=https://<domain>/
 ```
 
 ### 3.3 Impressum und Datenschutz: deine Angaben
@@ -167,7 +200,7 @@ gitignorierte Datei `.env.public`:
 
 ```
 IMPRESSUM_NAME=Vorname Nachname
-IMPRESSUM_ADDRESS=Straße 1 | 1234 Ort | Österreich
+IMPRESSUM_ADDRESS=Ort
 IMPRESSUM_EMAIL=kontakt@<domain>
 # optional, weitere Zeilen im Impressum (getrennt mit |), z. B. die grundlegende Richtung
 IMPRESSUM_EXTRA=
@@ -175,18 +208,25 @@ IMPRESSUM_EXTRA=
 SOURCE_URL=
 ```
 
-Für die E-Mail lohnt sich eine eigene Adresse oder ein Alias (z. B. bei der Domain), damit die private Adresse
-nicht auf der Seite steht.
+Wie viel der Anschrift auf die Seite muss, hängt von Land und Art des Angebots ab; mehrere Zeilen trennt `|`
+(`Straße 1 | 1234 Ort`). Das ist keine Rechtsberatung, im Zweifel nachfragen.
+
+Für die E-Mail lohnt sich eine eigene Adresse bei der Domain, die an die private weiterleitet (bei vielen
+Anbietern ist ein kleines Mail-Paket mit Weiterleitungen in der Domain enthalten). So steht die private Adresse
+nicht auf der Seite. Gegen einfache Adress-Sammler schreiben die Seiten die Adresse als HTML-Entities
+(`emailLink` in `server/pages.ts`); Menschen sehen und klicken sie ganz normal.
 
 Beim Build schreibt das Vite-Plugin `legal-pages` daraus drei statische Seiten: `/impressum`, `/datenschutz` und
-`/lizenzen` (Texte in `server/pages.ts`). Ansehen vor dem Hochladen:
+`/lizenzen` (Texte in `server/pages.ts`). Die Website bekommt dieselben Texte im eigenen Aussehen
+(`website/postrender.ts`). Ansehen vor dem Hochladen:
 
 ```bash
 npm run build:public && npm run preview:public    # dann http://localhost:4173/impressum
+npm run dev:website                               # dann http://localhost:5181/impressum/
 ```
 
-Fehlen Name, Anschrift oder E-Mail, steht auf beiden Seiten ein roter Hinweis, und **`npm run deploy` lädt die
-öffentliche Ausgabe nicht hoch**.
+Fehlen Name, Anschrift oder E-Mail, steht auf den Seiten ein roter Hinweis, und **`npm run deploy` lädt weder die
+öffentliche App noch die Website hoch**.
 
 Die Texte beschreiben sorgfältig, was die App tut, sind aber keine Rechtsberatung. Einmal selbst lesen und prüfen:
 
@@ -199,14 +239,20 @@ Die Texte beschreiben sorgfältig, was die App tut, sind aber keine Rechtsberatu
   `/third-party-licenses.txt`). Die GPL verlangt, dass der Quellcode erreichbar ist: Das Repo muss unter dem Link
   öffentlich bleiben.
 
-### 3.4 Erster Upload und eigene Domain
+### 3.4 Erster Upload und eigene Domains
 
-1. `npm run deploy:public` baut die öffentliche Ausgabe und lädt sie hoch (nur von `main`, siehe Abschnitt 5).
-   Danach läuft sie unter `https://<öffentlich>.pages.dev`.
-2. Im Cloudflare-Dashboard: **Workers & Pages → `<öffentlich>` → Benutzerdefinierte Domains → Domain
-   einrichten**, `<domain>` eintragen. Liegt die Domain im selben Cloudflare-Konto, legt Cloudflare den
-   DNS-Eintrag selbst an. Nach ein paar Minuten ist `https://<domain>` erreichbar, inklusive Zertifikat.
-3. Optional `www.<domain>` ebenso hinzufügen oder per Weiterleitungsregel auf `<domain>` umleiten.
+1. `npm run deploy:public` und `npm run deploy:website` bauen die öffentliche App und die Website und laden sie
+   hoch (nur von `main`, siehe Abschnitt 5). Danach laufen sie unter `https://<öffentlich>.pages.dev` und
+   `https://<website>.pages.dev`.
+2. **Platzhalter des Anbieters löschen:** Cloudflare → `<domain>` → **DNS → Einträge**: die A- und AAAA-Einträge
+   für `<domain>` und `www` (die Parkseite des Anbieters) löschen. **MX, TXT (SPF) und die Mail-CNAMEs bleiben.**
+   Sonst weigert sich Cloudflare im nächsten Schritt, weil es den Namen schon gibt.
+3. **App:** **Workers & Pages → `<öffentlich>` → Benutzerdefinierte Domains → Domain einrichten**, `app.<domain>`
+   eintragen. Liegt die Domain im selben Cloudflare-Konto, legt Cloudflare den DNS-Eintrag selbst an.
+4. **Website:** ebenso bei `<website>` die Domain `<domain>` eintragen, und `www.<domain>` dazu (oder per
+   Weiterleitungsregel auf `<domain>` umleiten).
+5. Nach ein paar Minuten sind beide Adressen erreichbar, inklusive Zertifikat. Den QR-Code der Website einmal mit
+   dem Handy scannen: Er muss die App unter `app.<domain>` öffnen.
 
 ### 3.5 Schutz vor Missbrauch und Limits
 
@@ -229,17 +275,18 @@ Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit
    öffnen und **Aktivieren**.
 3. **Zustimmungsfenster** (**Google Auth Platform**, früher „OAuth-Zustimmungsbildschirm“):
    - **Branding:** App-Name „Blatt-Reader“, Support-E-Mail (die Adresse aus dem Impressum), Startseite
-     `https://<domain>/`, Datenschutzerklärung `https://<domain>/datenschutz`, autorisierte Domain `<domain>`.
+     `https://<domain>/` (die Website), Datenschutzerklärung `https://app.<domain>/datenschutz`, autorisierte
+     Domain `<domain>` (gilt auch für `app.<domain>`).
      Ein Logo ist optional; mit Logo prüft Google die Marke, das dauert ein paar Tage.
    - **Zielgruppe:** Extern.
    - **Datenzugriff:** nur den Scope `…/auth/drive.file` hinzufügen. **Nicht** `drive.readonly`: Das wäre der
      Generalschlüssel mit Warnseite und 100er-Grenze (Abschnitt 2).
 4. **Client:** **Clients → Client erstellen**, Typ **Webanwendung**. Autorisierte JavaScript-Quellen:
-   `https://<domain>` und `http://localhost:5173` (`npm run dev -- --mode public` zum Ausprobieren; die E2E-Tests
+   `https://app.<domain>` und `http://localhost:5173` (`npm run dev -- --mode public` zum Ausprobieren; die E2E-Tests
    brauchen keine, sie ersetzen Google durch eine Attrappe). Die Client-ID kommt in `.env.public`:
    `VITE_PUBLIC_GOOGLE_CLIENT_ID=…apps.googleusercontent.com`.
 5. **Schlüssel für das Auswahlfenster:** **APIs und Dienste → Anmeldedaten → Anmeldedaten erstellen →
-   API-Schlüssel**. Danach einschränken: Websites `https://<domain>/*` und `http://localhost:5173/*`, APIs nur
+   API-Schlüssel**. Danach einschränken: Websites `https://app.<domain>/*` und `http://localhost:5173/*`, APIs nur
    „Google Picker API“. Dazu braucht das Auswahlfenster die **Projektnummer** (Startseite des Projekts bzw.
    **IAM und Verwaltung → Einstellungen**). Beides kommt ebenfalls in `.env.public`; die Variablennamen legt
    Schritt 7 fest und trägt sie in `.env.example` ein. Der API-Schlüssel ist kein Geheimnis (er steht im
@@ -252,22 +299,18 @@ Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit
 
 ### 3.7 QR-Code
 
-Der QR-Code enthält nur die Adresse. Lokal erzeugen, ohne fremde Website:
+Die Website erzeugt den QR-Code bei jedem Build selbst aus `PUBLIC_APP_URL` (`website/qr.ts`, ohne fremde
+Website) und zeigt daneben die Adresse als Text, für alle, die nicht scannen können. Einen Dialog direkt nach dem
+Scannen gibt es nicht (Abschnitt 4): Die App führt durch die Einrichtung und bietet zum Schluss „App
+installieren“ an. Vor dem Verteilen einmal mit der Kamera-App und mit Google Lens testen: Manche Scanner öffnen
+Links in einer eigenen Ansicht ohne Installation, dort hilft „Im Browser öffnen“.
+
+Für Papier (Aushang, Visitenkarte) reicht derselbe Code, lokal erzeugt:
 
 ```bash
 sudo apt install qrencode
-qrencode -t SVG -o blatt-reader-qr.svg 'https://<domain>/'
+qrencode -t SVG -o blatt-reader-qr.svg 'https://app.<domain>/'
 ```
-
-Auf die Website gehören neben den Code die Adresse als Text (für alle, die nicht scannen können) und zwei Sätze,
-zum Beispiel: „Mit der Handykamera scannen und die Seite im Browser öffnen. Die App führt durch die Einrichtung
-und bietet zum Schluss ‚App installieren‘ an; sonst im Browsermenü ⋮ → ‚App installieren‘.“ Einen Dialog direkt
-nach dem Scannen gibt es nicht (Abschnitt 4). Vor dem Verteilen einmal mit der Kamera-App und mit Google Lens
-testen: Manche Scanner öffnen Links in einer eigenen Ansicht ohne Installation, dort hilft „Im Browser öffnen“.
-
-Eine eigene Website, die den QR-Code beim Build selbst erzeugt, ist geplant: `docs/website.md`. Dort wird
-empfohlen, die App unter `app.<domain>` zu betreiben und die Website unter `<domain>`. Wird das so entschieden,
-ändern sich in diesem Dokument die App-Adresse und die Google-Quellen.
 
 ## 4. Was die öffentliche Ausgabe ausmacht
 
@@ -298,22 +341,30 @@ private Client-ID nie im öffentlichen Build. Bis das Auswahlfenster gebaut ist,
 ## 5. Hochladen im Alltag
 
 ```bash
-npm run deploy             # beide, erst die private, dann die öffentliche
+npm run deploy             # alle drei: erst die private App, dann die öffentliche, dann die Website
 npm run deploy:private     # nur deine
-npm run deploy:public      # nur die öffentliche
+npm run deploy:public      # nur die öffentliche App
+npm run deploy:website     # nur die Website (z. B. nach einer Textänderung in website/index.qmd)
 npm run deploy -- --dry-run   # nur bauen und prüfen, nichts hochladen
 ```
+
+Die Website braucht [Quarto](https://quarto.org) auf dem Rechner, die Apps nicht.
 
 Das Skript (`scripts/deploy.mjs`) baut jedes Mal frisch und prüft vorher und nachher:
 
 - **nur von `main`**: Von einem anderen Branch bricht es ab (`-- --allow-branch` erzwingt es).
 - **nichts Uncommittetes**: Sonst bricht es ab (`-- --allow-dirty` erzwingt es).
-- **Wörterbuch vorhanden** (`public/dict/en-de/index.json`, sonst erst `npm run build:dict`).
-- **keine Test-Client-ID im Build**: Umgebungsvariablen `VITE_*` aus dem Terminal wirft es weg, der Build liest
-  nur die `.env`-Dateien. Steht danach trotzdem `e2e-client.apps.googleusercontent.com` in einer Datei, lädt es
+- **Wörterbuch vorhanden** (`public/dict/en-de/index.json`, sonst erst `npm run build:dict`), nur für die Apps.
+- **nur die `.env`-Dateien zählen**: Umgebungsvariablen `VITE_*`, `IMPRESSUM_*`, `PUBLIC_APP_URL`,
+  `PUBLIC_SITE_URL` und `SOURCE_URL` aus dem Terminal wirft es weg. So kann kein Testwert hochgeladen werden.
+  Steht danach trotzdem die Test-Client-ID `e2e-client.apps.googleusercontent.com` in einer Datei, lädt es
   nichts hoch.
-- **rechtliche Seiten vollständig**: `datenschutz.html` und `lizenzen.html` müssen im Build liegen, und keine Seite
-  darf die Markierung für fehlende Impressum-Angaben tragen (Abschnitt 3.3).
+- **rechtliche Seiten vollständig**: `datenschutz.html` und `lizenzen.html` (Apps) bzw. `impressum/`,
+  `datenschutz/`, `lizenzen/`, `_headers`, `robots.txt` und `sitemap.xml` (Website) müssen im Build liegen, und
+  keine Seite darf die Markierung für fehlende Impressum-Angaben tragen (Abschnitt 3.3).
+- **Website zeigt auf die echten Adressen**: `PUBLIC_APP_URL` und `PUBLIC_SITE_URL` müssen https-Adressen sein
+  und verschieden (App unter `app.<domain>`), und keine Datei der Website darf `localhost` enthalten. Ohne die
+  beiden Variablen baut die Website zwar (für die lokale Vorschau), zeigt aber auf `localhost`.
 - Fehlt der Projektname eines Ziels in `.env`, überspringt es dieses Ziel mit einem Hinweis.
 
 Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --branch main`, dazu Commit-Hash und
@@ -329,6 +380,11 @@ Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --bra
 | „… enthält die E2E-Test-Client-ID“ | Eine `.env`-Datei enthält die Test-ID | Die Zeile in `.env`/`.env.public` korrigieren |
 | „übersprungen: CF_PAGES_PROJECT_… fehlt in .env“ | Projektname nicht eingetragen | Abschnitt 3.2 |
 | „…: Impressum-Angaben fehlen“ | `IMPRESSUM_*` nicht in `.env.public` | Abschnitt 3.3 |
+| „Website: PUBLIC_APP_URL fehlt oder ist keine https-Adresse“ (ebenso `PUBLIC_SITE_URL`) | Adresse fehlt in `.env.public` oder beginnt mit `http://` | Abschnitt 3.2 |
+| „Website: PUBLIC_APP_URL und PUBLIC_SITE_URL zeigen auf dieselbe Adresse“ | App und Website unter einer Adresse | App-Adresse `https://app.<domain>/` eintragen |
+| „… enthält eine lokale Adresse“ | Ein Text in `website/index.qmd` nennt `localhost` | Den Text ändern; App-Adressen nur über `{{< var app_url >}}` |
+| `npm run build:website` ist fehlgeschlagen, „quarto: not found“ | Quarto fehlt | Quarto installieren (quarto.org), dann neu |
+| QR-Code öffnet die falsche Adresse | `PUBLIC_APP_URL` falsch | In `.env.public` korrigieren, `npm run deploy:website` |
 | `/impressum` zeigt die App statt der Seite | Alter Service Worker ohne die neuen Ausnahmen | Seite einmal neu laden; der neue Worker kennt `/impressum` |
 | Wrangler: „Project not found“ | Projekt fehlt oder Tippfehler | `npx wrangler pages project list`, Namen in `.env` prüfen |
 | Öffentliche Seite verlangt ein Passwort | Im öffentlichen Projekt ist `APP_PASSWORD` gesetzt | Secret im Dashboard löschen, neu deployen |
@@ -346,13 +402,16 @@ Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --bra
   wie die Anleitung in der App es beschreibt. Stimmen Links und Menünamen? Sonst `KeyHelp.tsx` anpassen.
 - Ohne Keys (nur Wörterbuch) und mit eigenem DeepL-Key übersetzen.
 - Chrome-DevTools → **Application → Manifest**: keine Fehler bei der Installierbarkeit.
-- `/datenschutz`, `/impressum` und `/lizenzen` lesen.
+- `/datenschutz`, `/impressum` und `/lizenzen` lesen, in der App und auf der Website.
+- Die Website am Computer und am Handy öffnen: am Computer der QR-Code (scannen!), am Handy „App öffnen“.
+  `E2E_EDITION=website npm run e2e` prüft das vorher automatisch mit Testadressen (Abschnitt 7 in `docs/website.md`).
+- Eine Mail an die Impressum-Adresse schicken und schauen, ob sie ankommt.
 - Nach einem Tag im Cloudflare-Dashboard die Function-Aufrufe ansehen: Es sollten nur noch `/api/translate` sein.
 
 **Im Betrieb:**
 
 - Änderungen wie gewohnt committen, dann `npm run deploy` (oder erst `deploy:private`, ausprobieren, dann
-  `deploy:public`). Schemaänderungen nur mit neuer `version(n)` (siehe `CLAUDE.md`).
+  `deploy:public`). Nur Texte der Website geändert: `npm run deploy:website`. Schemaänderungen nur mit neuer `version(n)` (siehe `CLAUDE.md`).
 - Fehlerberichte über GitHub-Issues oder die Impressum-Adresse.
 - Einmal im Jahr: Domain verlängern, Hinweise in der Google Cloud Console lesen, die Bedingungen von DeepL und
   Gemini auf Änderungen prüfen (Tabelle in Abschnitt 2), Datenschutztext und `PRIVACY_UPDATED` anpassen, falls
