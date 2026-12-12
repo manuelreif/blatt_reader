@@ -179,6 +179,47 @@ test.describe('computer', () => {
     await page.keyboard.press('Enter')
     await expect(question).toHaveAttribute('open')
   })
+  test('demo: reader modes by button and key, read mode looks nothing up, mark mode marks', async ({ page }) => {
+    await page.goto('/')
+    const demo = page.locator('.demo')
+    const mode = (name: string) => page.locator('.modes').getByRole('button', { name })
+    const word = demo.locator('button.w').first()
+    const card = page.locator('.demo-card')
+    await expect(mode('Übersetzen')).toHaveAttribute('aria-pressed', 'true')
+
+    // read: a tap looks nothing up
+    await mode('Lesen').click()
+    await expect(demo).toHaveAttribute('data-mode', 'read')
+    await expect(page.locator('.demo-toast')).toContainText('Modus: Lesen')
+    await word.click({ force: true }) // aria-disabled: Playwright would wait for it
+    await expect(word).toHaveAttribute('aria-pressed', 'false')
+    await expect(card.getByRole('button', { name: 'Speichern' })).toHaveCount(0)
+
+    // mark: a tap marks the word, the card changes its color or removes it
+    await mode('Markieren').click()
+    await word.click()
+    await expect(word).toHaveAttribute('data-color', 'yellow')
+    await card.getByRole('button', { name: 'Grün' }).click()
+    await expect(word).toHaveAttribute('data-color', 'green')
+    await card.getByRole('button', { name: 'Fertig' }).click()
+    await expect(word).toHaveAttribute('data-color', 'green') // marks stay in every mode
+    await word.click()
+    await card.getByRole('button', { name: 'Entfernen' }).click()
+    await expect(word).not.toHaveAttribute('data-color')
+
+    // keys only while the focus is in the demo: u = translate, l = read
+    await word.focus()
+    await page.keyboard.press('u')
+    await expect(mode('Übersetzen')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Enter')
+    await expect(card.getByRole('button', { name: 'Speichern' })).toBeVisible()
+    await page.keyboard.press('l') // closes the card
+    await expect(demo).toHaveAttribute('data-mode', 'read')
+    await expect(card.getByRole('button', { name: 'Speichern' })).toHaveCount(0)
+    await page.locator('h1').click()
+    await page.keyboard.press('m')
+    await expect(demo).toHaveAttribute('data-mode', 'read')
+  })
 })
 
 test.describe('phone', () => {
@@ -205,6 +246,41 @@ test.describe('phone', () => {
     await page.goto('/')
     await page.locator('.demo button.w').first().tap()
     await expect(page.locator('.demo-card .flip')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
+  })
+
+  test('a two-finger tap on the book switches the mode, its fingers tap no word', async ({ page }) => {
+    await page.goto('/')
+    const demo = page.locator('.demo')
+    const word = demo.locator('button.w').first()
+    await word.scrollIntoViewIfNeeded()
+    await expect(page.locator('.modes .mode')).toHaveCount(3)
+    const box = (await word.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    const points = [
+      { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 },
+      { x: box.x + box.width / 2 + 120, y: box.y + box.height / 2 + 40, id: 2 },
+    ]
+    const twoFingerTap = async () => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await expect(demo).toHaveAttribute('data-mode', 'translate')
+    await twoFingerTap()
+    await expect(demo).toHaveAttribute('data-mode', 'mark')
+    await expect(page.locator('.demo-toast')).toContainText('Modus: Markieren')
+    await expect(word).not.toHaveAttribute('data-color')
+    await twoFingerTap()
+    await expect(demo).toHaveAttribute('data-mode', 'read')
+    await twoFingerTap()
+    await expect(demo).toHaveAttribute('data-mode', 'translate')
+    await expect(page.locator('.demo-card .flip')).toHaveCount(0)
+
+    // a single tap still looks up
+    await page.waitForTimeout(450)
+    await word.tap()
+    await expect(page.locator('.demo-card .flip')).toBeVisible()
+    // the mode bar fits at 400 px
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
   })
 })

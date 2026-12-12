@@ -13,6 +13,7 @@ import { guardPdfLayers } from './pdfLayers'
 import { HighlightList } from './HighlightList'
 import { addHighlight, bookHighlights, drawnRange, highlightAt, paintHighlights } from './highlights'
 import { HighlightSheet } from './HighlightSheet'
+import { ModeIcon, VocabIcon } from './ModeIcon'
 import { modeForKey, modeInfo, nextMode, tapZone, type ReaderMode } from './modes'
 import { SelectionHandles } from './SelectionHandles'
 import {
@@ -109,7 +110,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
     closeLookup()
     setMarkSheet(null)
     const info = modeInfo(next)
-    setToast(`Modus: ${info.icon} ${info.label} – ${info.hint}`)
+    setToast(`Modus: ${info.label} – ${info.hint}`)
   }
 
   useEffect(() => {
@@ -473,7 +474,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
           onClick={() => switchMode(nextMode(mode))}
           data-testid="mode-switch"
         >
-          <span aria-hidden>{info.icon}</span>
+          <ModeIcon mode={mode} />
           <span className="mode-label">{info.label}</span>
         </button>
         <button
@@ -489,8 +490,8 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
         >
           ☰
         </button>
-        <a className="icon" href={href({ name: 'vocab' })} title="Vokabeln">
-          📒
+        <a className="icon" href={href({ name: 'vocab' })} title="Vokabeln" aria-label="Vokabeln">
+          <VocabIcon />
         </a>
       </header>
 

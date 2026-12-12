@@ -233,7 +233,9 @@ nach Änderungen hier nachtragen.
   verfügbar“ (`lookupKey` → `null`, Popup zeigt Hinweis). `downloadDictionary` legt alles in den Cache
   `dict`, denselben, den der Service Worker für `/dict/` nutzt (Namen synchron halten). Ohne aktiven
   Service Worker (dev, erster Besuch) liest `fetchJson` offline direkt über `caches.match`.
-- **Reader-Modi** (`src/reader/modes.ts`): `read` / `translate` / `mark`, Setting `readerMode` (in
+- **Reader-Modi** (`src/reader/modes.ts`, Symbole `ModeIcon.tsx`: Linien-SVGs mit denselben Pfaden wie die
+  Website, `read`/`translate-mode`/`mark` in `website/assets/style.css`, nur gemeinsam ändern; entworfen mit
+  Codex, keine Emojis; dort auch `VocabIcon`, die Vokabelkarte des Vokabel-Links): `read` / `translate` / `mark`, Setting `readerMode` (in
   `LOCAL_SETTING_KEYS`, also pro Gerät). `attachReaderHandlers` in `selection.ts` verteilt Tippen/Auswahl nach Modus;
   Zwei-Finger-Tipp über den reinen `createGestureTracker` (Taps der beteiligten Finger werden verworfen).
   Lesemodus blättert per Drittel (`tapZone`, x über `frameElement` in Fensterkoordinaten umgerechnet).

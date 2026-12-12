@@ -22,7 +22,7 @@ export function HighlightList({
       <div className="sheet-body">
         {list.length === 0 ? (
           <p className="muted">
-            Noch keine Markierungen in diesem Buch. Im Modus „🖍 Markieren“ ein Wort antippen oder Text auswählen.
+            Noch keine Markierungen in diesem Buch. Im Modus „Markieren“ ein Wort antippen oder Text auswählen.
           </p>
         ) : (
           <ul className="mark-items">

@@ -256,8 +256,8 @@ npm run dev:website      # öffnet http://localhost:5181, lädt nach jedem Speic
 - **Impressum, Datenschutz:** Die Texte stehen in `server/pages.ts` (gemeinsam mit der App), deine Angaben in
   `.env.public` (`IMPRESSUM_*`).
 - **Funktions-Kachel:** `::: {.tile icon="book"}` mit `### Titel` und einem Absatz. Symbole: `book`, `translate`,
-  `lines`, `pen`, `spark`, `offline`, `moon`. Ein neues Symbol braucht eine Zeile in `assets/style.css`
-  (`.tile[data-icon="name"]`, ein SVG-Pfad mit 24×24).
+  `lines`, `pen`, `spark`, `offline`, `moon`, dazu die Modus-Symbole `read`, `translate-mode`, `mark`. Ein neues
+  Symbol braucht eine Zeile in `assets/style.css` (`[data-icon="name"]`, ein SVG-Pfad mit 24×24, Strich 1.6).
 - **Schritt, Datenschutz-Versprechen:** `::: step` bzw. `::: promise` mit `### Titel` und Text. Die Nummern der
   Schritte zählt das CSS.
 - **Frage:** im Block `::: faq` eine Überschrift `### Frage?` und darunter die Antwort. Das Aufklappen macht
@@ -266,6 +266,10 @@ npm run dev:website      # öffnet http://localhost:5181, lädt nach jedem Speic
   (`android`, `desktop`, `ios`) wählt den Reiter für das Gerät des Besuchers vor.
 - **Demo-Wort:** `[fortune]{.w pos="Nomen" de="Vermögen" senses="Glück; Vermögen, Reichtum; Schicksal"}`. Den
   Satz findet die Seite selbst. Bedeutungen von Hand schreiben, nie aus dem Ding-Wörterbuch kopieren (GPL).
+- **Modus-Leiste der Demo:** im Block `::: modes` eine Zeile pro Modus,
+  `[Markieren]{.mode mode="mark" icon="mark" hint="…"}`. `mode` ist `read`, `translate` oder `mark` (Reihenfolge
+  wie in der App, der Zwei-Finger-Tipp schaltet reihum), `hint` erscheint nach dem Wechsel und in der leeren Karte.
+  Die drei Symbole sind dieselben wie in der App (`src/reader/ModeIcon.tsx`): Pfade nur gemeinsam ändern.
 - **Nicht als Klassen verwenden:** `section` (Pandoc verschluckt sie), `aside` und `column-margin` (Quarto macht
   daraus Randnotizen). Neue Klassen brauchen Regeln in `assets/style.css`.
 - **Ehrlichkeit:** Jede Aussage muss die App heute schon erfüllen.

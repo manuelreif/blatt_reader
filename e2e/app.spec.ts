@@ -724,7 +724,7 @@ test('EPUB: reader modes – read mode looks nothing up, marks are kept with col
   // read mode: a tap on a word does not open the lookup
   await page.keyboard.press('l')
   await expect(modeSwitch).toContainText('Lesen')
-  await expect(page.getByTestId('reader-toast')).toContainText('Modus: 📖 Lesen')
+  await expect(page.getByTestId('reader-toast')).toContainText('Modus: Lesen')
   await clickWord(page, frame, 'splendid')
   await page.waitForTimeout(400)
   await expect(page.getByTestId('lookup-sheet')).toHaveCount(0)

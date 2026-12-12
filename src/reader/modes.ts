@@ -1,11 +1,11 @@
-// Reader modes (like vim's): what a tap or a selection in the book does.
+// Reader modes (like vim's): what a tap or a selection in the book does. Symbols: ModeIcon.tsx.
 
 export type ReaderMode = 'read' | 'translate' | 'mark'
 
-export const READER_MODES: { mode: ReaderMode; icon: string; label: string; hint: string }[] = [
-  { mode: 'read', icon: '📖', label: 'Lesen', hint: 'Tippen links/rechts blättert' },
-  { mode: 'translate', icon: '🔤', label: 'Übersetzen', hint: 'Wort antippen schlägt nach' },
-  { mode: 'mark', icon: '🖍', label: 'Markieren', hint: 'Wort antippen oder Text auswählen markiert' },
+export const READER_MODES: { mode: ReaderMode; label: string; hint: string }[] = [
+  { mode: 'read', label: 'Lesen', hint: 'Tippen links/rechts blättert' },
+  { mode: 'translate', label: 'Übersetzen', hint: 'Wort antippen schlägt nach' },
+  { mode: 'mark', label: 'Markieren', hint: 'Wort antippen oder Text auswählen markiert' },
 ]
 
 export const modeInfo = (mode: ReaderMode) => READER_MODES.find(m => m.mode === mode) ?? READER_MODES[1]

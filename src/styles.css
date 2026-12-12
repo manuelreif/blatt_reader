@@ -1980,6 +1980,14 @@ h2 {
   white-space: nowrap;
 }
 
+/* line symbols of the reader bar (src/reader/ModeIcon.tsx) */
+.line-icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.22em;
+}
+
 .reader-stage {
   border-top: 3px solid transparent;
 }

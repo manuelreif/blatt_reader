@@ -40,3 +40,84 @@ export function parseSenses(value) {
     .map(s => s.trim())
     .filter(Boolean)
 }
+
+/**
+ * The mode after `current` in `modes`, round and round (like nextMode in src/reader/modes.ts).
+ * @param {string[]} modes
+ * @param {string} current
+ * @returns {string}
+ */
+export function nextMode(modes, current) {
+  return modes[(modes.indexOf(current) + 1) % modes.length]
+}
+
+/**
+ * @typedef {{ touches: number, points: { id: number, x: number, y: number }[], t: number }} TouchSample
+ * touches: fingers on the screen after the event; points: the fingers that changed
+ */
+
+const TAP_MS = 350
+const TAP_MOVE = 12
+
+/**
+ * Detects a two-finger tap, with the thresholds of createGestureTracker in src/reader/modes.ts (the website
+ * has no build step and cannot import from src/). `multi` tells whether a multi-finger gesture is running or
+ * just ended: the clicks of its fingers are no taps on a word.
+ */
+export function createTwoFingerTap() {
+  let start = 0
+  let maxFingers = 0
+  let moved = false
+  /** @type {Map<number, { x: number, y: number }>} */
+  const origin = new Map()
+  let lastMultiEnd = -Infinity
+
+  /** @param {TouchSample} s */
+  const track = s => {
+    for (const p of s.points) {
+      const o = origin.get(p.id)
+      if (o && Math.hypot(p.x - o.x, p.y - o.y) > TAP_MOVE) moved = true
+    }
+  }
+
+  return {
+    /** @param {TouchSample} s */
+    start(s) {
+      if (origin.size === 0) {
+        start = s.t
+        maxFingers = 0
+        moved = false
+      }
+      for (const p of s.points) origin.set(p.id, { x: p.x, y: p.y })
+      maxFingers = Math.max(maxFingers, s.touches, origin.size)
+    },
+    move: track,
+    /**
+     * true when this touchend finishes a two-finger tap
+     * @param {TouchSample} s
+     */
+    end(s) {
+      track(s)
+      if (s.touches > 0) return false
+      origin.clear()
+      if (maxFingers < 2) return false
+      lastMultiEnd = s.t
+      return maxFingers === 2 && !moved && s.t - start <= TAP_MS
+    },
+    /**
+     * touchcancel: the gesture is off
+     * @param {number} t
+     */
+    cancel(t) {
+      origin.clear()
+      if (maxFingers > 1) lastMultiEnd = t
+    },
+    /**
+     * a multi-finger gesture is running or ended just now
+     * @param {number} t
+     */
+    multi(t) {
+      return maxFingers > 1 && (origin.size > 0 || t - lastMultiEnd < 400)
+    },
+  }
+}

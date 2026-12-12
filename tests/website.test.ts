@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { imprintFromEnv, repoWebUrl as appRepoWebUrl, websitePages, type SiteInfo } from '../server/pages.ts'
-import { parseSenses, sentenceAround, splitAt } from '../website/assets/demo-lib.js'
+import { createTwoFingerTap, nextMode, parseSenses, sentenceAround, splitAt } from '../website/assets/demo-lib.js'
 import { qrSvg } from '../website/qr.ts'
 import {
   appUrlFrom,
@@ -123,6 +123,61 @@ describe('website: demo', () => {
   it('reads senses separated by semicolons', () => {
     expect(parseSenses('Glück; Vermögen, Reichtum ;; Schicksal')).toEqual(['Glück', 'Vermögen, Reichtum', 'Schicksal'])
     expect(parseSenses(undefined)).toEqual([])
+  })
+})
+
+describe('website: reader modes in the demo', () => {
+  // [Lesen]{.mode mode="read" icon="read" hint="…"} in index.qmd
+  const modes = [...qmd.matchAll(/\[([^\]]+)\]\{\.mode ([^}]*)\}/g)].map(m => ({
+    label: m[1]!,
+    attrs: Object.fromEntries([...m[2]!.matchAll(/(\w+)="([^"]*)"/g)].map(a => [a[1], a[2]])),
+  }))
+  const css = readFileSync(new URL('../website/assets/style.css', import.meta.url), 'utf8')
+
+  it('names the three modes of the app, in its order, each with a symbol and a hint', () => {
+    expect(modes.map(m => m.attrs.mode)).toEqual(['read', 'translate', 'mark'])
+    expect(modes.map(m => m.label)).toEqual(['Lesen', 'Übersetzen', 'Markieren'])
+    for (const { label, attrs } of modes) {
+      expect(attrs.hint, label).toBeTruthy()
+      expect(css, label).toContain(`[data-icon="${attrs.icon}"] { --icon:`)
+    }
+  })
+  it('switches round and round', () => {
+    const order = ['read', 'translate', 'mark']
+    expect(nextMode(order, 'read')).toBe('translate')
+    expect(nextMode(order, 'translate')).toBe('mark')
+    expect(nextMode(order, 'mark')).toBe('read')
+  })
+
+  const finger = (id: number, x = 100, y = 100) => ({ id, x, y })
+  /** two fingers down at t, both up at `up`; `dx` moves the second finger before it lifts */
+  const twoFingers = (up: number, dx = 0) => {
+    const g = createTwoFingerTap()
+    g.start({ touches: 1, points: [finger(1)], t: 0 })
+    g.start({ touches: 2, points: [finger(2, 200)], t: 20 })
+    if (dx) g.move({ touches: 2, points: [finger(2, 200 + dx)], t: up / 2 })
+    expect(g.end({ touches: 1, points: [finger(1)], t: up - 10 })).toBe(false)
+    return { g, tap: g.end({ touches: 0, points: [finger(2, 200 + dx)], t: up }) }
+  }
+
+  it('detects a short two-finger tap, and ignores the clicks of its fingers just after it', () => {
+    const { g, tap } = twoFingers(200)
+    expect(tap).toBe(true)
+    expect(g.multi(300)).toBe(true)
+    expect(g.multi(1000)).toBe(false)
+  })
+  it('a long press, a moving finger, one or three fingers are no two-finger tap', () => {
+    expect(twoFingers(600).tap).toBe(false)
+    expect(twoFingers(200, 40).tap).toBe(false)
+
+    const one = createTwoFingerTap()
+    one.start({ touches: 1, points: [finger(1)], t: 0 })
+    expect(one.end({ touches: 0, points: [finger(1)], t: 100 })).toBe(false)
+    expect(one.multi(150)).toBe(false)
+
+    const three = createTwoFingerTap()
+    three.start({ touches: 3, points: [finger(1), finger(2, 150), finger(3, 200)], t: 0 })
+    expect(three.end({ touches: 0, points: [finger(1), finger(2, 150), finger(3, 200)], t: 100 })).toBe(false)
   })
 })
 

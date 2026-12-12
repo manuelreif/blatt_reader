@@ -163,6 +163,38 @@ h2[data-eyebrow]::before {
 .w:focus-visible { outline-color: #1f3350; }
 
 .demo-card { position: sticky; top: 100px; perspective: 1600px; }
+
+/* reader modes in the demo: ::: modes with [Label]{.mode …}; assets/site.js makes the buttons, without
+   JavaScript the bar stays hidden. Mark colors as in the app (HIGHLIGHT_CSS in src/reader/selection.ts). */
+.modes { display: none; }
+.modes.ready { display: block; margin: 0 0 18px; }
+.mode-group { display: inline-flex; gap: 6px; padding: 4px; border-radius: 16px; background: rgb(0 0 0 / 0.25); box-shadow: 0 0 0 1px var(--line) inset; }
+.mode {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 0; border-radius: 12px; background: none; color: var(--muted); font-family: inherit; font-weight: 600; font-size: 15px; cursor: pointer;
+}
+.mode:hover { color: var(--ink); }
+.mode[aria-pressed="true"] { background: var(--cream); color: var(--navy); }
+.mode-icon { width: 20px; height: 20px; flex: none; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.demo[data-mode="read"] .w { cursor: text; text-decoration-color: transparent; }
+.demo[data-mode="read"] .w:not([data-color]):hover { background: none; }
+.w[data-color], .demo mark[data-color] { text-decoration-color: transparent; color: inherit; }
+.w[data-color="yellow"], .demo mark[data-color="yellow"], .swatch[data-color="yellow"] { background: rgb(255 213 0 / 0.42); }
+.w[data-color="green"], .demo mark[data-color="green"], .swatch[data-color="green"] { background: rgb(80 200 90 / 0.36); }
+.w[data-color="blue"], .demo mark[data-color="blue"], .swatch[data-color="blue"] { background: rgb(70 150 255 / 0.34); }
+.w[data-color="pink"], .demo mark[data-color="pink"], .swatch[data-color="pink"] { background: rgb(255 90 170 / 0.32); }
+.demo[data-mode="mark"] .w[aria-pressed="true"] { box-shadow: 0 0 0 2px #1f3350; }
+.book { position: relative; }
+.demo-toast {
+  position: absolute; top: 14px; left: 50%; translate: -50% -6px; width: max-content; max-width: calc(100% - 28px);
+  padding: 10px 16px; border-radius: 12px; background: #141f2d; color: #f6f1e2; box-shadow: 0 12px 30px -12px #000;
+  font: 500 14px/1.45 'Inter Variable', system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity 0.2s, translate 0.2s;
+}
+.demo-toast.show { opacity: 1; translate: -50% 0; }
+.swatches { display: flex; gap: 12px; }
+.swatch { width: 40px; height: 40px; border: 0; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px #e1d9c5 inset; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #fffcf5, 0 0 0 4px #1f3350; }
+.mark-card .sentence { margin-top: 18px; }
 .card-empty {
   display: grid; place-items: center; gap: 14px; min-height: 340px; padding: 30px; text-align: center; color: var(--muted);
   border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line) inset; background: var(--glass);
@@ -232,14 +264,18 @@ h2[data-eyebrow]::before {
 .tile-quiz .phone-small .screen { border-radius: 30px 30px 0 0; }
 .tile strong { font-variant-numeric: tabular-nums; }
 
-/* symbols (24×24, stroked); a new one: add a rule and use its name in index.qmd */
-.tile[data-icon="book"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4.5A1.5 1.5 0 0 1 6.5 3H18v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H18'/%3E%3C/svg%3E"); }
-.tile[data-icon="translate"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h7m-3.5 0v-2m3 2c-.6 3.8-3 6.6-6.5 8m3-4.5c1 1.8 2.6 3.2 4.5 4M12.5 20l4-9 4 9m-6.8-2.5h5.6'/%3E%3C/svg%3E"); }
-.tile[data-icon="lines"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h7m6-4 3 3-3 3'/%3E%3C/svg%3E"); }
-.tile[data-icon="pen"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 4 6 6-9 9H5v-6zM4 21h16'/%3E%3C/svg%3E"); }
-.tile[data-icon="spark"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
-.tile[data-icon="offline"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M8.5 8.6A6 6 0 0 0 6 12m3.5 3.5a3.5 3.5 0 0 1 5 0M2 8.8A15 15 0 0 1 5.3 6.4m4-1.2A15 15 0 0 1 22 8.8m-4 3.6a10 10 0 0 0-2.3-1.5M12 20h.01'/%3E%3C/svg%3E"); }
-.tile[data-icon="moon"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E"); }
+/* symbols (24×24, stroked), for tiles and mode buttons; a new one: add a rule and use its name in index.qmd.
+   read, translate-mode and mark are the reader modes, with the same paths as src/reader/ModeIcon.tsx */
+[data-icon="book"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4.5A1.5 1.5 0 0 1 6.5 3H18v15H6.5A1.5 1.5 0 0 0 5 19.5m0-15v15m0 0A1.5 1.5 0 0 0 6.5 21H18'/%3E%3C/svg%3E"); }
+[data-icon="translate"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h7m-3.5 0v-2m3 2c-.6 3.8-3 6.6-6.5 8m3-4.5c1 1.8 2.6 3.2 4.5 4M12.5 20l4-9 4 9m-6.8-2.5h5.6'/%3E%3C/svg%3E"); }
+[data-icon="lines"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h7m6-4 3 3-3 3'/%3E%3C/svg%3E"); }
+[data-icon="pen"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14 4 6 6-9 9H5v-6zM4 21h16'/%3E%3C/svg%3E"); }
+[data-icon="spark"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M6 18l2-2m8-8 2-2'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E"); }
+[data-icon="offline"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18M8.5 8.6A6 6 0 0 0 6 12m3.5 3.5a3.5 3.5 0 0 1 5 0M2 8.8A15 15 0 0 1 5.3 6.4m4-1.2A15 15 0 0 1 22 8.8m-4 3.6a10 10 0 0 0-2.3-1.5M12 20h.01'/%3E%3C/svg%3E"); }
+[data-icon="moon"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'/%3E%3C/svg%3E"); }
+[data-icon="read"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6c-2.5-1.6-5.5-2-9-1.5v14c3.5-.5 6.5-.1 9 1.5 2.5-1.6 5.5-2 9-1.5v-14c-3.5-.5-6.5-.1-9 1.5zM12 6v14'/%3E%3C/svg%3E"); }
+[data-icon="translate-mode"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 12 4-9 4 9M4.2 9.5h5.6M19 18l2 2'/%3E%3Ccircle cx='16' cy='15' r='4'/%3E%3C/svg%3E"); }
+[data-icon="mark"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 3 6 6-10 10-6-6zM5 13l-2 6h8M3 21h10'/%3E%3C/svg%3E"); }
 
 /* privacy: a navy band across the full width */
 .band { position: relative; isolation: isolate; margin-block: 40px; }
@@ -335,4 +371,7 @@ h2[data-eyebrow]::before {
   .bar { padding-top: 10px; }
   .bar-inner { height: 56px; }
   .face { padding: 22px 20px 20px; }
+  .mode-group { display: flex; }
+  .mode { flex: 1; gap: 6px; padding: 0 6px; font-size: 14px; }
+  .mode-icon { width: 18px; height: 18px; }
 }

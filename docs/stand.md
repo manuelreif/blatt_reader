@@ -180,6 +180,12 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
 - [x] Website (Quarto, `website/`, Stil „Dunkel & modern“, App unter `app.<domain>`): alle Abschnitte, Demo zum
       Antippen, QR-Code mit Emblem beim Build, Texte in `website/index.qmd` zum Selberpflegen (`docs/website.md`).
       Geprüft: Unit, Screenshots 390/1440 px, Demo per Klick, kein Querscrollen, QR-Code der Seite dekodiert.
+- [x] Website: die drei Reader-Modi in der Demo (Leiste Lesen/Übersetzen/Markieren, Zwei-Finger-Tipp auf das Buch,
+      Tasten l/u/m nur mit Fokus in der Demo, Markieren mit vier Farben). Modus-Symbole in App und Website als
+      Linien-SVGs statt Emojis, in der Leiste des Readers auch die Vokabelkarte statt 📒 (12.12.2026). Geprüft: Unit (Geste), E2E Website (Knöpfe, Tasten, Zwei-Finger-Tipp per
+      CDP, 400 px), App-E2E privat und öffentlich, Screenshots hell/dunkel. Noch offen: Zwei-Finger-Tipp am echten
+      Handy (Website und App), `public/screenshots/wide-1.jpg` zeigt noch die alten Emojis: `npm run screenshots` bricht beim breiten Bild
+      ab, das DeepL-Feld unter `#/settings/deepl` wird beim Eintragen immer wieder neu gezeichnet (Ursache offen).
 - [x] Website: Impressum, Datenschutz, Lizenzen (aus `server/pages.ts`, E-Mail nur als Entities, auch in der App),
       `_headers` mit CSP ohne `'unsafe-inline'`, `robots.txt`, `sitemap.xml`, Open Graph, JSON-LD, Vorschaubild
       (`npm run og:website`). Geprüft: Unit, gebaute Seite mit ihren Headern in Chromium (390/1440 px, keine

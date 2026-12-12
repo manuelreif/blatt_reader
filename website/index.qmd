@@ -36,8 +36,7 @@ description-meta: "Lies englische Bücher als EPUB oder PDF, tippe auf ein Wort 
 # Englisch lernen mit den Büchern, die du ohnehin lesen willst.
 
 ::: lede
-Tippe auf ein Wort und sieh die Übersetzung **im Satz**. Speichere es, und der Blatt-Reader fragt dich ab,
-**kurz bevor du es vergessen würdest.** Deine Bücher und Wörter bleiben auf deinem Gerät.
+Tippe auf ein Wort und sieh die Übersetzung **im Satz**. Speichere es, und der Blatt-Reader fragt dich ab. Deine Bücher und Wörter bleiben auf **deinem Gerät**.
 :::
 
 <!-- am Computer: QR-Code; am Handy: Knöpfe -->
@@ -70,7 +69,17 @@ Die Kamera öffnet die App. Oder tippe die Adresse ein:
 ::: {#ausprobieren .part}
 ## Tippe auf ein Wort. {eyebrow="Probier's aus"}
 
-So fühlt sich Nachschlagen im Blatt-Reader an. In der App geht das mit jedem Wort, hier mit den unterstrichenen.
+Der Blatt-Reader hat drei Modi: **Lesen** zum Blättern, **Übersetzen** zum Nachschlagen und **Markieren** für
+Textstellen und Notizen. Du wechselst mit einem **Tipp mit zwei Fingern** auf die Seite. Probier's hier aus, mit
+den unterstrichenen Wörtern. In der App geht das mit jedem Wort.
+
+<!-- Modus-Leiste über dem Buch. icon: read, translate-mode, mark (assets/style.css). hint erscheint nach dem Wechsel. -->
+
+::: modes
+[Lesen]{.mode mode="read" icon="read" hint="Tippen schlägt nichts nach. In der App blätterst du mit einem Tipp an den linken oder rechten Rand."}
+[Übersetzen]{.mode mode="translate" icon="translate-mode" hint="Tippe im Text auf ein unterstrichenes Wort."}
+[Markieren]{.mode mode="mark" icon="mark" hint="Tippe auf ein unterstrichenes Wort, um es zu markieren."}
+:::
 
 ::: demo
 ::: {.book lang="en"}
@@ -94,6 +103,11 @@ or other of their daughters.
 :::
 :::
 
+::: hint
+Am Handy und Tablet: **zwei Finger kurz auf die Seite tippen**, dann kommt der nächste Modus. Am Computer gibt es
+in der Leiste über dem Buch den Modus-Knopf und die Tasten **l** (Lesen), **u** (Übersetzen) und **m** (Markieren).
+:::
+
 ::: note
 Die Bedeutungen dieser Vorschau sind von Hand geschrieben. In der App kommen sie aus dem Offline-Wörterbuch und,
 wenn du willst, von DeepL.
@@ -108,7 +122,7 @@ wenn du willst, von DeepL.
 ::: steps
 ::: step
 ### Lesen
-Öffne dein eigenes englisches Buch als EPUB oder PDF, am Handy wie am Computer.
+Öffne dein eigenes englisches Buch als EPUB oder PDF, am Tablet, am Smartphone oder am Computer.
 :::
 
 ::: step
@@ -162,7 +176,7 @@ Deine eigenen Bücher. Sie bleiben auf deinem Gerät, nichts wird hochgeladen.
 
 ::: {.tile icon="pen"}
 ### Markierungen
-Textstellen in Farben markieren, mit Notizen versehen und pro Buch wiederfinden.
+Im Modus Markieren Textstellen in vier Farben hervorheben, mit Notizen versehen und pro Buch wiederfinden.
 :::
 
 ::: {.tile icon="spark"}
@@ -173,7 +187,7 @@ kostenlosen Gemini-Key.
 
 ::: {.tile icon="offline"}
 ### Funktioniert offline
-Einmal geöffnet, läuft die App auch ohne Netz. Nur DeepL und Gemini brauchen Internet.
+Einmal geöffnet, läuft die App auch ohne Netz. Nur DeepL und Gemini brauchen eine Internetverbindung.
 :::
 
 ::: {.tile icon="moon"}
@@ -264,16 +278,21 @@ wenn du einen eigenen kostenlosen Key einträgst. Die App erklärt dir, wie du i
 ### Wo liegen meine Bücher?
 Im Speicher deines Browsers, auf deinem Gerät. Bücher, Wörter und Lernstand werden auf keinen Server geladen.
 
-### Welche Sprachen gehen?
-Englische Bücher mit Übersetzungen und Erklärungen auf Deutsch. Andere Sprachen gibt es derzeit nicht.
+### Welche Sprachen werden unterstützt?
+Englische Bücher mit Übersetzungen und Erklärungen auf Deutsch. 
+Natürlich kann man jedes beliebige Buch in jeder beliebigen Sprache lesen.
+Verwende dazu den Lesemodus!
 
-### Geht das am iPhone?
-Der Blatt-Reader läuft im Browser und sollte auch in Safari funktionieren. Gebaut ist er für Android und den
+### Ist das iPhone unterstützt?
+Der Blatt-Reader läuft im Browser und sollte auch in Safari funktionieren. 
+Gebaut ist er für Android und den
 Computer, am iPhone ist er noch nicht getestet.
 
 ### Wie sichere ich meine Daten?
-In den Einstellungen unter „Sicherung herunterladen“ speicherst du Wörter, Lernstand und Markierungen als Datei. Auf
-einem anderen Gerät spielst du sie mit „Sicherung einspielen“ wieder ein. Die App erinnert dich regelmäßig daran.
+In den Einstellungen unter „Sicherung herunterladen“ speicherst du Wörter, 
+Lernstand und Markierungen als Datei. Auf
+einem anderen Gerät spielst du sie mit „Sicherung einspielen“ wieder ein. 
+Die App erinnert dich regelmäßig daran.
 :::
 :::
 
