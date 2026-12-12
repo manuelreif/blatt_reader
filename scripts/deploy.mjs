@@ -31,7 +31,7 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 
 const APP_PAGES = ['datenschutz.html', 'lizenzen.html']
-const WEBSITE_PAGES = ['index.html', 'datenschutz/index.html', 'impressum/index.html', 'lizenzen/index.html', '_headers', 'robots.txt', 'sitemap.xml']
+const WEBSITE_PAGES = ['index.html', '404.html', 'datenschutz/index.html', 'impressum/index.html', 'lizenzen/index.html', '_headers', 'robots.txt', 'sitemap.xml']
 const TARGETS = {
   private: { script: 'build', dir: 'dist', projectVar: 'CF_PAGES_PROJECT_PRIVATE', label: 'private Ausgabe', pages: APP_PAGES, app: true },
   public: { script: 'build:public', dir: 'dist-public', projectVar: 'CF_PAGES_PROJECT_PUBLIC', label: 'öffentliche Ausgabe', pages: APP_PAGES, app: true },

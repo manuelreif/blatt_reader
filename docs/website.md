@@ -217,8 +217,12 @@ kommt ganz aus dem eigenen CSS.
    und Fragen per Tastatur; kein Querscrollen bei 400 px, auch mit offener Karte.
 7. [x] **Doku:** `docs/veroeffentlichen.md` (Adresse `app.<domain>`, drittes Cloudflare-Projekt, Mail-Einträge und
    DNSSEC beim Umzug, Platzhalter-Einträge vor den eigenen Domains löschen, 12.12.2026).
-8. [ ] **Online stellen** (mit dem Besitzer): Cloudflare-Projekte `<öffentlich>` und `<website>` anlegen, eigene
-   Domains `app.<domain>` und `<domain>`, dann `npm run deploy` von `main` (`docs/veroeffentlichen.md` 3.2, 3.4).
+8. [x] **Eigene Fehlerseite** `404.html` (aus `websitePages` in `server/pages.ts`, 12.12.2026): Pages liefert sie
+   für jede unbekannte Adresse mit Status 404, statt der Startseite. Geprüft: Unit und E2E (Status, Text,
+   noindex, Weg zurück, keine CSP-Fehler).
+9. [x] **Online stellen** (12.12.2026): Cloudflare-Projekte `<öffentlich>` und `<website>` angelegt, eigene Domains
+   `app.<domain>`, `<domain>` und `www.<domain>` verbunden (Platzhalter des Anbieters ersetzt), `npm run deploy`
+   von `main` (`docs/veroeffentlichen.md` 3.2, 3.4).
 
 ## 8. Was der Besitzer vorher erledigen muss
 

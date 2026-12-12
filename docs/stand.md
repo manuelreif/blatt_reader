@@ -176,7 +176,8 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
 - [x] Website: Deploy-Ziel `npm run deploy:website` mit Prüfungen (Adressen https, kein `localhost`), E2E-Tests
       (`E2E_EDITION=website npm run e2e`: QR-Code dekodiert, Links, Computer/Handy, keine fremden Anfragen, CSP,
       Tastatur, 400 px), Anleitung `docs/veroeffentlichen.md` für `app.<domain>` und drei Projekte (12.12.2026).
-      **Noch offen:** Cloudflare-Projekte und eigene Domains anlegen, dann hochladen (`docs/website.md` Abschnitt 7).
+      Eigene Fehlerseite `404.html`. **Online seit 12.12.2026:** Website unter `<domain>`, öffentliche App unter
+      `app.<domain>` (Adressen in `CLAUDE.local.md`). Noch offen: Praxistest auf dem Handy (QR scannen, installieren).
 
 **Als Nächstes (geplant ab 23.11.2026): Praxistest auf Android**, in Chrome die Live-Adresse (`CLAUDE.local.md`)
 öffnen, anmelden, Menü → „App installieren“, dann in der installierten App:

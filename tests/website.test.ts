@@ -182,13 +182,22 @@ describe('website: legal pages', () => {
   }
   const pages = websitePages(info, 'https://app.example.org/')
 
-  it('has imprint, privacy notice and licenses as directories', () => {
-    expect(Object.keys(pages).sort()).toEqual(['datenschutz/index.html', 'impressum/index.html', 'lizenzen/index.html'])
-    for (const html of Object.values(pages)) {
+  it('has imprint, privacy notice and licenses as directories, and the error page', () => {
+    expect(Object.keys(pages).sort()).toEqual(['404.html', 'datenschutz/index.html', 'impressum/index.html', 'lizenzen/index.html'])
+    for (const [path, html] of Object.entries(pages)) {
       expect(html).toContain('href="/impressum/"')
       expect(html).toContain('href="https://app.example.org/"')
-      expect(html).not.toContain('noindex')
+      if (path !== '404.html') expect(html).not.toContain('noindex')
     }
+  })
+
+  it('error page: not for search engines, links to the start and the app, absolute paths only', () => {
+    const html = pages['404.html']!
+    expect(html).toContain('<meta name="robots" content="noindex">')
+    expect(html).toContain('Seite nicht gefunden')
+    expect(html).toContain('href="/"')
+    // served for any path, e.g. /a/b/c: nothing may be relative
+    expect(html).not.toMatch(/(?:href|src)="(?!\/|https:|mailto:|#)/)
   })
 
   it('names the operator, the e-mail address only as entities', () => {

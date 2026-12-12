@@ -1,7 +1,7 @@
 // Serves the built website (dist-website/) for e2e/website.spec.ts the way Cloudflare Pages does: the
 // headers from its _headers file, a directory answers with its index.html, a directory without the
-// trailing slash is redirected. Unlike Pages (which answers an unknown path with the start page when
-// there is no 404.html) an unknown path is a 404 here, so a broken link fails the test.
+// trailing slash is redirected, an unknown path gets 404.html with status 404 (Pages without 404.html
+// would answer with the start page and 200; here plain 404 then, so a broken link still fails a test).
 //
 //   node e2e/serve-website.mjs <dir> <port>
 import { createServer } from 'node:http'
@@ -53,11 +53,16 @@ createServer((req, res) => {
     }
     file = join(file, 'index.html')
   }
+  let status = 200
   if (!existsSync(file)) {
-    res.writeHead(404, { 'content-type': 'text/plain' }).end('404')
-    return
+    if (!existsSync(join(dir, '404.html'))) {
+      res.writeHead(404, { 'content-type': 'text/plain' }).end('404')
+      return
+    }
+    file = join(dir, '404.html')
+    status = 404
   }
   const headers = Object.assign({}, ...rules.filter(r => r.test.test(path)).map(r => r.headers))
-  res.writeHead(200, { ...headers, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+  res.writeHead(status, { ...headers, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
   res.end(readFileSync(file))
 }).listen(Number(port), () => console.log(`website on http://localhost:${port}/ from ${dir}`))

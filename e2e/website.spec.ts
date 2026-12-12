@@ -107,6 +107,20 @@ test.describe('computer', () => {
     expect(await page.locator(`a[href="${APP}"]`).count()).toBeGreaterThanOrEqual(3)
   })
 
+  test('unknown address: own error page with status 404, without CSP errors, way back to the start', async ({ page, baseURL }) => {
+    const problems = watch(page, baseURL!)
+    const response = await page.goto('/gibt/es/nicht')
+    expect(response?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seite nicht gefunden')
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+    await expect(page.locator(`a[href="${APP}"]`).first()).toBeVisible()
+    // only the expected 404 of the page itself (once as response, once in the console), nothing else broken
+    expect(problems.filter(p => !p.includes('/gibt/es/nicht') && !p.includes('status of 404'))).toEqual([])
+    expect(problems.filter(p => p.includes('404'))).toHaveLength(2)
+    await page.getByRole('link', { name: 'Zur Startseite' }).first().click()
+    await expect(page).toHaveURL(`${baseURL}/`)
+  })
+
   test('legal pages carry the operator details and link back', async ({ page }) => {
     await page.goto('/impressum/')
     await expect(page.locator('body')).toContainText(E2E_IMPRINT.IMPRESSUM_NAME)

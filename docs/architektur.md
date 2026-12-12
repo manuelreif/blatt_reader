@@ -53,7 +53,9 @@ nach Änderungen hier nachtragen.
     `E2E_EDITION=website` → `e2e/website.spec.ts`: `npm run build:website` mit `E2E_SITE` und `E2E_IMPRINT` aus
     `playwright.config.ts` (die Shell gewinnt in `prerender.ts` über `.env.public`), dann `e2e/serve-website.mjs`
     auf 4181. Der kleine Server wendet `_headers` an (CSP wie auf Pages), beantwortet Ordner mit `index.html`,
-    leitet Ordner ohne `/` um und gibt für Unbekanntes 404 (Pages gäbe ohne `404.html` die Startseite). Der
+    leitet Ordner ohne `/` um und gibt für Unbekanntes `404.html` mit Status 404, wie Pages. Ohne `404.html`
+    gäbe Pages die Startseite mit 200 aus; darum schreibt `websitePages` eine eigene (noindex, nur absolute Pfade,
+    weil sie unter jeder Adresse ausgeliefert wird). Der
     QR-Code wird im Browser auf eine Leinwand gezeichnet und mit jsQR (nur devDependency) gelesen. Nie
     wiederverwendet: Ein laufendes `quarto preview` hätte die echten Adressen.
 - **Name:** sichtbar überall „Blatt-Reader“. Interne Kennungen heißen absichtlich weiter `vokabel-reader`:

@@ -293,6 +293,9 @@ export function websitePages(info: SiteInfo, appUrl: string): Record<string, str
     a('/lizenzen/', 'Lizenzen'),
   ]
   const page = (title: string, body: string) => shell(title, body, links, WEBSITE_STYLE, true)
+  // Pages answers every unknown path with /404.html and status 404 (without it: the start page, status 200)
+  const notFound = `  <p>Diese Seite gibt es hier nicht, vielleicht ein Tippfehler in der Adresse.</p>
+  <p>${a('/', 'Zur Startseite')} oder gleich ${a(appUrl, 'zur App')}.</p>`
   const licenses = `  <h2>Blatt-Reader</h2>
   <p>Der Code der App und dieser Website steht unter der MIT-Lizenz, ${escapeHtml(info.copyright)}.${info.sourceUrl ? ` Quellcode: ${a(info.sourceUrl, info.sourceUrl)}` : ''}</p>
 
@@ -308,5 +311,6 @@ export function websitePages(info: SiteInfo, appUrl: string): Record<string, str
     'datenschutz/index.html': page('Datenschutz', publicPrivacy({ ...info, edition: 'public' })),
     'impressum/index.html': page('Impressum', imprintBody(info)),
     'lizenzen/index.html': page('Lizenzen', licenses),
+    '404.html': shell('Seite nicht gefunden', notFound, links, WEBSITE_STYLE, false),
   }
 }
