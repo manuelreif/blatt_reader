@@ -21,7 +21,8 @@
     "screenshots": "playwright test -c scripts/screenshots",
     "deploy": "node scripts/deploy.mjs",
     "deploy:private": "node scripts/deploy.mjs private",
-    "deploy:public": "node scripts/deploy.mjs public"
+    "deploy:public": "node scripts/deploy.mjs public",
+    "deploy:website": "node scripts/deploy.mjs website"
   },
   "dependencies": {
     "compromise": "^14.20.0",
