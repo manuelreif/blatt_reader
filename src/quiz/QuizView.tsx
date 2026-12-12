@@ -39,17 +39,20 @@ function Front({ item }: { item: QuizItem }) {
         <p className="muted">Hinweis: {term.translation}</p>
       </div>
     )
+  // the form the translation belongs to ("grabbed" for "schnappte"), the lemma below it
+  const word = item.form ?? term.lemma
   return (
     <div className="card-front">
       <span className="card-kind">Englisch → Deutsch</span>
       <p className="card-prompt">
-        {term.lemma}
+        {word}
         {canSpeak() && (
-          <button className="icon" onClick={() => speak(term.lemma)} title="Vorlesen">
+          <button className="icon" onClick={() => speak(word)} title="Vorlesen">
             🔊
           </button>
         )}
       </p>
+      {item.form && <p className="muted card-lemma">Grundform: {term.lemma}</p>}
     </div>
   )
 }

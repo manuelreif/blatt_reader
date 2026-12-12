@@ -55,7 +55,7 @@ export function toEnrichInput(term: Term, context?: Context): EnrichInput {
 export function buildEnrichPrompt(items: EnrichInput[]): string {
   return `Ich lerne Englisch, indem ich englische Bücher und Fachtexte lese. Die folgenden Wörter habe ich beim Lesen nachgeschlagen. Ergänze bitte für jedes Wort:
 
-- "translation_de": die beste deutsche Übersetzung in genau diesem Satz (kurz, 1–4 Wörter)
+- "translation_de": die beste deutsche Übersetzung in der Bedeutung, die das Wort in diesem Satz hat (kurz, 1–4 Wörter), immer in der Grundform: Verben im Infinitiv, Nomen im Singular, Adjektive ungebeugt. Bei "grab (im Text: grabbed)" also "schnappen", nicht "schnappte"
 - "explanation_de": eine kurze Erklärung auf Deutsch (höchstens 2 Sätze), was das Wort hier bedeutet; bei Fachbegriffen das Fachgebiet nennen
 - "examples_en": genau ${EXAMPLE_COUNT} neue, natürliche englische Beispielsätze mit dem Wort in derselben Bedeutung wie im Satz, jeder in einer anderen Situation (nicht der Originalsatz)
 - "ipa": die Aussprache in IPA (durchgehend britisch oder durchgehend amerikanisch)

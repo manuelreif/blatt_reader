@@ -1,5 +1,6 @@
-import { db, type Term } from '../db/schema'
+import { db, type Context, type Term } from '../db/schema'
 import { plainSense } from '../lookup/lookupService'
+import { translatedForm } from '../vocab/forms'
 import { ENRICH_VERSION, type EnrichItem } from './templates'
 
 /**
@@ -12,18 +13,32 @@ export function translationFromDictionary(term: Pick<Term, 'translation' | 'dict
 }
 
 /**
+ * Whether Claude's translation replaces the word's own: always where it came from the dictionary
+ * or belongs to another form than the lemma (DeepL's "schnappte" for "grabbed", saved as "grab";
+ * Claude translates the lemma), otherwise (DeepL for the lemma, typed by the user) only when asked.
+ */
+export function replacesTranslation(
+  term: Pick<Term, 'lemma' | 'translation' | 'dictSenses'>,
+  contexts: Pick<Context, 'surface' | 'translation'>[],
+  overwrite: boolean,
+): boolean {
+  return overwrite || translationFromDictionary(term) || translatedForm(term, contexts) !== undefined
+}
+
+/**
  * Stores Claude's fields, replacing those of an earlier enrichment. The translation is replaced
- * where it came from the dictionary; a DeepL or self-typed one only with `overwriteTranslation`.
+ * as `replacesTranslation` says.
  */
 export async function applyEnrichment(items: EnrichItem[], opts: { overwriteTranslation: boolean }) {
   const now = Date.now()
-  await db.transaction('rw', db.terms, async () => {
+  await db.transaction('rw', db.terms, db.contexts, async () => {
     for (const it of items) {
       const term = await db.terms.get(it.id)
       if (!term) continue
+      const contexts = await db.contexts.where('termId').equals(term.id).toArray()
       await db.terms.put({
         ...term,
-        translation: opts.overwriteTranslation || translationFromDictionary(term) ? it.translation_de : term.translation,
+        translation: replacesTranslation(term, contexts, opts.overwriteTranslation) ? it.translation_de : term.translation,
         explanationDe: it.explanation_de,
         exampleEn: it.examples_en.join('\n'),
         ipa: it.ipa || term.ipa,

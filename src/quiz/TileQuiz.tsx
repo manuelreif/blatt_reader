@@ -74,6 +74,7 @@ function Tile({
   /** the press began on ✗, ⓘ or ✓: a tap there is that button, a drag still moves the tile */
   const action = useRef<string | null>(null)
   const { term } = item
+  const word = item.form ?? term.lemma
   const act = (a: string) => (a === 'info' ? onInfo() : onSort(a as Zone))
   /**
    * The buttons act on a tap in onPointerUp: the tile captures the pointer (so that a drag can
@@ -109,7 +110,7 @@ function Tile({
       className={`tile${flipped ? ' flipped' : ''}`}
       role="button"
       tabIndex={0}
-      aria-label={flipped ? `${term.lemma}: ${term.translation}` : term.lemma}
+      aria-label={flipped ? `${word}: ${term.translation}` : word}
       data-index={index}
       data-testid="tile"
       onPointerDown={e => {
@@ -148,8 +149,13 @@ function Tile({
       <div className="tile-inner">
         <div className="tile-face tile-front">
           <span className="tile-word" lang="en">
-            {term.lemma}
+            {word}
           </span>
+          {item.form && (
+            <span className="tile-lemma muted" lang="en">
+              ({term.lemma})
+            </span>
+          )}
         </div>
         <div className="tile-face tile-back" aria-hidden={!flipped}>
           <span className="tile-translation">{term.translation || '(keine Übersetzung)'}</span>
@@ -203,9 +209,10 @@ function InfoSheet({ item, onClose }: { item: QuizItem; onClose: () => void }) {
       <aside className="sheet tile-sheet" role="dialog" aria-label="Wort" data-testid="tile-sheet">
         <div className="sheet-head">
           <div>
-            <span className="sheet-word">{item.term.lemma}</span>
+            <span className="sheet-word">{item.form ?? item.term.lemma}</span>
+            {item.form && <span className="muted"> ({item.term.lemma})</span>}
             {canSpeak() && (
-              <button className="icon" title="Vorlesen" onClick={() => speak(item.term.lemma)}>
+              <button className="icon" title="Vorlesen" onClick={() => speak(item.form ?? item.term.lemma)}>
                 🔊
               </button>
             )}

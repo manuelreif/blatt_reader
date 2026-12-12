@@ -12,6 +12,7 @@ import {
 } from './schema'
 import { newCard, review, statusFromStability } from '../quiz/scheduler'
 import { summarizeReviews, type TermStats } from '../quiz/stats'
+import { translatedForm } from '../vocab/forms'
 
 export function termKey(lemma: string): string {
   return lemma.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -189,6 +190,8 @@ export interface QuizItem {
   card: CardRow
   term: Term
   context?: Context
+  /** the form from the text the translation belongs to, asked instead of the lemma (`translatedForm`) */
+  form?: string
 }
 
 function isNewCard(c: CardRow) {
@@ -337,7 +340,7 @@ export async function loadQuizSession(opts: {
     const fromBook = opts.bookId ? all.filter(c => c.bookId === opts.bookId) : []
     const contexts = fromBook.length ? fromBook : all
     const context = contexts.length ? contexts[Math.floor(Math.random() * contexts.length)] : undefined
-    items.push({ card, term, context })
+    items.push({ card, term, context, form: translatedForm(term, all) })
   }
   // don't show two cards of the same word back to back if avoidable
   return spreadSiblings(items)

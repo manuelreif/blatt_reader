@@ -117,6 +117,14 @@ describe('quiz', () => {
     expect(await loadQuizSession({ limit: 20, newPerDay: 1 })).toHaveLength(0)
   })
 
+  it('asks the form from the text when the translation belongs to it, not to the lemma', async () => {
+    await saveLookup({ ...base, lemma: 'grab', surface: 'grabbed', sentence: 'She grabbed her coat.', translation: 'schnappte' })
+    await saveLookup({ ...base, lemma: 'coat', surface: 'coat', sentence: 'She grabbed her coat.', translation: 'Mantel' })
+    const items = await loadQuizSession({ limit: 20, newPerDay: 20 })
+    expect(items.find(i => i.term.id === 'grab')?.form).toBe('grabbed')
+    expect(items.find(i => i.term.id === 'coat')?.form).toBeUndefined()
+  })
+
   it('suspends cards of ignored words and deletes everything with the word', async () => {
     await saveLookup(base)
     await setTermStatus('estimator', STATUS_IGNORED, base.cardTypes)

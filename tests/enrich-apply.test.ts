@@ -51,6 +51,12 @@ describe('applyEnrichment', () => {
     expect(term.enrichedAt).toBeGreaterThan(1)
   })
 
+  it("replaces DeepL's translation of another form than the lemma without asking", async () => {
+    await saveLookup({ lemma: 'grab', surface: 'grabbed', sentence: 'She grabbed her coat.', translation: 'schnappte', dictSenses: [], book, cardTypes: ['en-de'] })
+    await applyEnrichment([{ ...item, id: 'grab', translation_de: 'schnappen' }], { overwriteTranslation: false })
+    expect((await db.terms.get('grab'))?.translation).toBe('schnappen')
+  })
+
   it('keeps a DeepL or self-typed translation unless asked to overwrite', async () => {
     await save('Schätzwert')
     await applyEnrichment([item], { overwriteTranslation: false })

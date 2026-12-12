@@ -1208,6 +1208,10 @@ h2 {
   margin: 0.4rem 0;
 }
 
+.card-lemma {
+  margin-top: 0;
+}
+
 .card-sentence {
   font-size: 1.1rem;
   font-style: italic;
@@ -1443,6 +1447,11 @@ h2 {
   line-height: 1.2;
   overflow-wrap: anywhere;
   hyphens: auto;
+}
+
+.tile-lemma {
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
 }
 
 .tile-translation {

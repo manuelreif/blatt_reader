@@ -38,18 +38,21 @@ export function Back({ item }: { item: QuizItem }) {
   const cloze = card.type === 'cloze' ? clozeSource(item) : null
   // the sentence on the front is not repeated as an example
   const examples = exampleSentences(term).filter(s => s !== cloze?.sentence)
+  // the answer to "schnappte" is "grabbed", the form the translation belongs to
+  const answer = cloze ? cloze.answer : (item.form ?? term.lemma)
   return (
     <div className="card-back" data-testid="card-back">
       {card.type !== 'en-de' && (
         <p className="card-answer">
-          {cloze ? cloze.answer : term.lemma}
+          {answer}
           {canSpeak() && (
-            <button className="icon" onClick={() => speak(cloze ? cloze.answer : term.lemma)} title="Vorlesen">
+            <button className="icon" onClick={() => speak(answer)} title="Vorlesen">
               🔊
             </button>
           )}
         </p>
       )}
+      {card.type === 'de-en' && item.form && <p className="muted card-lemma">Grundform: {term.lemma}</p>}
       {card.type !== 'de-en' && <p className="card-answer">{term.translation}</p>}
       {term.ipa && <p className="muted">{term.ipa}</p>}
       {term.explanationDe && <p>{term.explanationDe}</p>}

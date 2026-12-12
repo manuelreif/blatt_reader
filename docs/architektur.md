@@ -282,9 +282,13 @@ nach Änderungen hier nachtragen.
   `updatedAt` (kein Grabstein), `mergeBackup` nimmt je `id` das neuere `updatedAt`.
 - **Claude-Anreicherung:** `src/enrich/templates.ts` (Prompt + zod-Schema), `importResponse.ts`
   (JSON aus Antwort holen, abgeschnittene Arrays reparieren, pro Eintrag prüfen), `apply.ts`. `applyEnrichment`
-  ersetzt `Term.translation` automatisch, wenn sie leer ist oder einem Wörterbuch-Sinn aus `dictSenses` gleicht
-  (`translationFromDictionary`, roh oder per `plainSense`); sonst nur mit dem Haken „auch übernehmen“.
-  Kein eigenes Herkunftsfeld, damit greift es auch für alte Wörter.
+  ersetzt `Term.translation` automatisch, wenn sie leer ist, einem Wörterbuch-Sinn aus `dictSenses` gleicht
+  (`translationFromDictionary`, roh oder per `plainSense`) oder zu einer anderen Form als der Grundform gehört
+  (`translatedForm`, s. Quiz: DeepL „schnappte“ für „grabbed“, gespeichert als „grab“); sonst nur mit dem Haken
+  „auch übernehmen“ (`replacesTranslation`). Kein eigenes Herkunftsfeld, damit greift es auch für alte Wörter.
+  Der Prompt verlangt `translation_de` in der Bedeutung des Satzes, aber in der Grundform (Infinitiv, Singular,
+  ungebeugt), passend zum Lemma, das das Quiz fragt. `ENRICH_VERSION` blieb dafür absichtlich bei 2: Ein Hochzählen
+  hätte alle angereicherten Wörter noch einmal in Durchgänge gestellt.
   **Beispielsätze:** Claude liefert `examples_en` (3 Stück, Schema 1–5); gespeichert in `Term.exampleEn`, einer pro
   Zeile, gelesen über `exampleSentences()` (`schema.ts`). Kein neues Feld, damit alte Wörter, Sicherungen, CSV und
   Merge unverändert funktionieren. `liftExamples` nimmt auch einen String oder das alte `example_en` an.
@@ -367,7 +371,14 @@ nach Änderungen hier nachtragen.
   für alle Wörter, die nicht ignoriert oder bekannt sind (das Tageslimit für neue Karten gilt). Abgewählte Typen
   behalten ihre Karten, sie werden nur nicht gefragt (Filter `types` in `loadQuizSession`, `countDue` usw.; auch
   das Abzeichen in der Navigation). Die Kacheln fragen immer nur `en-de`, ihr Endbildschirm nennt die übrigen
-  gewählten Typen. Lückentext ohne passenden Lesesatz nimmt einen Beispielsatz, nach `fsrs.reps` reihum. Term-Status 1–5 ergibt sich aus der kleinsten Stabilität der Karten; 0 = ignoriert, 6 = bekannt.
+  gewählten Typen. Lückentext ohne passenden Lesesatz nimmt einen Beispielsatz, nach `fsrs.reps` reihum.
+  **Form aus dem Text:** DeepL übersetzt die angetippte Form im Satz („grabbed“ → „schnappte“), gespeichert wird
+  unter dem Lemma („grab“). Damit beide Seiten zusammenpassen, setzt `loadQuizSession` `QuizItem.form`
+  (`translatedForm` in `src/vocab/forms.ts`): die Form eines Kontexts, dessen Übersetzung gleich `Term.translation`
+  ist und die nicht das Lemma ist (hat auch ein Kontext mit dem Lemma diese Übersetzung, bleibt es beim Lemma).
+  Englisch→Deutsch, die Antwort von Deutsch→Englisch, Kacheln und das ⓘ-Blatt zeigen dann die Form, klein darunter
+  „Grundform: …“. Rein abgeleitet, kein Feld in der DB; ersetzt Claude die Übersetzung durch die der Grundform, fragt
+  das Quiz von selbst wieder das Lemma. Term-Status 1–5 ergibt sich aus der kleinsten Stabilität der Karten; 0 = ignoriert, 6 = bekannt.
   - **Antworten:** drei Knöpfe, „Falsch“ = `Again`, „Richtig, langsam“ = `Hard`, „Richtig, schnell“ = `Good`.
     `Easy` gibt es im Quiz nicht mehr (der Bonus vergrößert die Abstände sprunghaft), alte Logs mit Rating 4
     bleiben gültig und zählen als richtig. Unter jedem Knopf steht der Abstand, den FSRS daraus macht.

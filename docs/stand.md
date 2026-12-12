@@ -5,6 +5,12 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (23.11.2026)
 
+**Behoben (12.12.2026, nicht deployt):** Im Quiz passten die Seiten nicht zusammen, wenn die angetippte Form nicht
+die Grundform war: „grab“ ↔ „schnappte“ (DeepL übersetzt „grabbed“ im Satz, gespeichert wird „grab“). Jetzt fragt
+das Quiz in dem Fall die Form aus dem Text („grabbed“, klein „Grundform: grab“), und die Claude-Anreicherung
+liefert die Übersetzung der Grundform („schnappen“) und ersetzt solche Übersetzungen ohne Haken. Unit-Tests
+(`tests/forms.test.ts`, `repo.test.ts`, `enrich-apply.test.ts`); Anzeige im Quiz noch nicht am Gerät angesehen.
+
 **Behoben (12.12.2026):** Wörterbuch zeigte nach einem Deploy für jedes Wort „Kein Eintrag“, bis die App neu
 gestartet wurde. Ursache: Der compromise-Chunk der alten Version war weg (neuer Name nach jedem Deploy), und das
 fehlgeschlagene Nachladen blieb gespeichert. Jetzt geht es ohne Grundform weiter, beim nächsten Wort wird neu

@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { db, STATUS_IGNORED, type Term } from '../db/schema'
 import { setSetting, useSettings } from '../settings/settings'
-import { applyEnrichment, translationFromDictionary } from './apply'
+import { applyEnrichment, replacesTranslation } from './apply'
 import { askGemini } from './gemini'
 import { ParseError, parseEnrichResponse, type ImportResult } from './importResponse'
 import { buildEnrichPrompt, buildFixPrompt, ENRICH_VERSION, EXAMPLE_COUNT, toEnrichInput } from './templates'
@@ -78,8 +78,9 @@ export function EnrichView() {
   const promptBox = useRef<HTMLTextAreaElement>(null)
   // current translations of the checked words, to show which ones Claude replaces
   const current = useLiveQuery(async () => {
-    const terms = result ? await db.terms.bulkGet(result.valid.map(v => v.id)) : []
-    return new Map(terms.filter((t): t is Term => !!t).map(t => [t.id, t]))
+    const terms = (result ? await db.terms.bulkGet(result.valid.map(v => v.id)) : []).filter((t): t is Term => !!t)
+    const contexts = terms.length ? await db.contexts.where('termId').anyOf(terms.map(t => t.id)).toArray() : []
+    return new Map(terms.map(t => [t.id, { term: t, contexts: contexts.filter(c => c.termId === t.id) }]))
   }, [result])
   const fixBox = useRef<HTMLTextAreaElement>(null)
   const [geminiRun, setGeminiRun] = useState<AbortController | null>(null)
@@ -294,10 +295,10 @@ export function EnrichView() {
               </p>
               <ul className="enrich-preview">
                 {result.valid.map(v => {
-                  const t = current?.get(v.id)
-                  const old = t?.translation.trim() ?? ''
-                  const differs = !!t && old !== v.translation_de.trim()
-                  const replaces = differs && (overwrite || translationFromDictionary(t))
+                  const cur = current?.get(v.id)
+                  const old = cur?.term.translation.trim() ?? ''
+                  const differs = !!cur && old !== v.translation_de.trim()
+                  const replaces = differs && replacesTranslation(cur.term, cur.contexts, overwrite)
                   return (
                     <li key={v.id}>
                       <b>{v.id}</b> →{' '}
@@ -341,7 +342,10 @@ export function EnrichView() {
                 <input type="checkbox" checked={overwrite} onChange={e => setOverwrite(e.target.checked)} data-testid="enrich-overwrite" />
                 Claudes Übersetzung auch übernehmen, wo DeepL oder du übersetzt habt
               </label>
-              <p className="muted">Übersetzungen, die nur aus dem Wörterbuch stammen, ersetzt Claude ohnehin.</p>
+              <p className="muted">
+                Übersetzungen aus dem Wörterbuch und solche einer anderen Form als der Grundform (z. B. „schnappte“ bei grab)
+                ersetzt Claude ohnehin.
+              </p>
               <button className="primary" disabled={!result.valid.length} onClick={() => void apply()} data-testid="enrich-apply">
                 {result.valid.length} übernehmen
               </button>
