@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (13.12.2026)
 
-**Behoben (13.12.2026, nicht deployt):** Eingabefelder der Einstellungen verloren beim schnellen Tippen Zeichen
+**Behoben (deployt 13.12.2026):** Eingabefelder der Einstellungen verloren beim schnellen Tippen Zeichen
 („abcdefghijklmnopqrstuvwxyz:fx“ → „x“), der Cursor sprang beim Tippen in der Mitte ans Ende, die Zahlenfelder
 („Neue Karten pro Tag“, „Höchstens Wörter pro Durchgang“) ließen sich nicht leeren und neu eintippen. Betroffen:
 DeepL- und Gemini-Key, Gemini-Modell, App-Token, beide Zahlen; Ursache und Lösung in `docs/architektur.md`
