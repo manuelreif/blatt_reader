@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (13.12.2026)
 
-**Neu (13.12.2026, Branch `gemini-uebersetzung`, nicht deployt):** Gemini übersetzt im Satzkontext, wenn kein
+**Neu (deployt 13.12.2026):** Gemini übersetzt im Satzkontext, wenn kein
 DeepL-Key nutzbar ist (öffentliche Ausgabe ohne eigenen Key) oder DeepLs Monatskontingent aufgebraucht ist, und ein
 Gemini-Key eingetragen ist. Wort- und Satz-Popup zeigen dann „+ Gemini“ und „(Gemini)“ am Ergebnis; Nachholen
 gespeicherter Wörter und „Gemini testen“ laufen über denselben Weg. Datenschutztexte beider Ausgaben ergänzt. Google
