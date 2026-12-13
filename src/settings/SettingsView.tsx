@@ -230,7 +230,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
           onChange={e => void setSetting('deeplMode', e.target.value as DeeplMode)}
           data-testid="deepl-mode"
         >
-          <option value="manual">Nur auf Knopfdruck (+ DeepL bzw. + Gemini), sonst nur das Wörterbuch</option>
+          <option value="manual">Nur auf Knopfdruck, sonst Wörterbuch</option>
           <option value="fallback">Automatisch, wenn das Wörterbuch nichts findet (nur Wörter)</option>
           <option value="always">Immer automatisch (Wörter und Sätze)</option>
         </select>

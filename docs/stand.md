@@ -10,8 +10,9 @@ DeepL-Key nutzbar ist (öffentliche Ausgabe ohne eigenen Key) oder DeepLs Monats
 Gemini-Key eingetragen ist. Wort- und Satz-Popup zeigen dann „+ Gemini“ und „(Gemini)“ am Ergebnis; Nachholen
 gespeicherter Wörter und „Gemini testen“ laufen über denselben Weg. Datenschutztexte beider Ausgaben ergänzt. Google
 Cloud Translation stattdessen geprüft und verworfen (Begründung in `docs/architektur.md`). Geprüft: Unit, E2E Dev und
-Preview beider Ausgaben, Website-E2E. **Noch offen:** echter Gemini-Free-Key („bank“ am Fluss → „Ufer“, „grabbed“ →
-Vergangenheit), Antwortzeit am Handy.
+Preview beider Ausgaben, Website-E2E; eigene E2E-Tests für Satz-Popup mit Gemini, Gemini-Fehler (429) und den
+Umstieg bei leerem DeepL-Kontingent (privat); Screenshots 400 px hell/dunkel (Wort- und Satz-Popup, Einstellungen).
+**Noch offen:** echter Gemini-Free-Key („bank“ am Fluss → „Ufer“, „grabbed“ → Vergangenheit), Antwortzeit am Handy.
 
 **Behoben (deployt 13.12.2026):** Eingabefelder der Einstellungen verloren beim schnellen Tippen Zeichen
 („abcdefghijklmnopqrstuvwxyz:fx“ → „x“), der Cursor sprang beim Tippen in der Mitte ans Ende, die Zahlenfelder
