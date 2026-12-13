@@ -119,7 +119,7 @@ function PendingTranslations() {
   }
   return (
     <div className="row" data-testid="deepl-pending-settings">
-      {pending > 0 && <span>{pending} gespeicherte Wörter warten auf die DeepL-Übersetzung.</span>}
+      {pending > 0 && <span>{pending} gespeicherte Wörter warten auf die Übersetzung im Satz.</span>}
       {pending > 0 && (
         <button disabled={busy} onClick={() => void retry()}>
           Jetzt nachholen
@@ -224,19 +224,21 @@ export function SettingsView({ section }: { section?: string } = {}) {
       <h2 id="deepl">Übersetzung</h2>
       <DeeplKeyHelp />
       <label className="field">
-        <span className="label">DeepL abfragen</span>
+        <span className="label">Im Satz übersetzen (DeepL, sonst Gemini)</span>
         <select
           value={s.deeplMode}
           onChange={e => void setSetting('deeplMode', e.target.value as DeeplMode)}
           data-testid="deepl-mode"
         >
-          <option value="manual">Nur auf Knopfdruck (+ DeepL), sonst nur das Wörterbuch</option>
+          <option value="manual">Nur auf Knopfdruck (+ DeepL bzw. + Gemini), sonst nur das Wörterbuch</option>
           <option value="fallback">Automatisch, wenn das Wörterbuch nichts findet (nur Wörter)</option>
           <option value="always">Immer automatisch (Wörter und Sätze)</option>
         </select>
       </label>
       <p className="muted">
-        Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, geht der ganze Text an DeepL und zählt voll.
+        Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, geht der ganze Text an DeepL und zählt voll. Ohne
+        DeepL-Key (oder wenn dessen Kontingent für den Monat aufgebraucht ist) übersetzt Gemini, falls du dafür einen Key
+        eingetragen hast; jede Übersetzung ist dann eine Anfrage aus dem Gratis-Kontingent von Gemini.
       </p>
       {features.appTokenField && (
         <label className="field">

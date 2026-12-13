@@ -159,7 +159,7 @@ function privatePrivacy(): string {
   <p>Wenn du eine Übersetzung abrufst, gehen das Wort bzw. die markierte Passage und der Satz drumherum über eine Funktion dieser App an DeepL. Gespeichert wird dabei nichts.</p>
 
   <h2>Live-KI (Google Gemini, optional)</h2>
-  <p>Nur wenn du in den Einstellungen einen eigenen Gemini-Key einträgst und „Mit Gemini anreichern“ wählst: Die ausgewählten Wörter samt Satz und Buchtitel gehen direkt von deinem Browser an Google. Der Key bleibt auf deinem Gerät. ${GEMINI_DATA}</p>
+  <p>Nur wenn du in den Einstellungen einen eigenen Gemini-Key einträgst und „Mit Gemini anreichern“ wählst: Die ausgewählten Wörter samt Satz und Buchtitel gehen direkt von deinem Browser an Google. Mit Gemini-Key übersetzt Gemini außerdem, wenn DeepL nicht kann (Kontingent aufgebraucht): Dann gehen das Wort bzw. die markierte Passage und der Satz drumherum direkt an Google. Der Key bleibt auf deinem Gerät. ${GEMINI_DATA}</p>
 
   <h2>Google Drive (optional)</h2>
   <p>Nur wenn du „Mit Google verbinden“ wählst:</p>
@@ -198,7 +198,7 @@ ${contact(info.imprint)}
   <p>Nur wenn du einen eigenen DeepL-Key einträgst und eine Übersetzung abrufst: Das Wort bzw. die markierte Passage, der Satz drumherum und dein Key gehen über eine Funktion dieser App bei Cloudflare an DeepL SE (Köln). Die Funktion reicht die Anfrage nur weiter und speichert nichts. Bei DeepL gelten die Bedingungen deines DeepL-Kontos; beim kostenlosen Plan darf DeepL die Texte laut seinen Bedingungen speichern. Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
   <h2>Live-KI (Google Gemini, optional)</h2>
-  <p>Nur wenn du einen eigenen Gemini-Key einträgst und Wörter mit Gemini anreicherst: Die ausgewählten Wörter samt Satz und Buchtitel gehen direkt von deinem Browser an Google, ohne Server dieser App dazwischen. ${GEMINI_DATA} Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
+  <p>Nur wenn du einen eigenen Gemini-Key einträgst und Wörter mit Gemini anreicherst: Die ausgewählten Wörter samt Satz und Buchtitel gehen direkt von deinem Browser an Google, ohne Server dieser App dazwischen. Hast du keinen DeepL-Key eingetragen oder ist dessen Kontingent aufgebraucht, übersetzt Gemini: Dann gehen beim Abrufen einer Übersetzung das Wort bzw. die markierte Passage und der Satz drumherum ebenso direkt an Google. ${GEMINI_DATA} Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
   <h2>Google Drive (optional)</h2>
   <p>Nur wenn du in der Bibliothek „Aus Google Drive“ wählst:</p>

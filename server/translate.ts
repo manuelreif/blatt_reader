@@ -123,7 +123,8 @@ export async function handleTranslate(
           : upstream.status === 429
             ? 'Zu viele Anfragen an DeepL, bitte kurz warten'
             : `DeepL-Fehler ${upstream.status}`
-    return json({ error }, 502)
+    // `quota`: the client may switch to Gemini (src/translate/deepl.ts)
+    return json(upstream.status === 456 ? { error, quota: true } : { error }, 502)
   }
   const data = (await upstream.json()) as {
     translations?: { text: string; detected_source_language?: string; billed_characters?: number }[]

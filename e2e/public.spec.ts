@@ -16,6 +16,10 @@ async function skipSetup(page: Page) {
 const noSideScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 
+interface GeminiBody {
+  contents: { parts: { text: string }[] }[]
+}
+
 test('opens without a password, in the setup assistant', async ({ page }) => {
   const response = await page.goto('/')
   expect(response?.status()).toBe(200)
@@ -253,6 +257,38 @@ test('without an own DeepL key the popups offer to enter one; with a key DeepL w
   await clickWord(page, again, 'estimator', 1)
   await page.getByTestId('deepl-request').click()
   await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
+})
+
+test('with only a Gemini key, Gemini translates in context, straight from the browser', async ({ page }) => {
+  const deepl: string[] = []
+  await page.route('**/api/translate', async route => {
+    deepl.push(route.request().url())
+    await route.fulfill({ status: 500, json: { error: 'should not be called' } })
+  })
+  const prompts: string[] = []
+  await page.route('https://generativelanguage.googleapis.com/**', async route => {
+    prompts.push((JSON.parse(route.request().postData() ?? '{}') as GeminiBody).contents[0].parts[0].text)
+    await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: '{"translation": "Schätzer"}' }] } }] } })
+  })
+  await skipSetup(page)
+  await page.goto('/#/settings/deepl')
+  await page.getByTestId('gemini-key').fill('AIza-test')
+  await page.getByTestId('gemini-test').click()
+  await expect(page.getByTestId('gemini-test-result')).toHaveText('OK: „bank“ → „Schätzer“')
+  await page.goto('/#/')
+
+  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+  await expect(page).toHaveURL(/#\/read\//)
+  const frame = await bookFrame(page, 'unbiased estimator')
+  await clickWord(page, frame, 'estimator', 1)
+  await expect(page.getByTestId('deepl-nokey')).toHaveCount(0)
+  const button = page.getByTestId('deepl-request')
+  await expect(button).toHaveText('+ Gemini')
+  await button.click()
+  await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Übersetzung (Gemini)')
+  expect(prompts.at(-1)).toContain('Translate only "estimator"')
+  expect(deepl).toEqual([]) // nothing went through the app's server
 })
 
 // Inputs bound to a setting used to lose keystrokes and the caret (the value came back from IndexedDB only

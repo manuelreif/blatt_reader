@@ -5,7 +5,14 @@ import { db, STATUS_IGNORED } from '../db/schema'
 import { normalizeWord } from '../nlp/sentence'
 import { href } from '../router'
 import { getSettings, useSettings } from '../settings/settings'
-import { cachedTranslation, deeplUsable, translateInContext, type TranslateError } from '../translate/deepl'
+import {
+  cachedTranslation,
+  pickTranslator,
+  translateInContext,
+  TRANSLATOR_NAME,
+  type TranslateError,
+  type Translator,
+} from '../translate/deepl'
 import { retryPendingTranslations } from '../translate/pending'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
@@ -14,11 +21,12 @@ import { lookupDictionary, plainSense, type DictResult, type LookupTarget } from
 type DeeplState =
   /** looking into the translation cache and the setting */
   | { state: 'checking' }
-  | { state: 'idle' }
-  | { state: 'loading' }
-  | { state: 'ok'; text: string; cached?: boolean }
-  | { state: 'error'; message: string; login?: boolean }
-  /** no DeepL key on this device and none on the server (public edition): link to the settings */
+  /** `by`: who would translate (DeepL, or Gemini without a usable DeepL key) */
+  | { state: 'idle'; by: Translator }
+  | { state: 'loading'; by: Translator }
+  | { state: 'ok'; text: string; source: Translator; cached?: boolean }
+  | { state: 'error'; message: string; by: Translator; login?: boolean }
+  /** neither a usable DeepL key nor a Gemini key on this device: link to the settings */
   | { state: 'nokey' }
 
 type SavedState = null | 'new' | 'context' | 'exists' | 'ignored'
@@ -60,18 +68,18 @@ export function LookupSheet({
   const termId = dict ? termKey(dict.lemma) : ''
   const existing = useLiveQuery(() => (termId ? db.terms.get(termId) : undefined), [termId])
 
-  function requestDeepl() {
+  function requestDeepl(by: Translator) {
     const gen = generation.current
-    setDeepl({ state: 'loading' })
+    setDeepl({ state: 'loading', by })
     translateInContext(target.surface, target.sentence)
       .then(r => {
-        if (gen === generation.current) setDeepl({ state: 'ok', text: r.translation, cached: r.cached })
-        // DeepL is reachable again: catch up on words saved while it was not
+        if (gen === generation.current) setDeepl({ state: 'ok', text: r.translation, source: r.source, cached: r.cached })
+        // translating works again: catch up on words saved while it did not
         if (!r.cached) void retryPendingTranslations()
       })
       .catch((e: TranslateError) => {
         if (gen !== generation.current) return
-        setDeepl(e.noKey ? { state: 'nokey' } : { state: 'error', message: e.message, login: e.login })
+        setDeepl(e.noKey ? { state: 'nokey' } : { state: 'error', message: e.message, by, login: e.login })
       })
   }
 
@@ -94,17 +102,19 @@ export function LookupSheet({
     // a translation paid for before shows at once; otherwise DeepL only as the setting says
     // (read here, useSettings() may still hold the defaults right after mounting)
     void (async () => {
-      const [cached, { deeplMode, deeplKey }] = await Promise.all([
+      const [cached, stored] = await Promise.all([
         cachedTranslation(target.surface, target.sentence).catch(() => null),
         getSettings(),
       ])
       if (!current()) return
-      if (cached !== null) return setDeepl({ state: 'ok', text: cached, cached: true })
-      if (!deeplUsable(deeplKey)) return setDeepl({ state: 'nokey' })
+      if (cached !== null) return setDeepl({ state: 'ok', text: cached.translation, source: cached.source, cached: true })
+      const by = pickTranslator(stored)
+      if (!by) return setDeepl({ state: 'nokey' })
+      const { deeplMode } = stored
       const ask = deeplMode === 'always' || (deeplMode === 'fallback' && (await dictDone).senses.length === 0)
       if (!current()) return
-      if (ask) requestDeepl()
-      else setDeepl({ state: 'idle' })
+      if (ask) requestDeepl(by)
+      else setDeepl({ state: 'idle', by })
     })()
     return () => {
       generation.current++
@@ -210,7 +220,11 @@ export function LookupSheet({
             <label className="label" htmlFor="lookup-translation">
               Übersetzung
               {deepl.state === 'ok' ? (
-                <span className="muted"> (DeepL{deepl.cached ? ', aus dem Cache' : ''})</span>
+                <span className="muted">
+                  {' '}
+                  ({TRANSLATOR_NAME[deepl.source]}
+                  {deepl.cached ? ', aus dem Cache' : ''})
+                </span>
               ) : (
                 !edited && translation && <span className="muted"> (Wörterbuch)</span>
               )}
@@ -218,24 +232,24 @@ export function LookupSheet({
             {(deepl.state === 'idle' || deepl.state === 'error') && (
               <button
                 className="deepl-button"
-                onClick={requestDeepl}
-                title="Im Satzkontext mit DeepL übersetzen"
+                onClick={() => requestDeepl(deepl.by)}
+                title={`Im Satzkontext mit ${TRANSLATOR_NAME[deepl.by]} übersetzen`}
                 data-testid="deepl-request"
               >
-                {deepl.state === 'error' ? '↻ DeepL' : '+ DeepL'}
+                {deepl.state === 'error' ? '↻' : '+'} {TRANSLATOR_NAME[deepl.by]}
               </button>
             )}
             {deepl.state === 'nokey' && (
               <a
                 className="button deepl-button"
                 href={href({ name: 'settings', section: 'deepl' })}
-                title="Für Übersetzungen im Satzkontext braucht DeepL einen eigenen kostenlosen Key"
+                title="Für Übersetzungen im Satzkontext brauchst du einen eigenen kostenlosen DeepL- oder Gemini-Key"
                 data-testid="deepl-nokey"
               >
                 DeepL-Key eintragen
               </a>
             )}
-            {deepl.state === 'loading' && <span className="muted">DeepL übersetzt …</span>}
+            {deepl.state === 'loading' && <span className="muted">{TRANSLATOR_NAME[deepl.by]} übersetzt …</span>}
           </div>
           <input
             id="lookup-translation"
@@ -320,7 +334,8 @@ export function LookupSheet({
               {deeplPending && saved !== 'ignored' && saved !== 'exists' && (
                 <span className="muted" data-testid="deepl-pending">
                   {' '}
-                  · DeepL wird nachgeholt, sobald es wieder erreichbar ist
+                  · {deepl.state === 'error' ? TRANSLATOR_NAME[deepl.by] : 'DeepL'} wird nachgeholt, sobald es wieder
+                  erreichbar ist
                 </span>
               )}
             </span>

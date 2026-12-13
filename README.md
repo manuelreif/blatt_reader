@@ -239,15 +239,16 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
 - **Modi** (Knopf oben rechts zeigt den aktuellen, ein Tipp schaltet weiter; Tasten `l` / `u` / `m`; am Tablet ein
   Tipp mit **zwei Fingern** ins Buch; der farbige Rand oben zeigt den Modus):
   - 🔤 **Übersetzen** (Standard): **Wort antippen/anklicken** schlägt im Offline-Wörterbuch nach, sofort und
-    gratis. **„+ DeepL“** holt die Übersetzung im Satzkontext dazu. **Mehrere Wörter auswählen** (bis 6): Phrase
+    gratis. **„+ DeepL“** holt die Übersetzung im Satzkontext dazu (ohne DeepL-Key, aber mit Gemini-Key: **„+ Gemini“**). **Mehrere Wörter auswählen** (bis 6): Phrase
     nachschlagen (z. B. Phrasal Verbs). **Einen Satz oder mehr auswählen**: eigenes Popup, „+ Mit DeepL übersetzen“
-    zeigt die Übersetzung (kommt nicht in die Vokabeln), „Markieren“ legt sie als Notiz einer Markierung ab.
+    (bzw. Gemini) zeigt die Übersetzung (kommt nicht in die Vokabeln), „Markieren“ legt sie als Notiz einer Markierung ab.
   - **Auswählen am Handy/Tablet** (Übersetzen und Markieren): ein Wort kurz **gedrückt halten** und den Finger
     weiterziehen, die Auswahl wächst wortweise mit. Die normale Textauswahl mit Griffen ist dort abgeschaltet, weil
     Chrome daran seine Google-Suche („Touch to Search“) hängt. Mit der Maus wählt man wie gewohnt aus.
-  - Wann DeepL von selbst fragt, steht unter **Einstellungen → DeepL abfragen**: nur auf Knopfdruck (Standard),
+  - Wann DeepL von selbst fragt, steht unter **Einstellungen → Im Satz übersetzen**: nur auf Knopfdruck (Standard),
     wenn das Wörterbuch nichts findet, oder immer (dann auch für Sätze). Schon einmal Übersetztes kommt immer
-    kostenlos aus dem Cache.
+    kostenlos aus dem Cache. Gemini übersetzt, wenn kein DeepL-Key da ist oder dessen Monatskontingent aufgebraucht
+    ist und ein Gemini-Key eingetragen ist.
   - 📖 **Lesen**: Tippen löst nichts aus, nur das linke bzw. rechte Drittel blättert zurück/weiter.
   - 🖍 **Markieren**: Wort antippen markiert es sofort; Text auswählen (beliebig lang, auch über Absätze) und dann
     eine Farbe antippen. Eine Markierung antippen: Farbe ändern, Notiz, Löschen, Nachschlagen. ☰ oben listet alle

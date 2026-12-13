@@ -6,7 +6,15 @@
 export const GEMINI_ORIGIN = 'https://generativelanguage.googleapis.com'
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest'
 
-export class GeminiError extends Error {}
+export class GeminiError extends Error {
+  constructor(
+    message: string,
+    /** HTTP status of Gemini's answer, when there was one (429 = quota) */
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+}
 
 interface GeminiResponse {
   candidates?: {
@@ -55,7 +63,7 @@ export async function askGemini(prompt: string, opts: AskGeminiOptions): Promise
     throw new GeminiError('Gemini ist nicht erreichbar (offline?)')
   }
   const data = (await res.json().catch(() => ({}))) as GeminiResponse
-  if (!res.ok) throw new GeminiError(errorMessage(res.status, data))
+  if (!res.ok) throw new GeminiError(errorMessage(res.status, data), res.status)
   if (data.promptFeedback?.blockReason)
     throw new GeminiError(`Gemini hat die Anfrage abgelehnt (${data.promptFeedback.blockReason})`)
   const candidate = data.candidates?.[0]

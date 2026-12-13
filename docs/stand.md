@@ -5,6 +5,14 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (13.12.2026)
 
+**Neu (13.12.2026, Branch `gemini-uebersetzung`, nicht deployt):** Gemini übersetzt im Satzkontext, wenn kein
+DeepL-Key nutzbar ist (öffentliche Ausgabe ohne eigenen Key) oder DeepLs Monatskontingent aufgebraucht ist, und ein
+Gemini-Key eingetragen ist. Wort- und Satz-Popup zeigen dann „+ Gemini“ und „(Gemini)“ am Ergebnis; Nachholen
+gespeicherter Wörter und „Gemini testen“ laufen über denselben Weg. Datenschutztexte beider Ausgaben ergänzt. Google
+Cloud Translation stattdessen geprüft und verworfen (Begründung in `docs/architektur.md`). Geprüft: Unit, E2E Dev und
+Preview beider Ausgaben, Website-E2E. **Noch offen:** echter Gemini-Free-Key („bank“ am Fluss → „Ufer“, „grabbed“ →
+Vergangenheit), Antwortzeit am Handy.
+
 **Behoben (deployt 13.12.2026):** Eingabefelder der Einstellungen verloren beim schnellen Tippen Zeichen
 („abcdefghijklmnopqrstuvwxyz:fx“ → „x“), der Cursor sprang beim Tippen in der Mitte ans Ende, die Zahlenfelder
 („Neue Karten pro Tag“, „Höchstens Wörter pro Durchgang“) ließen sich nicht leeren und neu eintippen. Betroffen:

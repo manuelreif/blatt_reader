@@ -125,6 +125,18 @@ nach Änderungen hier nachtragen.
   Header `x-deepl-key` mit und ersetzt auf dem Server `DEEPL_API_KEY` (Formatprüfung, sonst 400). Antwort sagt
   `keySource: 'own' | 'server'`. `DEEPL_REQUIRE_OWN_KEY=1` → ohne eigenen Key 403, der Server-Key wird nie benutzt.
   Der Übersetzungs-Cache ist davon unabhängig.
+  **Gemini als zweite Quelle** (`src/translate/geminiTranslate.ts`, seit 13.12.2026): `pickTranslator({ deeplKey,
+  geminiKey })` in `deepl.ts` wählt DeepL, solange `deeplUsable`, sonst Gemini mit Key, sonst niemanden (`noKey`, keine
+  Anfrage). Meldet der Server bei DeepL 456 `quota: true`, springt `requestTranslation` mit Gemini-Key auf Gemini um;
+  andere DeepL-Fehler bleiben Fehler. Gemini läuft direkt aus dem Browser über `askGemini` (`json: true`), der Prompt
+  verlangt nur das Wort in seiner Form aus dem Satz („grabbed“ bleibt Vergangenheit, wie bei DeepL), Passagen (>6
+  Wörter oder >80 Zeichen, Grenzen wie `wordAt`) als Ganzes; `parseGeminiTranslation` nimmt JSON, Code-Fence oder eine
+  nackte Antwort. Ergebnis und Cache-Zeile tragen `source: 'deepl' | 'gemini'` (nicht indiziert, darum keine
+  Schema-Version; ältere Zeilen ohne Feld zählen als DeepL). Popups zeigen „+ DeepL“ bzw. „+ Gemini“ (State `by`) und
+  die Quelle am Ergebnis; Cache, `inFlight`, `pending.ts` und „Gemini testen“ laufen über denselben Weg.
+  **Google Cloud Translation geprüft und verworfen** (13.12.2026): Abrechnungskonto mit Karte Pflicht, Tageskontingent
+  standardmäßig unbegrenzt (Kosten über 500.000 Zeichen/Monat), kein Kontext-Parameter (der ganze Satz würde
+  mitgeschickt und voll berechnet), Einrichtung pro Person viel schwerer als DeepL Free.
   **Öffentliche Ausgabe** (`features.serverDeeplKey = false`, auf dem Server `DEEPL_REQUIRE_OWN_KEY=1`):
   `deeplUsable(deeplKey)` in `deepl.ts` sagt, ob eine Anfrage überhaupt Sinn hat. Ohne Key wirft
   `requestTranslation` sofort `TranslateError` mit `noKey` (`NO_KEY_MESSAGE`), **ohne** Anfrage: Jede vergebliche

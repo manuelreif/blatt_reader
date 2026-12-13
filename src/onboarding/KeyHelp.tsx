@@ -9,10 +9,10 @@
 
 import { useState, type ReactNode } from 'react'
 import { features } from '../edition'
-import { askGemini } from '../enrich/gemini'
 import { SettingText } from '../settings/fields'
 import { useSettings, useStoredSettings } from '../settings/settings'
 import { deeplUsable, translateInContext, TranslateError } from '../translate/deepl'
+import { translateWithGemini } from '../translate/geminiTranslate'
 
 export const DEEPL_SIGNUP_URL = 'https://www.deepl.com/de/pro-api'
 export const DEEPL_KEYS_URL = 'https://www.deepl.com/your-account/keys'
@@ -66,7 +66,7 @@ export function DeeplKeyHelp({ openWithoutKey }: { openWithoutKey?: boolean }) {
     <div className="key-help" data-testid="deepl-help">
       <p>
         {needsOwn
-          ? 'Mit DeepL übersetzt die App ein Wort passend zu seinem Satz („bank“ am Fluss → „Ufer“, nicht „Bank“). Ohne Key bekommst du die Einträge aus dem Offline-Wörterbuch.'
+          ? 'Mit DeepL übersetzt die App ein Wort passend zu seinem Satz („bank“ am Fluss → „Ufer“, nicht „Bank“). Ohne Key bekommst du die Einträge aus dem Offline-Wörterbuch, mit einem Gemini-Key (weiter unten) übersetzt Gemini im Satz.'
           : 'Optional: Mit einem eigenen Key übersetzt DeepL auf diesem Gerät über dein Konto statt über das des Servers.'}
       </p>
       <Guide
@@ -135,10 +135,11 @@ export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boo
   async function testGemini() {
     setTest({ text: '…' })
     try {
-      const answer = await askGemini(
-        'Translate the English word "bank" in "We sat on the bank of the river." into German. Answer with the German word only.',
-        { key: s.geminiKey, model: s.geminiModel },
-      )
+      // the same request as a lookup without DeepL, but never from the cache
+      const answer = await translateWithGemini('bank', 'We had a picnic on the bank of the river.', {
+        key: s.geminiKey,
+        model: s.geminiModel,
+      })
       setTest({ ok: true, text: `OK: „bank“ → „${answer.slice(0, 60)}“` })
     } catch (e) {
       setTest({ text: `Fehler: ${(e as Error).message}` })
@@ -149,7 +150,9 @@ export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boo
     <div className="key-help" data-testid="gemini-help">
       <p>
         Optional: Gemini (Google) reichert deine Wörter unter „Anreichern“ in einem Schritt an, mit Erklärung,
-        Beispielsätzen und Aussprache. Ohne Key geht das genauso gut per Copy-Paste mit claude.ai oder ChatGPT.
+        Beispielsätzen und Aussprache. Ohne Key geht das genauso gut per Copy-Paste mit claude.ai oder ChatGPT. Außerdem
+        übersetzt Gemini Wörter und Sätze passend zum Satz, wenn kein DeepL-Key da ist oder dessen Kontingent für den
+        Monat aufgebraucht ist.
       </p>
       <Guide title="So bekommst du deinen kostenlosen Gemini-Key" open={loaded && openWithoutKey && !loaded.geminiKey.trim()}>
         <li>
@@ -180,12 +183,12 @@ export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boo
       </div>
       <p className="muted">
         Kosten: keine, solange du in Google Cloud keine Abrechnung einrichtest. Das Gratis-Kontingent ist begrenzt (je nach
-        Modell einige Dutzend bis einige Hundert Anfragen am Tag); ein Durchgang beim Anreichern ist eine Anfrage. Ist es
-        aufgebraucht, meldet die App das.
+        Modell einige Dutzend bis einige Hundert Anfragen am Tag); ein Durchgang beim Anreichern ist eine Anfrage, jede
+        Übersetzung im Satz auch (schon Übersetztes kommt aus dem Cache). Ist es aufgebraucht, meldet die App das.
       </p>
       <p className="muted">
-        Datenschutz: Die Wörter gehen mit ihrem Satz und dem Buchtitel direkt von deinem Browser an Google, nicht über den
-        Server dieser App. Wer in der EU (EWR), der Schweiz oder Großbritannien ist, dessen Eingaben nutzt Google laut seinen
+        Datenschutz: Die Wörter gehen mit ihrem Satz (beim Anreichern auch mit dem Buchtitel) direkt von deinem Browser an
+        Google, nicht über den Server dieser App. Wer in der EU (EWR), der Schweiz oder Großbritannien ist, dessen Eingaben nutzt Google laut seinen
         Gemini-Bedingungen auch im kostenlosen Kontingent nicht zur Verbesserung seiner Produkte; anderswo schon. Der Key
         bleibt auf diesem Gerät (keine Sicherung, kein Drive-Abgleich).
       </p>

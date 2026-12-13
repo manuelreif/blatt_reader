@@ -123,7 +123,10 @@ und seine 100er-Grenze betrifft nur dich.
   Key der Person. Restrisiko: Googles Gemini-Bedingungen sagen „You may use only Paid Services when making API
   Clients available to users in the European Economic Area“. Mit eigenem Key ist jede Person aber selbst
   API-Kundin von Google und hat dessen Bedingungen selbst akzeptiert. Das ist vertretbar, bleibt aber eine
-  Grauzone. Bei Beschwerden von Google: Gemini in der öffentlichen Ausgabe ausblenden.
+  Grauzone. Bei Beschwerden von Google: Gemini in der öffentlichen Ausgabe ausblenden. Seit 13.12.2026 übersetzt
+  Gemini auch im Satz, wenn kein DeepL-Key da ist (oder dessen Kontingent leer ist).
+- **Google Cloud Translation** kommt nicht dazu (geprüft 13.12.2026): Es braucht ein Abrechnungskonto, über 500.000
+  Zeichen im Monat kostet es Geld, und es kennt keinen Satzkontext (Begründung in `docs/architektur.md`).
 
 ### Die Keys: was in der App steht und worauf es beruht
 

@@ -111,7 +111,7 @@ export function Onboarding() {
           <ul>
             <li>
               <b>Antippen:</b> Wort im Buch antippen, die Übersetzung kommt aus dem Offline-Wörterbuch, auf Wunsch von DeepL
-              passend zum Satz.
+              (oder Gemini) passend zum Satz.
             </li>
             <li>
               <b>Speichern:</b> das Wort mit seinem Satz in deine Vokabeln.

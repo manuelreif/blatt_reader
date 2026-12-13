@@ -138,7 +138,7 @@ function TermDetail({ id }: { id: string }) {
             </p>
             <span className="muted">
               {c.bookTitle}
-              {c.deeplPending ? ' · DeepL wird nachgeholt' : c.translation ? ` · DeepL: ${c.translation}` : ''} ·{' '}
+              {c.deeplPending ? ' · Übersetzung wird nachgeholt' : c.translation ? ` · im Satz: ${c.translation}` : ''} ·{' '}
               <a href={href({ name: 'read', bookId: c.bookId, cfi: c.cfi })}>im Buch zeigen</a> ·{' '}
               <button className="link danger" onClick={() => c.id !== undefined && void db.contexts.delete(c.id)}>
                 entfernen

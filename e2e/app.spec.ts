@@ -656,7 +656,10 @@ test('Gemini: with an own key the words are enriched in one step, straight from 
     const req = route.request()
     const prompt = (req.postDataJSON() as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0].text
     requests.push({ key: req.headers()['x-goog-api-key'], url: req.url(), prompt })
-    const items = prompt.includes('"id": "estimator"')
+    // "Gemini testen" translates "bank" in its sentence, like a lookup without DeepL
+    const items = prompt.includes('Translate only "bank"')
+      ? { translation: 'Ufer' }
+      : prompt.includes('"id": "estimator"')
       ? [
           {
             id: 'estimator',
@@ -913,7 +916,7 @@ test.describe('offline (no service worker, so page.route sees every request)', (
 
     await page.goto('/#/vocab/estimator')
     const detail = page.getByTestId('term-detail')
-    await expect(detail).toContainText('DeepL: Schätzer')
+    await expect(detail).toContainText('im Satz: Schätzer')
     await expect(page.getByTestId('term-list')).toContainText('Schätzer')
   })
 })

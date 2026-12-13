@@ -110,6 +110,14 @@ describe('handleTranslate', () => {
     const f = vi.fn(async () => new Response('', { status: 456 }))
     const res = await handleTranslate(post({ text: 'bank' }), { DEEPL_API_KEY: 'k:fx' }, f)
     expect(res.status).toBe(502)
-    expect((await res.json()).error).toMatch(/Kontingent/)
+    const body = await res.json()
+    expect(body.error).toMatch(/Kontingent/)
+    expect(body.quota).toBe(true) // the client may switch to Gemini
+  })
+
+  it('flags only the quota error as quota', async () => {
+    const f = vi.fn(async () => new Response('', { status: 403 }))
+    const res = await handleTranslate(post({ text: 'bank' }), { DEEPL_API_KEY: 'k:fx' }, f)
+    expect(await res.json()).not.toHaveProperty('quota')
   })
 })
