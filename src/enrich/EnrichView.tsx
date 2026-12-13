@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { db, STATUS_IGNORED, type Term } from '../db/schema'
-import { setSetting, useSettings } from '../settings/settings'
+import { SettingNumber } from '../settings/fields'
+import { useSettings } from '../settings/settings'
 import { applyEnrichment, replacesTranslation } from './apply'
 import { askGemini } from './gemini'
 import { ParseError, parseEnrichResponse, type ImportResult } from './importResponse'
@@ -197,15 +198,7 @@ export function EnrichView() {
           )}
           <label className="field inline">
             <span className="label">Höchstens Wörter pro Durchgang</span>
-            <input
-              type="number"
-              min={5}
-              max={ENRICH_MAX}
-              value={limit}
-              onChange={e =>
-                void setSetting('enrichMax', Math.max(5, Math.min(ENRICH_MAX, Number(e.target.value) || ENRICH_MAX)))
-              }
-            />
+            <SettingNumber name="enrichMax" min={5} max={ENRICH_MAX} data-testid="enrich-max" />
           </label>
           {open > 0 && (
             <p className="muted" data-testid="enrich-next">

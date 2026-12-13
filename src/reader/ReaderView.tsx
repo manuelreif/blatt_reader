@@ -317,7 +317,9 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
         // second device must not beat the position synced from the first one
         let savedCfi = b.lastLocation
         view.addEventListener('relocate', e => {
-          const detail = (e as CustomEvent<RelocateDetail>).detail
+          const raw = (e as CustomEvent<RelocateDetail>).detail
+          // foliate gives NaN for some short books (nothing before or after the section): no position then
+          const detail = Number.isFinite(raw.fraction) ? raw : { ...raw, fraction: undefined }
           setLoc(detail)
           clearTimeout(saveTimer)
           saveTimer = setTimeout(() => {

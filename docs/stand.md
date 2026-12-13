@@ -3,14 +3,28 @@
 Was fertig ist, was echt (nicht nur simuliert) geprüft wurde, was offen ist. Gefundene Fehler hier ergänzen,
 erledigte Punkte nach oben in den Stand übernehmen.
 
-## Stand (23.11.2026)
+## Stand (13.12.2026)
+
+**Behoben (13.12.2026, nicht deployt):** Eingabefelder der Einstellungen verloren beim schnellen Tippen Zeichen
+(„abcdefghijklmnopqrstuvwxyz:fx“ → „x“), der Cursor sprang beim Tippen in der Mitte ans Ende, die Zahlenfelder
+(„Neue Karten pro Tag“, „Höchstens Wörter pro Durchgang“) ließen sich nicht leeren und neu eintippen. Betroffen:
+DeepL- und Gemini-Key, Gemini-Modell, App-Token, beide Zahlen; Ursache und Lösung in `docs/architektur.md`
+(`src/settings/fields.tsx`). Die DeepL-Anleitung klappte beim ersten Zeichen zu und zog das Feld nach oben, jetzt
+bleibt sie, wie sie beim Öffnen war. „Überspringen“ im Assistenten navigierte erst nach dem Speichern und holte
+eine schnell geöffnete Seite zurück in die Bibliothek (daran brach `npm run screenshots` zufällig ab).
+`#/settings/deepl` scrollt die Überschrift unter die Navigationsleiste statt dahinter. foliate liefert bei kurzen
+Büchern `NaN` als Position, das landete im Regler und als `progress` in der Datenbank. Geprüft: Unit, E2E Dev und
+Preview beider Ausgaben (neuer Test tippt ohne Pause, in der Mitte, Zahlen leeren/begrenzen, Neuladen; scheitert
+am alten Code), `npm run screenshots` dreimal hintereinander, Screenshot bei 400 px. `wide-1.jpg` neu (Linien-Symbole).
+Einmal von drei Preview-Läufen schlug „PDF: links count only in read mode“ fehl, einzeln und danach nicht mehr
+(Wackelkandidat, unabhängig von dieser Änderung).
 
 **Neu (deployt 12.12.2026):** Karten-Quiz: Die Antwortknöpfe stehen direkt unter der Antwort, Erklärung,
 Lesesatz und Beispiele darunter (vorher oft weit unten). Englisch→Deutsch zeigt klein einen englischen Beispielsatz
 unter dem Wort (reihum, ohne Beispiele der Lesesatz), die Rückseite wiederholt ihn nicht. E2E prüft beides,
 Screenshot in 400 px Breite angesehen, am Gerät noch nicht.
 
-**Behoben (12.12.2026, nicht deployt):** Im Quiz passten die Seiten nicht zusammen, wenn die angetippte Form nicht
+**Behoben (deployt 12.12.2026):** Im Quiz passten die Seiten nicht zusammen, wenn die angetippte Form nicht
 die Grundform war: „grab“ ↔ „schnappte“ (DeepL übersetzt „grabbed“ im Satz, gespeichert wird „grab“). Jetzt fragt
 das Quiz in dem Fall die Form aus dem Text („grabbed“, klein „Grundform: grab“), und die Claude-Anreicherung
 liefert die Übersetzung der Grundform („schnappen“) und ersetzt solche Übersetzungen ohne Haken. Unit-Tests
@@ -195,8 +209,7 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       Tasten l/u/m nur mit Fokus in der Demo, Markieren mit vier Farben). Modus-Symbole in App und Website als
       Linien-SVGs statt Emojis, in der Leiste des Readers auch die Vokabelkarte statt 📒 (12.12.2026). Geprüft: Unit (Geste), E2E Website (Knöpfe, Tasten, Zwei-Finger-Tipp per
       CDP, 400 px), App-E2E privat und öffentlich, Screenshots hell/dunkel. Noch offen: Zwei-Finger-Tipp am echten
-      Handy (Website und App), `public/screenshots/wide-1.jpg` zeigt noch die alten Emojis: `npm run screenshots` bricht beim breiten Bild
-      ab, das DeepL-Feld unter `#/settings/deepl` wird beim Eintragen immer wieder neu gezeichnet (Ursache offen).
+      Handy (Website und App). (`wide-1.jpg` mit den neuen Symbolen und das DeepL-Feld: erledigt 13.12.2026, siehe oben.)
 - [x] Moduswechsel mit Welle quer über den Schirm und „Lesemodus“/„Übersetzungsmodus“/„Markiermodus“ darauf
       (`ModeWave.tsx`, ersetzt den Modus-Toast, 12.12.2026). Geprüft: Unit, App-E2E privat und öffentlich,
       Screenshots 412 px hell/dunkel in allen drei Modi. Noch offen: am echten Handy ansehen (flüssig?).

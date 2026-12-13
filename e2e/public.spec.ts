@@ -255,6 +255,73 @@ test('without an own DeepL key the popups offer to enter one; with a key DeepL w
   await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
 })
 
+// Inputs bound to a setting used to lose keystrokes and the caret (the value came back from IndexedDB only
+// after each write), the DeepL guide folded away under the finger at the first character, and "Überspringen"
+// navigated only after its writes, pulling a quickly opened settings page back to the library.
+test('settings inputs keep what is typed: fast typing, caret, guide stays open, numbers', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 })
+  await page.goto('/')
+  await page.getByTestId('setup-skip').click()
+  await page.goto('/#/settings/deepl') // right away, before the skip has stored anything
+  await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/#\/settings\/deepl$/)
+  // the section heading is scrolled to and shows below the sticky nav, not behind it
+  const nav = (await page.locator('.nav').boundingBox())!
+  const heading = (await page.getByRole('heading', { name: 'Übersetzung' }).boundingBox())!
+  expect(heading.y).toBeGreaterThan(0)
+  expect(heading.y).toBeGreaterThanOrEqual(nav.y + nav.height)
+
+  const key = page.getByTestId('deepl-key')
+  const guide = page.getByTestId('deepl-help').locator('details')
+  await expect(guide).toHaveAttribute('open', '')
+  const top = (await key.boundingBox())!.y
+  await key.pressSequentially('abcdefghijklmnopqrstuvwxyz-0123456789:fx') // no delay: faster than the database
+  await expect(key).toHaveValue('abcdefghijklmnopqrstuvwxyz-0123456789:fx')
+  await expect(guide).toHaveAttribute('open', '') // stays open while typing
+  expect((await key.boundingBox())!.y).toBe(top) // the input does not move
+  // typing in the middle keeps the caret there
+  await key.fill('1234:fx')
+  await key.press('Home')
+  await key.press('ArrowRight')
+  await key.press('ArrowRight')
+  await key.pressSequentially('XY')
+  await expect(key).toHaveValue('12XY34:fx')
+
+  const gemini = page.getByTestId('gemini-key')
+  await gemini.pressSequentially('AIza-abcdefghijklmnopqrstuvwxyz')
+  await expect(gemini).toHaveValue('AIza-abcdefghijklmnopqrstuvwxyz')
+  const model = page.getByTestId('gemini-model')
+  await model.fill('')
+  await model.pressSequentially('gemini-flash-latest')
+  await expect(model).toHaveValue('gemini-flash-latest')
+
+  // a number can be cleared and typed anew; out of range it is stored clamped
+  const perDay = page.getByTestId('new-cards-per-day')
+  await expect(perDay).toHaveValue('20')
+  await perDay.fill('')
+  await expect(perDay).toHaveValue('')
+  await perDay.pressSequentially('35')
+  await expect(perDay).toHaveValue('35')
+  await perDay.blur()
+  await expect(perDay).toHaveValue('35')
+  await perDay.fill('999')
+  await perDay.blur()
+  await expect(perDay).toHaveValue('200')
+  await perDay.fill('')
+  await perDay.blur()
+  await expect(perDay).toHaveValue('200') // empty is no value: the stored one comes back
+  await perDay.fill('35')
+
+  // all of it was stored; with a key the DeepL guide starts folded
+  await page.reload()
+  await expect(key).toHaveValue('12XY34:fx')
+  await expect(gemini).toHaveValue('AIza-abcdefghijklmnopqrstuvwxyz')
+  await expect(model).toHaveValue('gemini-flash-latest')
+  await expect(perDay).toHaveValue('35')
+  await expect(guide).not.toHaveAttribute('open', '')
+})
+
 test("Chrome's own check: installable, manifest without errors", async ({ page }) => {
   test.skip(!process.env.E2E_PREVIEW, 'needs the service worker of the production build')
   await page.goto('/')

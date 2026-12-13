@@ -1848,6 +1848,11 @@ h2 {
   max-width: 800px;
 }
 
+/* #/settings/<section> scrolls to these headings: below the sticky nav, not behind it */
+.settings h2[id] {
+  scroll-margin-top: calc(4rem + env(safe-area-inset-top));
+}
+
 /* links to the static legal pages (src/legal/LegalLinks.tsx) */
 .legal-links {
   display: flex;

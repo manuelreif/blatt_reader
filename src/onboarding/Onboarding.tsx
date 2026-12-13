@@ -25,10 +25,14 @@ export const STEPS = ['Start', 'DeepL', 'Gemini', 'App', 'Fertig'] as const
 export const clampStep = (n: unknown): number =>
   typeof n === 'number' && Number.isFinite(n) ? Math.min(Math.max(0, Math.round(n)), STEPS.length - 1) : 0
 
+/**
+ * Navigates first: App.tsx shows the library as soon as onboardingDone is stored, and a navigation after
+ * the writes could pull someone who opened another page in between (e.g. the settings) back to the library.
+ */
 export async function finishOnboarding() {
+  navigate({ name: 'library' })
   await setSetting('onboardingDone', true)
   await setSetting('onboardingStep', 0)
-  navigate({ name: 'library' })
 }
 
 export async function restartOnboarding() {
@@ -132,7 +136,7 @@ export function Onboarding() {
       {step === 1 && (
         <>
           <h1>Übersetzung mit DeepL</h1>
-          <DeeplKeyHelp guideOpen={!hasDeepl} />
+          <DeeplKeyHelp openWithoutKey />
           <StepNav step={step} next={hasDeepl ? 'Weiter' : 'Später'} />
         </>
       )}
@@ -140,7 +144,7 @@ export function Onboarding() {
       {step === 2 && (
         <>
           <h1>Live-KI mit Gemini</h1>
-          <GeminiKeyHelp guideOpen={!hasGemini} />
+          <GeminiKeyHelp openWithoutKey />
           <StepNav step={step} next={hasGemini ? 'Weiter' : 'Später'} />
         </>
       )}

@@ -71,6 +71,13 @@ nach Änderungen hier nachtragen.
 - **Einstellungen** liegen in `db.settings` (`src/settings/settings.ts`); der offene Anreicherungs-Durchgang
   unter dem Schlüssel `enrichBatch`, die Drive-Verbindung unter `drive`. Beide stehen in `LOCAL_SETTING_KEYS`:
   nie in einer Sicherung, nie von einer überschrieben.
+- **Eingabefelder für Einstellungen** (`src/settings/fields.tsx`): Freie Text- und Zahlenfelder nehmen
+  `SettingText`/`SettingNumber`, nie `value={s.x}` mit `onChange → setSetting`. Der Wert käme erst nach dem
+  Schreiben über `useLiveQuery` zurück, dazwischen setzt React das Feld auf den alten Wert: Schnelles Tippen
+  verlor Zeichen („abc…“ → „x“), der Cursor sprang ans Ende, Zahlenfelder ließen sich nicht leeren (13.12.2026).
+  Die Felder zeigen beim Tippen einen Entwurf und schreiben jede Änderung durch; nach dem Verlassen gilt wieder der
+  gespeicherte Wert. Zahlen: leer oder ungültig wird nicht gespeichert, sonst gerundet und auf `min`/`max`
+  begrenzt (`parseNumberSetting`). Auswahllisten und Haken sind davon nicht betroffen (ein Ereignis, kein Tippen).
 - **Nachschlagen:** `src/reader/selection.ts` findet Wort und Satz unter Finger/Maus
   (`caretPositionFromPoint`, `Intl.Segmenter`, Blocktext mit ` ` als Absatzgrenze, Silbentrennung
   über Zeilen hinweg). Ein PDF-Textlayer hat keine Absätze: `buildBlockText` liest sie aus der Geometrie
@@ -137,8 +144,10 @@ nach Änderungen hier nachtragen.
   noch der Wörterbuch-Ersatz von damals steht.
 - **Key-Hilfen** (`src/onboarding/KeyHelp.tsx`): `DeeplKeyHelp` und `GeminiKeyHelp` bündeln pro Dienst, was man
   zum eigenen Key wissen muss: wofür er gut ist und was ohne ihn passiert, eine nummerierte Anleitung mit Links
-  (`<details class="key-guide">`, offen, solange öffentlich noch kein DeepL-Key da ist, sonst zu; `guideOpen`
-  überschreibt das), Eingabefeld, Test-Knopf mit Ergebnis (`deepl-test-result`/`gemini-test-result`, Klasse `ok`
+  (`<details class="key-guide">`, offen, solange öffentlich noch kein DeepL-Key da ist, sonst zu; im Assistenten
+  `openWithoutKey` für beide). Ob sie offen ist, entscheidet `Guide` einmal, sobald die Einstellungen geladen sind
+  (`useStoredSettings`): Klappte sie beim ersten getippten Zeichen zu, rutschte das Feld unter dem Finger nach
+  oben. Eingabefeld (`SettingText`), Test-Knopf mit Ergebnis (`deepl-test-result`/`gemini-test-result`, Klasse `ok`
   bei Erfolg), Kosten und Datenschutz. Dieselben Blöcke stehen in den Einstellungen (beide Ausgaben; das
   Gemini-Modell bleibt dort extra) und im Einrichtungs-Assistenten der öffentlichen Ausgabe, damit die Anleitung
   nur einmal existiert. Links: `DEEPL_SIGNUP_URL`, `DEEPL_KEYS_URL` (laut DeepL-Quickstart), `GEMINI_KEYS_URL`.
@@ -148,7 +157,8 @@ nach Änderungen hier nachtragen.
   Schritte Start → DeepL → Gemini → App → Fertig, mit „Zurück“, „Weiter“ bzw. „Später“ (ohne Key) und
   „Überspringen“. `App.tsx` zeigt ihn statt der normalen Seiten, solange `onboardingDone` fehlt (nicht im Reader),
   und immer unter der Route `#/setup` („Einrichtung erneut starten“ in den Einstellungen setzt den Schritt auf 0
-  und springt dorthin). Bis die Einstellung gelesen ist, rendert `App` nichts, sonst blitzte die Bibliothek auf;
+  und springt dorthin). `finishOnboarding` navigiert vor dem Speichern: Danach hätte es jemanden, der inzwischen
+  eine andere Seite geöffnet hat, zurück in die Bibliothek gezogen. Bis die Einstellung gelesen ist, rendert `App` nichts, sonst blitzte die Bibliothek auf;
   die private Ausgabe fragt die Datenbank dafür gar nicht (Startwert `true`).
   **Warum die Installation zuletzt kommt:** Chrome feuert `beforeinstallprompt` erst nach einem Tippen und etwas Zeit
   auf der Seite. Nach den Key-Schritten ist das meist erfüllt, der Knopf erscheint dann direkt im Schritt „App“

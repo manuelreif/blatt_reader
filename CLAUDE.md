@@ -123,6 +123,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   Index, `ReaderView` merkt sich Dokument → Sektion selbst.
 - `Intl.Segmenter` beendet Sätze an jedem `\n`; `findSentence` ersetzt Zeilenumbrüche vorher durch Leerzeichen.
 - `useSettings()` liefert direkt nach dem Mounten noch Defaults; wo es sofort zählt (Popup), `getSettings()` lesen.
+- Freie Eingabefelder für Einstellungen nur mit `SettingText`/`SettingNumber` (`src/settings/fields.tsx`), nie
+  `value={s.x}` + `onChange → setSetting`: Der Wert kommt erst nach dem Schreiben zurück, Tippen verliert Zeichen.
 - Eine `FileList` aus `<input type=file>` wird leer, sobald man das Input zurücksetzt: erst `Array.from(files)`.
 - **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten (`preloadGis()` lädt
   vorher). Google erlaubt als JavaScript-Quelle nur https und `localhost`, keine LAN-IP.

@@ -10,7 +10,8 @@
 import { useState, type ReactNode } from 'react'
 import { features } from '../edition'
 import { askGemini } from '../enrich/gemini'
-import { setSetting, useSettings } from '../settings/settings'
+import { SettingText } from '../settings/fields'
+import { useSettings, useStoredSettings } from '../settings/settings'
 import { deeplUsable, translateInContext, TranslateError } from '../translate/deepl'
 
 export const DEEPL_SIGNUP_URL = 'https://www.deepl.com/de/pro-api'
@@ -23,18 +24,27 @@ const Ext = ({ href, children }: { href: string; children: ReactNode }) => (
   </a>
 )
 
-/** The numbered steps, folded away once a key is there (or always, where they are optional). */
-function Guide({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+/**
+ * The numbered steps, open while no key is there (where `openWithoutKey`). Decided once, when the settings
+ * have loaded: folding away as soon as the first character is typed or pasted would pull the input below
+ * up under the finger.
+ */
+function Guide({ title, open, children }: { title: string; open: boolean | undefined; children: ReactNode }) {
+  const [initial, setInitial] = useState(open)
+  if (initial === undefined && open !== undefined) setInitial(open)
+  if (initial === undefined) return null // settings still loading: no flash of the wrong state
   return (
-    <details className="key-guide" open={open}>
+    <details className="key-guide" open={initial}>
       <summary>{title}</summary>
       <ol>{children}</ol>
     </details>
   )
 }
 
-export function DeeplKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
+/** `openWithoutKey`: the guide starts open when this device has no key yet (default: where a key is needed). */
+export function DeeplKeyHelp({ openWithoutKey }: { openWithoutKey?: boolean }) {
   const s = useSettings()
+  const loaded = useStoredSettings()
   const [test, setTest] = useState<{ text: string; ok?: boolean; login?: boolean }>({ text: '' })
   const needsOwn = !features.serverDeeplKey
 
@@ -59,7 +69,10 @@ export function DeeplKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
           ? 'Mit DeepL übersetzt die App ein Wort passend zu seinem Satz („bank“ am Fluss → „Ufer“, nicht „Bank“). Ohne Key bekommst du die Einträge aus dem Offline-Wörterbuch.'
           : 'Optional: Mit einem eigenen Key übersetzt DeepL auf diesem Gerät über dein Konto statt über das des Servers.'}
       </p>
-      <Guide title="So bekommst du deinen kostenlosen DeepL-Key" open={guideOpen ?? (needsOwn && !s.deeplKey.trim())}>
+      <Guide
+        title="So bekommst du deinen kostenlosen DeepL-Key"
+        open={loaded && (openWithoutKey ?? needsOwn) && !loaded.deeplKey.trim()}
+      >
         <li>
           <Ext href={DEEPL_SIGNUP_URL}>deepl.com/pro-api</Ext> öffnen und bei der DeepL-API den <b>kostenlosen</b> Plan
           wählen (nicht „DeepL Pro“ für den Übersetzer).
@@ -76,10 +89,9 @@ export function DeeplKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
       </Guide>
       <label className="field">
         <span className="label">{needsOwn ? 'Dein DeepL-Key' : 'Eigener DeepL-Key (optional)'}</span>
-        <input
+        <SettingText
+          name="deeplKey"
           type="password"
-          value={s.deeplKey}
-          onChange={e => void setSetting('deeplKey', e.target.value)}
           autoComplete="off"
           spellCheck={false}
           placeholder={needsOwn ? 'kostenlose Keys enden auf „:fx“' : 'leer = Key des Servers'}
@@ -114,8 +126,10 @@ export function DeeplKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
   )
 }
 
-export function GeminiKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
+/** `openWithoutKey`: the guide starts open when this device has no key yet (the key is optional: default no). */
+export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boolean }) {
   const s = useSettings()
+  const loaded = useStoredSettings()
   const [test, setTest] = useState<{ text: string; ok?: boolean }>({ text: '' })
 
   async function testGemini() {
@@ -137,7 +151,7 @@ export function GeminiKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
         Optional: Gemini (Google) reichert deine Wörter unter „Anreichern“ in einem Schritt an, mit Erklärung,
         Beispielsätzen und Aussprache. Ohne Key geht das genauso gut per Copy-Paste mit claude.ai oder ChatGPT.
       </p>
-      <Guide title="So bekommst du deinen kostenlosen Gemini-Key" open={guideOpen ?? false}>
+      <Guide title="So bekommst du deinen kostenlosen Gemini-Key" open={loaded && openWithoutKey && !loaded.geminiKey.trim()}>
         <li>
           <Ext href={GEMINI_KEYS_URL}>aistudio.google.com/apikey</Ext> öffnen und mit einem Google-Konto anmelden. Beim
           ersten Mal die Nutzungsbedingungen bestätigen; Google legt dabei selbst ein Projekt an.
@@ -147,10 +161,9 @@ export function GeminiKeyHelp({ guideOpen }: { guideOpen?: boolean }) {
       </Guide>
       <label className="field">
         <span className="label">Gemini-Key (optional)</span>
-        <input
+        <SettingText
+          name="geminiKey"
           type="password"
-          value={s.geminiKey}
-          onChange={e => void setSetting('geminiKey', e.target.value)}
           autoComplete="off"
           spellCheck={false}
           placeholder="leer = keine Live-KI"

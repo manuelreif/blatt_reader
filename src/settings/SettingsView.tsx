@@ -19,6 +19,7 @@ import { LegalLinks } from '../legal/LegalLinks'
 import { restartOnboarding } from '../onboarding/Onboarding'
 import { countPendingTranslations, retryPendingTranslations } from '../translate/pending'
 import { download, downloadBackup, restoreBackup, reviewLogCsv, vocabCsv } from '../vocab/export'
+import { SettingNumber, SettingText } from './fields'
 import { setSetting, useSettings, type DeeplMode } from './settings'
 
 const CARD_LABEL: Record<CardType, string> = {
@@ -167,15 +168,13 @@ function PersistentStorage() {
 }
 
 function GeminiSection() {
-  const s = useSettings()
   return (
     <>
       <GeminiKeyHelp />
       <label className="field">
         <span className="label">Modell</span>
-        <input
-          value={s.geminiModel}
-          onChange={e => void setSetting('geminiModel', e.target.value)}
+        <SettingText
+          name="geminiModel"
           autoComplete="off"
           spellCheck={false}
           placeholder={DEFAULT_GEMINI_MODEL}
@@ -244,7 +243,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
           <span className="label">
             App-Token (nur nötig, wenn auf dem Server APP_TOKEN gesetzt ist; mit Passwortschutz überflüssig)
           </span>
-          <input type="password" value={s.appToken} onChange={e => void setSetting('appToken', e.target.value)} autoComplete="off" />
+          <SettingText name="appToken" type="password" autoComplete="off" />
         </label>
       )}
       <PendingTranslations />
@@ -268,13 +267,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
       </p>
       <label className="field inline">
         <span className="label">Neue Karten pro Tag</span>
-        <input
-          type="number"
-          min={0}
-          max={200}
-          value={s.newCardsPerDay}
-          onChange={e => void setSetting('newCardsPerDay', Math.max(0, Math.min(200, Number(e.target.value) || 0)))}
-        />
+        <SettingNumber name="newCardsPerDay" min={0} max={200} data-testid="new-cards-per-day" />
       </label>
 
       <h2>Google Drive</h2>

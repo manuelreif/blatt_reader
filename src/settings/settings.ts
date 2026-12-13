@@ -101,3 +101,8 @@ export async function setSetting<K extends keyof AppSettings>(key: K, value: App
 export function useSettings(): AppSettings {
   return useLiveQuery(getSettings, [], DEFAULT_SETTINGS)
 }
+
+/** Like useSettings, but undefined until the stored values are read (for decisions made once, on mount). */
+export function useStoredSettings(): AppSettings | undefined {
+  return useLiveQuery(getSettings, [])
+}
