@@ -291,6 +291,46 @@ test('with only a Gemini key, Gemini translates in context, straight from the br
   expect(deepl).toEqual([]) // nothing went through the app's server
 })
 
+test('with only a Gemini key, Gemini translates sentences too, and its errors show', async ({ page }) => {
+  let answer: () => Promise<{ status?: number; json: unknown }> = async () => ({
+    json: { candidates: [{ content: { parts: [{ text: '{"translation": "Jeder Schätzer hat eine Varianz."}' }] } }] },
+  })
+  const prompts: string[] = []
+  await page.route('https://generativelanguage.googleapis.com/**', async route => {
+    prompts.push((JSON.parse(route.request().postData() ?? '{}') as GeminiBody).contents[0].parts[0].text)
+    await route.fulfill(await answer())
+  })
+  await skipSetup(page)
+  await page.goto('/#/settings/deepl')
+  await page.getByTestId('gemini-key').fill('AIza-test')
+  await page.goto('/#/')
+  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+  const frame = await bookFrame(page, 'unbiased estimator')
+  await frame.evaluate(() => {
+    const r = document.createRange()
+    r.selectNodeContents(document.getElementById('p2')!)
+    document.getSelection()!.removeAllRanges()
+    document.getSelection()!.addRange(r)
+  })
+  const sheet = page.getByTestId('passage-sheet')
+  await expect(sheet).toContainText('an Gemini geschickt')
+  await expect(page.getByTestId('passage-nokey')).toHaveCount(0)
+  const button = page.getByTestId('passage-deepl')
+  await expect(button).toHaveText('+ Mit Gemini übersetzen')
+  await button.click()
+  await expect(page.getByTestId('passage-translation')).toHaveText('Jeder Schätzer hat eine Varianz.')
+  await expect(sheet).toContainText('Übersetzung (Gemini)')
+  expect(prompts.at(-1)).toContain('Passage: "Every estimator has a variance.')
+  await page.keyboard.press('Escape')
+
+  // a used-up Gemini quota: a message and a retry button
+  answer = async () => ({ status: 429, json: {} })
+  await clickWord(page, frame, 'variance')
+  await page.getByTestId('deepl-request').click()
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent von Gemini erreicht')
+  await expect(page.getByTestId('deepl-request')).toHaveText('↻ Gemini')
+})
+
 // Inputs bound to a setting used to lose keystrokes and the caret (the value came back from IndexedDB only
 // after each write), the DeepL guide folded away under the finger at the first character, and "Überspringen"
 // navigated only after its writes, pulling a quickly opened settings page back to the library.

@@ -921,6 +921,36 @@ test.describe('offline (no service worker, so page.route sees every request)', (
   })
 })
 
+test("DeepL's monthly quota used up: with a Gemini key, Gemini steps in", async ({ page }) => {
+  await page.route('**/api/translate', route =>
+    route.fulfill({ status: 502, json: { error: 'DeepL-Key des Servers: Kontingent für diesen Monat aufgebraucht', quota: true } }),
+  )
+  const prompts: string[] = []
+  await page.route('https://generativelanguage.googleapis.com/**', async route => {
+    prompts.push((route.request().postDataJSON() as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0].text)
+    await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: '{"translation": "Schätzer"}' }] } }] } })
+  })
+  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+  const frame = await bookFrame(page, 'unbiased estimator')
+
+  // without a Gemini key the quota error stays
+  await clickWord(page, frame, 'estimator', 1)
+  await expect(page.getByTestId('deepl-request')).toHaveText('+ DeepL') // the server lends its DeepL key
+  await page.getByTestId('deepl-request').click()
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent für diesen Monat aufgebraucht')
+  expect(prompts).toEqual([])
+
+  await page.goto('/#/settings')
+  await page.getByTestId('gemini-key').fill('AIza-e2e')
+  await page.goBack()
+  const again = await bookFrame(page, 'unbiased estimator')
+  await clickWord(page, again, 'estimator', 1)
+  await page.getByTestId('deepl-request').click()
+  await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Übersetzung (Gemini)')
+  expect(prompts).toHaveLength(1)
+})
+
 test('production build: password gate', async ({ browser, request }) => {
   test.skip(!process.env.E2E_PREVIEW, 'the gate runs in the preview server, started with APP_PASSWORD')
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
