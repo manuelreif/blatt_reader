@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (14.12.2026)
 
-**Neu (14.12.2026, nicht deployt):** Gespeicherte Wörter im Buchtext unterstrichen, Farbe nach Lernstand (Stufe 1–2
+**Neu (deployt 14.12.2026):** Gespeicherte Wörter im Buchtext unterstrichen, Farbe nach Lernstand (Stufe 1–2
 kräftig, 3–5 blass, „Bekannt“/„Ignoriert“ ohne Linie), auch gebeugte Formen („grabbed“ für „grab“) und Phrasen
 („gave up“). Einstellung „Gespeicherte Wörter im Text unterstreichen“ (Standard aus), im Buch Tipp mit drei Fingern
 oder Taste w, Meldung im Reader-Toast. EPUB und PDF, hell und dunkel (PDF-Seiten bleiben weiß, dort dunkle Linie).
