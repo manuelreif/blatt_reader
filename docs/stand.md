@@ -219,7 +219,7 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       Google-Projekt seit 12.12.2026 (`docs/veroeffentlichen.md` 3.6). Geprüft: Unit (`tests/drive-picker.test.ts`),
       E2E öffentlich Dev + Preview mit Attrappen für Google. **Noch offen:** echter Durchgang mit Google am
       Computer und am Handy (Auswahlfenster am Handy brauchbar?).
-- [x] Drive-Abgleich in der öffentlichen Ausgabe (14.12.2026, noch nicht deployt): Einstellungen → Google Drive →
+- [x] Drive-Abgleich in der öffentlichen Ausgabe (14.12.2026, deployt): Einstellungen → Google Drive →
       „Mit Google verbinden“. Vokabeln, Lernstand, Markierungen und Lesefortschritt wie privat über
       `vokabel-reader-sync.json` im App-Ordner „Blatt-Reader“, weiter nur `drive.file`. Bücher aus dem
       Auswahlfenster kommen auch auf die anderen Geräte (Liste `driveBooks` in der Sync-Datei). Entfernen nimmt ein
