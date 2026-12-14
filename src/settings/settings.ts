@@ -21,6 +21,8 @@ export interface AppSettings {
   deeplMode: DeeplMode
   /** save every lookup to the vocabulary without asking */
   autoSave: boolean
+  /** underline saved words in the book, colored by learning status (src/reader/vocabMarks.ts) */
+  markVocab: boolean
   /** card types created for new words */
   cardTypes: CardType[]
   newCardsPerDay: number
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   geminiModel: DEFAULT_GEMINI_MODEL,
   deeplMode: 'manual',
   autoSave: false,
+  markVocab: false,
   cardTypes: ['en-de', 'cloze'],
   newCardsPerDay: 20,
   enrichMax: 200,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createGestureTracker,
   createPressTracker,
+  isVocabToggleKey,
   modeForKey,
   nextMode,
   READER_MODES,
@@ -52,28 +53,57 @@ describe('gesture tracker', () => {
     g.start(at(0, 1, [1, 100, 100]))
     g.start(at(30, 2, [2, 200, 100]))
     expect(g.multi(80)).toBe(true)
-    expect(g.end(at(100, 1, [1, 101, 100]))).toBe(false)
-    expect(g.end(at(120, 0, [2, 200, 102]))).toBe(true)
+    expect(g.end(at(100, 1, [1, 101, 100]))).toBe(0)
+    expect(g.end(at(120, 0, [2, 200, 102]))).toBe(2)
     expect(g.multi(200)).toBe(true)
     // a normal tap later is a tap again
     g.start(at(1000, 1, [3, 50, 50]))
     expect(g.multi(1050)).toBe(false)
-    expect(g.end(at(1080, 0, [3, 50, 50]))).toBe(false)
+    expect(g.end(at(1080, 0, [3, 50, 50]))).toBe(0)
   })
 
-  it('ignores two-finger swipes and pinches, slow presses and three fingers', () => {
+  it('detects a three-finger tap, also with fingers landing one after the other', () => {
+    const g = createGestureTracker()
+    g.start(at(0, 1, [1, 100, 100]))
+    g.start(at(20, 2, [2, 200, 100]))
+    g.start(at(40, 3, [3, 300, 100]))
+    expect(g.multi(60)).toBe(true)
+    expect(g.end(at(100, 2, [1, 100, 100]))).toBe(0)
+    expect(g.end(at(110, 1, [2, 200, 100]))).toBe(0)
+    expect(g.end(at(120, 0, [3, 302, 101]))).toBe(3)
+    expect(g.multi(200)).toBe(true)
+
+    const moved = createGestureTracker()
+    moved.start(at(0, 3, [1, 100, 100], [2, 200, 100], [3, 300, 100]))
+    moved.move(at(50, 3, [1, 100, 160], [2, 200, 160], [3, 300, 160]))
+    expect(moved.end(at(100, 0, [1, 100, 160], [2, 200, 160], [3, 300, 160]))).toBe(0)
+
+    const four = createGestureTracker()
+    four.start(at(0, 4, [1, 100, 100], [2, 200, 100], [3, 300, 100], [4, 400, 100]))
+    expect(four.end(at(100, 0, [1, 100, 100], [2, 200, 100], [3, 300, 100], [4, 400, 100]))).toBe(0)
+  })
+
+  it('has the key w for underlining saved words, not with modifiers', () => {
+    expect(isVocabToggleKey({ key: 'w' })).toBe(true)
+    expect(isVocabToggleKey({ key: 'W' })).toBe(true)
+    expect(isVocabToggleKey({ key: 'w', ctrlKey: true })).toBe(false)
+    expect(isVocabToggleKey({ key: 'm' })).toBe(false)
+    expect(modeForKey({ key: 'w' })).toBeNull()
+  })
+
+  it('ignores two-finger swipes and pinches, slow presses and slow three-finger presses', () => {
     const swipe = createGestureTracker()
     swipe.start(at(0, 2, [1, 100, 100], [2, 200, 100]))
     swipe.move(at(50, 2, [1, 160, 100], [2, 260, 100]))
-    expect(swipe.end(at(100, 0, [1, 160, 100], [2, 260, 100]))).toBe(false)
+    expect(swipe.end(at(100, 0, [1, 160, 100], [2, 260, 100]))).toBe(0)
 
     const slow = createGestureTracker()
     slow.start(at(0, 2, [1, 100, 100], [2, 200, 100]))
-    expect(slow.end(at(900, 0, [1, 100, 100], [2, 200, 100]))).toBe(false)
+    expect(slow.end(at(900, 0, [1, 100, 100], [2, 200, 100]))).toBe(0)
 
     const three = createGestureTracker()
     three.start(at(0, 3, [1, 100, 100], [2, 200, 100], [3, 300, 100]))
-    expect(three.end(at(100, 0, [1, 100, 100], [2, 200, 100], [3, 300, 100]))).toBe(false)
+    expect(three.end(at(900, 0, [1, 100, 100], [2, 200, 100], [3, 300, 100]))).toBe(0)
   })
 })
 

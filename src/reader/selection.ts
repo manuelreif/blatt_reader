@@ -320,6 +320,22 @@ export const HIGHLIGHT_CSS: Record<HighlightColor, string> = {
   pink: 'rgba(255, 90, 170, 0.32)',
 }
 
+/**
+ * Saved words (vocabMarks.ts): a solid underline, strong for new words, faint for ones being learned
+ * (marks with a note have a dotted one). Text color does not matter: PDF text layers are transparent.
+ */
+const VOCAB_CSS = [
+  '::highlight(vr-vocab-new) { text-decoration: underline 2px rgba(200, 110, 0, 0.95); text-underline-offset: 3px; }',
+  '::highlight(vr-vocab-learning) { text-decoration: underline 1.5px rgba(200, 110, 0, 0.45); text-underline-offset: 3px; }',
+  '@media (prefers-color-scheme: dark) {',
+  '  ::highlight(vr-vocab-new) { text-decoration-color: rgba(255, 186, 80, 0.95); }',
+  '  ::highlight(vr-vocab-learning) { text-decoration-color: rgba(255, 186, 80, 0.45); }',
+  // PDF pages stay white in dark mode
+  '  .textLayer ::highlight(vr-vocab-new) { text-decoration-color: rgba(200, 110, 0, 0.95); }',
+  '  .textLayer ::highlight(vr-vocab-learning) { text-decoration-color: rgba(200, 110, 0, 0.45); }',
+  '}',
+]
+
 export function prepareDocument(doc: Document) {
   if (doc.getElementById('vr-style')) return
   const style = doc.createElement('style')
@@ -327,6 +343,7 @@ export function prepareDocument(doc: Document) {
   style.textContent = [
     ...Object.entries(HIGHLIGHT_CSS).map(([c, bg]) => `::highlight(vr-hl-${c}) { background-color: ${bg}; }`),
     '::highlight(vr-hl-note) { text-decoration: underline dotted 2px; text-underline-offset: 3px; }',
+    ...VOCAB_CSS,
     // after the marks, so the word being looked up stands out on top of them
     `::highlight(${LOOKUP}) { background-color: rgba(255, 160, 0, 0.55); }`,
     // links count only in read mode; elsewhere taps reach the PDF text under a link's empty box
@@ -364,6 +381,8 @@ export interface ReaderHandlers {
   onTap(x: number): void
   /** two-finger tap */
   onCycleMode(): void
+  /** three-finger tap: saved words underlined on/off */
+  onToggleVocab(): void
   /** the range carrying the lookup highlight in this document (word, passage, pending mark), if any */
   activeRange(): Range | null
   /** an own touch selection starts (true) or ends (false); the sheets step aside meanwhile */
@@ -440,7 +459,7 @@ function elementOf(target: EventTarget | null): Element | null {
 const inLink = (target: EventTarget | null) => !!elementOf(target)?.closest('a[href]')
 
 /**
- * Taps, selections and two-finger taps in a book document, dispatched by the reader mode.
+ * Taps, selections and two- and three-finger taps in a book document, dispatched by the reader mode.
  *
  * On touch screens, translate and mark mode do not use the native selection: it brings handles,
  * Android's menu with "web search" and Chrome's "Touch to Search" bar. Instead, pressing a word
@@ -604,10 +623,11 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
     'touchend',
     e => {
       const sample = touchSample(e)
-      if (gesture.end(sample)) {
+      const fingers = gesture.end(sample)
+      if (fingers) {
         dropTouchSelection()
         doc.getSelection()?.removeAllRanges()
-        return h.onCycleMode()
+        return fingers === 3 ? h.onToggleVocab() : h.onCycleMode()
       }
       const step = press.end(sample)
       if (step) clearTimeout(pressTimer)

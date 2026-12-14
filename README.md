@@ -255,6 +255,9 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
     Markierungen des Buchs, ein Tipp springt hin. Markierungen kommen mit in die Sicherung und den Drive-Abgleich.
 - **Speichern** legt das Wort mit Satz an (danach steht dort ein grünes „✓ Gespeichert“, oben kurz eine Meldung);
   erneutes Nachschlagen in einem anderen Satz fügt einen weiteren Kontext hinzu.
+- **Gespeicherte Wörter unterstreichen** (Einstellungen → Lesen & Speichern, Standard aus; im Buch Tipp mit **drei
+  Fingern** oder Taste `w`): Wörter aus deinen Vokabeln sind im Text unterstrichen, auch gebeugt („grabbed“ für
+  „grab“). Kräftig = neu oder unsicher, blass = schon öfter gewusst, „Bekannt“ und „Ignoriert“ ohne Linie.
 - Hineingezoomt (zwei Finger) erscheinen die Popups trotzdem ganz und in normaler Größe im sichtbaren Ausschnitt.
 - **Ignorieren** für Namen u. Ä.: Das Wort kommt nicht ins Quiz.
 - Blättern: Pfeiltasten, Wischen oder die Pfeile am Rand. Bei PDFs schaltet ⇔ zwischen ganzer Seite und voller Breite um.

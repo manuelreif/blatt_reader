@@ -3,7 +3,18 @@
 Was fertig ist, was echt (nicht nur simuliert) geprüft wurde, was offen ist. Gefundene Fehler hier ergänzen,
 erledigte Punkte nach oben in den Stand übernehmen.
 
-## Stand (13.12.2026)
+## Stand (14.12.2026)
+
+**Neu (14.12.2026, nicht deployt):** Gespeicherte Wörter im Buchtext unterstrichen, Farbe nach Lernstand (Stufe 1–2
+kräftig, 3–5 blass, „Bekannt“/„Ignoriert“ ohne Linie), auch gebeugte Formen („grabbed“ für „grab“) und Phrasen
+(„gave up“). Einstellung „Gespeicherte Wörter im Text unterstreichen“ (Standard aus), im Buch Tipp mit drei Fingern
+oder Taste w, Meldung im Reader-Toast. EPUB und PDF, hell und dunkel (PDF-Seiten bleiben weiß, dort dunkle Linie).
+Geprüft: Unit (`tests/vocab-marks.test.ts`: Stufen, Formen, Beugungen, kein „corner“ für „corn“, Phrasen, Bindestrich am
+Zeilenende, Laufzeit; Dreifingertipp und Taste w in `reader-modes.test.ts`), E2E Dev und Preview beider Ausgaben (neu:
+EPUB mit Taste w, sofort nach dem Speichern, „Bekannt“ ohne Linie, Einstellung; PDF über den Zeilenumbruch;
+Dreifingertipp per CDP schaltet, Zwei-Finger-Tipp wechselt weiter den Modus), Screenshots 400 px hell/dunkel.
+**Noch offen am Gerät:** Linie gut lesbar? Dreifingertipp zuverlässig, ohne Screenshot (manche Hersteller) und ohne
+Nachschlagen? Blättern in langen Kapiteln weiter flüssig?
 
 **Neu (deployt 13.12.2026):** Gemini übersetzt im Satzkontext, wenn kein
 DeepL-Key nutzbar ist (öffentliche Ausgabe ohne eigenen Key) oder DeepLs Monatskontingent aufgebraucht ist, und ein
@@ -257,6 +268,8 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
 - [ ] Nach einem Deploy: App aus dem Hintergrund zurückholen → lädt kurz neu und zeigt die neue Version
 - [ ] Lesemodus: Blättern per Tippen links/rechts
 - [ ] Zwei-Finger-Tipp wechselt den Modus, die Welle läuft flüssig über den Schirm
+- [ ] Gespeicherte Wörter unterstreichen: Tipp mit drei Fingern schaltet an/aus (Meldung oben), löst weder Screenshot
+      noch Nachschlagen aus; Linien kräftig/blass gut zu unterscheiden, auch im PDF und dunkel; Blättern bleibt flüssig
 - [ ] Markieren-Modus: gedrückt halten und ziehen, Farbe, Notiz (ebenfalls ohne Google-Leiste)
 - [ ] Einstellungen → Wörterbuch offline speichern, „dauerhafter Speicher“ ansehen
 - [ ] Flugmodus: App startet, Buch lesbar, Nachschlagen nur Wörterbuch mit Hinweis, Wort speichern;
@@ -290,8 +303,6 @@ Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand überne
 - Installation als PWA auf Android
 
 **Phase 2 (offen):**
-- gespeicherte Wörter im Text farbig markieren (CSS Custom Highlight API wie bei den Markierungen, Status-Farben
-  wie LingQ)
 - Quiz-Typ Eintippen mit Levenshtein-Toleranz (kein Multiple Choice: falsche Antworten sind nicht gewollt,
   man prägt sie sich ein)
 - weitere Claude-Vorlagen (Quizrunde, Fachglossar pro Paper, Mini-Geschichte, „Satz erklären“)

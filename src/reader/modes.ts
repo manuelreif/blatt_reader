@@ -30,6 +30,10 @@ export function modeForKey(e: { key: string; ctrlKey?: boolean; metaKey?: boolea
   }
 }
 
+/** Keyboard shortcut for underlining saved words on/off (w = Wörter; like the three-finger tap). */
+export const isVocabToggleKey = (e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }) =>
+  !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'w'
+
 /** Which third of the reading area a tap hit (read mode turns pages on the outer ones). */
 export function tapZone(x: number, left: number, width: number): 'left' | 'middle' | 'right' {
   const f = (x - left) / width
@@ -48,9 +52,10 @@ const TAP_MS = 350
 const TAP_MOVE = 12
 
 /**
- * Detects a two-finger tap from touchstart/touchmove/touchend samples. Pure, so it can be
- * tested without real TouchEvents. While a gesture with more than one finger is going on
- * (and right after it), single-finger taps should be ignored: `multi` tells.
+ * Detects two- and three-finger taps from touchstart/touchmove/touchend samples (two: switch the
+ * mode, three: underline saved words on/off). Pure, so it can be tested without real TouchEvents.
+ * While a gesture with more than one finger is going on (and right after it), single-finger taps
+ * should be ignored: `multi` tells.
  */
 export function createGestureTracker() {
   let start = 0
@@ -75,17 +80,18 @@ export function createGestureTracker() {
         if (o && Math.hypot(p.x - o.x, p.y - o.y) > TAP_MOVE) moved = true
       }
     },
-    /** true when this touchend finishes a two-finger tap */
-    end(s: TouchSample): boolean {
+    /** 2 or 3 when this touchend finishes a tap with that many fingers, else 0 */
+    end(s: TouchSample): 0 | 2 | 3 {
       for (const p of s.points) {
         const o = origin.get(p.id)
         if (o && Math.hypot(p.x - o.x, p.y - o.y) > TAP_MOVE) moved = true
       }
-      if (s.touches > 0) return false
+      if (s.touches > 0) return 0
       origin.clear()
-      if (maxFingers < 2) return false
+      if (maxFingers < 2) return 0
       lastMultiEnd = s.t
-      return maxFingers === 2 && !moved && s.t - start <= TAP_MS
+      if (moved || s.t - start > TAP_MS) return 0
+      return maxFingers === 2 ? 2 : maxFingers === 3 ? 3 : 0
     },
     /** a multi-finger gesture is running or ended just now (its pointerups are no taps) */
     multi(t: number): boolean {

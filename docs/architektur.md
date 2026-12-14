@@ -259,7 +259,8 @@ nach Änderungen hier nachtragen.
   Website, `read`/`translate-mode`/`mark` in `website/assets/style.css`, nur gemeinsam ändern; entworfen mit
   Codex, keine Emojis; dort auch `VocabIcon`, die Vokabelkarte des Vokabel-Links): `read` / `translate` / `mark`, Setting `readerMode` (in
   `LOCAL_SETTING_KEYS`, also pro Gerät). `attachReaderHandlers` in `selection.ts` verteilt Tippen/Auswahl nach Modus;
-  Zwei-Finger-Tipp über den reinen `createGestureTracker` (Taps der beteiligten Finger werden verworfen).
+  Zwei-Finger-Tipp über den reinen `createGestureTracker` (Taps der beteiligten Finger werden verworfen); `end()`
+  liefert die Fingerzahl, 3 schaltet die Unterstreichung gespeicherter Wörter (s. u.).
   Lesemodus blättert per Drittel (`tapZone`, x über `frameElement` in Fensterkoordinaten umgerechnet).
   **Links gelten nur im Lesemodus:** sonst schlägt ein Tipp auf einen Link das Wort nach. `ReaderView` bricht
   foliates abbrechbare Ereignisse `link`/`external-link` ab; im PDF liegt der Link als leere Box über dem Text,
@@ -302,6 +303,21 @@ nach Änderungen hier nachtragen.
   neu, weil der PDF-Textlayer erst nach `load` (und bei jedem Zoom neu) entsteht. `renderer.getContents()` liefert
   bei PDFs keinen Index, darum merkt sich `ReaderView` Dokument → Sektion selbst. Löschen = `deleted: true` +
   `updatedAt` (kein Grabstein), `mergeBackup` nimmt je `id` das neuere `updatedAt`.
+- **Gespeicherte Wörter im Text** (`src/reader/vocabMarks.ts`, Setting `markVocab`, Standard aus, synchronisiert wie
+  die Schriftgröße): unterstrichen mit der CSS Custom Highlight API, `vr-vocab-new` (Status 1–2, kräftig) und
+  `vr-vocab-learning` (3–5, blass); bekannt (6) und ignoriert (0) ohne Linie. Linie statt Hintergrund, damit sie sich
+  mit Markierungen und dem Nachschlage-Feld verträgt. Stile in `prepareDocument` (`VOCAB_CSS`); PDF-Seiten bleiben im
+  Dunkelmodus weiß, darum bekommt `.textLayer` dort die hellen Farben. `buildVocabIndex` sammelt `id`, `lemma` und
+  `forms` (Phrasen getrennt, nach erstem Wort), `matchVocab` geht über die Wörter der Sektion (`wordSpans`, verbindet
+  wie `wordAt` über Bindestrich + Zeilenende; normalisiert wie die gespeicherten Formen) und probiert Phrase, Wort,
+  dann `inflectionBases`. Diese Beugungsregel ist absichtlich strenger als `stemVariants` (nur -s/-es/-ies/-ed/-ied/-ing,
+  ab 4 Buchstaben): -ly/-er/-est hätten „corner“ für ein gespeichertes „corn“ markiert. Segmentieren ist der teure
+  Teil (≈ 55 ms für 300.000 Zeichen am Desktop), darum hält `paintVocab` die Wörter pro Dokument, solange der Text
+  gleich bleibt; ein neues Wort kostet nur den Abgleich (≈ 10 ms). `ReaderView.paint` baut `buildBlockText` einmal
+  für Markierungen und Wörter; ein `useLiveQuery` auf die Wörter zeichnet nach Speichern, Quiz und Abgleich neu.
+  Umschalten: Haken in den Einstellungen, Tipp mit drei Fingern (`onToggleVocab`) oder Taste `w`
+  (`isVocabToggleKey`), Rückmeldung über den Reader-Toast. Kein Kreis als Geste: Ein Wisch mit einem Finger blättert
+  bei foliate schon um, bevor ein Kreis erkennbar wäre, zwei Finger gehören dem Zoom.
 - **Claude-Anreicherung:** `src/enrich/templates.ts` (Prompt + zod-Schema), `importResponse.ts`
   (JSON aus Antwort holen, abgeschnittene Arrays reparieren, pro Eintrag prüfen), `apply.ts`. `applyEnrichment`
   ersetzt `Term.translation` automatisch, wenn sie leer ist, einem Wörterbuch-Sinn aus `dictSenses` gleicht

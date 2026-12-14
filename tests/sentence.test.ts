@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanText, dehyphenate, findSentence, hyphenatedWords, normalizeWord, wordAt } from '../src/nlp/sentence'
+import { cleanText, dehyphenate, findSentence, hyphenatedWords, normalizeWord, wordAt, wordSpans } from '../src/nlp/sentence'
 
 describe('normalizeWord', () => {
   it('trims punctuation and quotes', () => {
@@ -85,5 +85,23 @@ describe('paragraph breaks', () => {
     const { PARAGRAPH_BREAK } = await import('../src/nlp/sentence')
     const t = `Chapter One${PARAGRAPH_BREAK}It was a dark night.`
     expect(findSentence(t, t.indexOf('dark')).sentence).toBe('It was a dark night.')
+  })
+})
+
+describe('wordSpans', () => {
+  it('lists every word with its offsets, joined like wordAt', () => {
+    const t = 'A well-known statis-\ntical test, isn\'t it?'
+    const words = wordSpans(t)
+    expect(words.map(w => w.word)).toEqual(['A', 'well-known', 'statis-\ntical', 'test', "isn't", 'it'])
+    for (const w of words) expect(t.slice(w.start, w.end)).toBe(w.word)
+    // the same span wordAt finds
+    const at = wordAt(t, t.indexOf('tical'))!
+    const span = words[2]
+    expect([span.start, span.end]).toEqual([at.start, at.end])
+  })
+
+  it('keeps words apart across a dash with spaces and across paragraphs', () => {
+    expect(wordSpans('one - two\u2029three').map(w => w.word)).toEqual(['one', 'two', 'three'])
+    expect(wordSpans('')).toEqual([])
   })
 })

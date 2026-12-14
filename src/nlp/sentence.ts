@@ -68,6 +68,9 @@ export function findSentence(text: string, offset: number): Span & { sentence: s
   return { start: 0, end: text.length, sentence: cleanText(text, hyphenatedWords(text)) }
 }
 
+/** A hyphen or soft hyphen, maybe followed by a line end: the two words around it are one ("statis-\ntical"). */
+const joinable = (sep: string) => /^(-|\u00ad)\n?$/.test(sep)
+
 /**
  * The word at `offset`. Joins "statis-\ntical" (hyphen at a line end) and keeps
  * hyphenated compounds ("well-known") together. If `offset` sits right after a
@@ -79,7 +82,6 @@ export function wordAt(text: string, offset: number): (Span & { word: string }) 
   let i = find(offset)
   if (i < 0) i = find(offset - 1)
   if (i < 0) return null
-  const joinable = (sep: string) => /^(-|\u00ad)\n?$/.test(sep)
   const sepAfter = (w: number) => {
     let j = w + 1
     let sep = ''
@@ -99,4 +101,29 @@ export function wordAt(text: string, offset: number): (Span & { word: string }) 
   const start = segs[first].index
   const end = segs[last].index + segs[last].segment.length
   return { start, end, word: normalizeWord(text.slice(start, end), hyphenatedWords(text)) }
+}
+
+/**
+ * All words of `text` in order, joined like wordAt ("statis-\ntical", "well-known"). `word` is the raw
+ * text of the span; normalize it with normalizeWord. Segmenting is the costly part: callers that
+ * look at the same text again should keep the result.
+ */
+export function wordSpans(text: string): (Span & { word: string })[] {
+  const out: (Span & { word: string })[] = []
+  let cur: Span | null = null
+  let sep = ''
+  for (const seg of wordSegmenter.segment(text)) {
+    if (!seg.isWordLike) {
+      sep += seg.segment
+      continue
+    }
+    if (cur && joinable(sep)) cur.end = seg.index + seg.segment.length
+    else {
+      if (cur) out.push({ ...cur, word: text.slice(cur.start, cur.end) })
+      cur = { start: seg.index, end: seg.index + seg.segment.length }
+    }
+    sep = ''
+  }
+  if (cur) out.push({ ...cur, word: text.slice(cur.start, cur.end) })
+  return out
 }

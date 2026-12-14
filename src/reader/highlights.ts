@@ -4,7 +4,7 @@
 // marked text is used instead.
 import { db, HIGHLIGHT_COLORS, type Highlight, type HighlightColor } from '../db/schema'
 import { cleanText } from '../nlp/sentence'
-import { buildBlockText, rangeContainsPoint, rangeFromOffsets } from './selection'
+import { buildBlockText, rangeContainsPoint, rangeFromOffsets, type BlockText } from './selection'
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
 
@@ -51,18 +51,21 @@ export function anchorIn(text: string, h: Pick<Highlight, 'start' | 'end' | 'tex
 const painted = new WeakMap<Document, { id: string; range: Range }[]>()
 const NOTE = 'vr-hl-note'
 
-/** Draws the marks of one section into its document (replaces what was drawn before). */
-export function paintHighlights(doc: Document, list: Highlight[]) {
+/**
+ * Draws the marks of one section into its document (replaces what was drawn before). `bt`: the text
+ * of doc.body if the caller has built it already (it is shared with the saved words, vocabMarks.ts).
+ */
+export function paintHighlights(doc: Document, list: Highlight[], bt?: BlockText) {
   const win = doc.defaultView as (Window & typeof globalThis) | null
   const registry = win?.CSS?.highlights
   const drawn: { id: string; range: Range }[] = []
   const byColor = new Map<HighlightColor, Range[]>()
   const noted: Range[] = []
   if (doc.body && list.length) {
-    const bt = buildBlockText(doc.body)
+    const text = bt ?? buildBlockText(doc.body)
     for (const h of list) {
-      const at = anchorIn(bt.text, h)
-      const range = at && rangeFromOffsets(bt, at.start, at.end)
+      const at = anchorIn(text.text, h)
+      const range = at && rangeFromOffsets(text, at.start, at.end)
       if (!range) continue
       drawn.push({ id: h.id, range })
       byColor.set(h.color, [...(byColor.get(h.color) ?? []), range])

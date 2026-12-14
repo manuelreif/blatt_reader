@@ -335,6 +335,7 @@ describe('attachReaderHandlers on touch screens', () => {
       onTapMark: () => false,
       onTap: vi.fn(),
       onCycleMode: vi.fn(),
+      onToggleVocab: vi.fn(),
       activeRange: () => null,
       onSelecting: vi.fn(),
       onTouchInput: vi.fn(),

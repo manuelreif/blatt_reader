@@ -261,6 +261,19 @@ export function SettingsView({ section }: { section?: string } = {}) {
         <input type="checkbox" checked={s.autoSave} onChange={e => void setSetting('autoSave', e.target.checked)} />
         Nachgeschlagene Wörter automatisch speichern
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={s.markVocab}
+          onChange={e => void setSetting('markVocab', e.target.checked)}
+          data-testid="mark-vocab"
+        />
+        Gespeicherte Wörter im Text unterstreichen
+      </label>
+      <p className="muted">
+        Kräftig: neu oder noch unsicher. Blass: schon öfter gewusst. Bekannte und ignorierte Wörter bleiben ohne
+        Linie. Im Buch schaltet ein Tipp mit drei Fingern (Taste w) das ein und aus.
+      </p>
 
       <h2>Quiz</h2>
       <p className="muted">

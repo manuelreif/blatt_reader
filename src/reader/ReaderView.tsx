@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Emblem } from '../brand/Logo'
-import { db, type Book, type Highlight, type HighlightColor } from '../db/schema'
+import { db, STATUS_KNOWN, type Book, type Highlight, type HighlightColor } from '../db/schema'
 import { LookupSheet } from '../lookup/LookupSheet'
 import { PassageSheet } from '../lookup/PassageSheet'
 import type { LookupTarget } from '../lookup/lookupService'
@@ -14,11 +14,13 @@ import { HighlightList } from './HighlightList'
 import { addHighlight, bookHighlights, drawnRange, highlightAt, paintHighlights } from './highlights'
 import { HighlightSheet } from './HighlightSheet'
 import { ModeIcon, VocabIcon } from './ModeIcon'
-import { modeForKey, modeInfo, nextMode, tapZone, type ReaderMode } from './modes'
+import { isVocabToggleKey, modeForKey, modeInfo, nextMode, tapZone, type ReaderMode } from './modes'
 import { ModeWave, type WaveRun } from './ModeWave'
 import { SelectionHandles } from './SelectionHandles'
+import { buildVocabIndex, paintVocab, type VocabIndex } from './vocabMarks'
 import {
   attachReaderHandlers,
+  buildBlockText,
   hitFromRange,
   markFromRange,
   markFromSelection,
@@ -95,11 +97,32 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
   >(null)
   const lookupRef = useRef<((doc: Document, index: number, h: LookupHit) => void) | null>(null)
 
+  // saved words underlined in the text (setting markVocab, vocabMarks.ts)
+  const markVocab = settings.markVocab
+  const vocabTerms = useLiveQuery(
+    () => (markVocab ? db.terms.filter(t => t.status >= 1 && t.status < STATUS_KNOWN).toArray() : []),
+    [markVocab],
+  )
+  const vocabIndex = useMemo(
+    () => (markVocab && vocabTerms?.length ? buildVocabIndex(vocabTerms) : null),
+    [markVocab, vocabTerms],
+  )
+  const vocabRef = useRef<VocabIndex | null>(null)
+
   function paint(doc: Document, index: number) {
-    paintHighlights(
-      doc,
-      highlightsRef.current.filter(h => h.section === index),
-    )
+    const list = highlightsRef.current.filter(h => h.section === index)
+    const vocab = vocabRef.current
+    // one pass over the text for both
+    const bt = doc.body && (list.length || vocab) ? buildBlockText(doc.body) : undefined
+    paintHighlights(doc, list, bt)
+    paintVocab(doc, bt ?? null, vocab)
+  }
+
+  /** three-finger tap or key w: saved words underlined on/off (read from the database, not a stale render) */
+  async function toggleVocab() {
+    const on = !(await getSettings()).markVocab
+    await setSetting('markVocab', on)
+    setToast(on ? 'Gespeicherte Wörter unterstrichen' : 'Unterstreichung aus')
   }
 
   useEffect(() => {
@@ -157,6 +180,15 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlights])
 
+  // underline the saved words again when they change (saved here, quiz, sync) or the setting does
+  useEffect(() => {
+    vocabRef.current = vocabIndex
+    for (const doc of docs.current.keys()) {
+      if (!doc.defaultView) docs.current.delete(doc)
+      else paintVocab(doc, vocabIndex && doc.body ? buildBlockText(doc.body) : null, vocabIndex)
+    }
+  }, [vocabIndex])
+
   /** closes the word sheet and the passage sheet */
   function closeLookup() {
     ;(hitRef.current?.doc ?? passageRef.current?.doc)?.getSelection()?.removeAllRanges()
@@ -179,7 +211,8 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
         closeLookup()
         setMarkSheet(null)
         setListOpen(false)
-      } else {
+      } else if (isVocabToggleKey(e)) void toggleVocab()
+      else {
         const m = modeForKey(e)
         if (m) switchMode(m)
       }
@@ -301,6 +334,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
             },
             onTap: onTurnTap,
             onCycleMode: () => switchMode(nextMode(modeRef.current)),
+            onToggleVocab: () => void toggleVocab(),
             activeRange: () => (targetRef.current?.doc === doc ? targetRef.current.range : null),
             onSelecting: setSelecting,
             onTouchInput: setTouchInput,

@@ -397,6 +397,73 @@ test('EPUB: selecting sentences translates them on request and keeps the transla
 const highlightSize = (frame: Frame, name: string) =>
   frame.evaluate(n => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get(n)?.size ?? 0, name)
 
+/** The text of every range of the CSS highlight `name` in the book frame, in drawing order. */
+const highlightTexts = (frame: Frame, name: string) =>
+  frame.evaluate(
+    n => [...((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get(n) ?? [])].map(r => r.toString()),
+    name,
+  )
+
+/** saved words for the underline tests: new, being learned, known, a phrase saved in another form */
+const VOCAB_WORDS: [string, string][] = [
+  ['estimator', 'Schätzer'],
+  ['river', 'Fluss'],
+  ['bank', 'Ufer'],
+  ['give up', 'aufgeben'],
+]
+const VOCAB_EXTRA = { river: { status: 4 }, bank: { status: 6 }, 'give up': { forms: ['give up', 'gave up'] } }
+
+test('EPUB: saved words are underlined by learning status, switched with the key w and in the settings', async ({ page }) => {
+  await restoreWords(page, VOCAB_WORDS, ['en-de'], VOCAB_EXTRA)
+  await page.goto('/')
+  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+  await expect(page).toHaveURL(/#\/read\//)
+  const bookUrl = page.url()
+  let frame = await bookFrame(page, 'unbiased estimator')
+
+  // off unless switched on
+  await page.waitForTimeout(300)
+  expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
+
+  await page.keyboard.press('w')
+  await expect(page.getByTestId('reader-toast')).toHaveText('Gespeicherte Wörter unterstrichen')
+  await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['estimator', 'estimator', 'gave up'])
+  expect(await highlightTexts(frame, 'vr-vocab-learning')).toEqual(['river'])
+  // the known word "bank" stays plain, and the key does not touch the mode
+  await expect(page.getByTestId('mode-switch')).toContainText('Übersetzen')
+
+  // a word saved now is underlined at once
+  await clickWord(page, frame, 'splendid')
+  await page.getByTestId('save-term').click()
+  await expect(page.getByTestId('saved-state')).toHaveText('✓ Gespeichert')
+  await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toContain('splendid')
+
+  // a word set to "Bekannt" loses its line
+  await page.goto('/#/vocab/estimator')
+  await page.getByLabel('Status').selectOption({ label: 'Bekannt' })
+  await page.goto(bookUrl)
+  frame = await bookFrame(page, 'unbiased estimator')
+  await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['splendid', 'gave up'])
+
+  // the settings show the switch, and turning it off there clears the lines
+  await page.goto('/#/settings')
+  await expect(page.getByTestId('mark-vocab')).toBeChecked()
+  await page.getByTestId('mark-vocab').click()
+  await expect(page.getByTestId('mark-vocab')).not.toBeChecked()
+  await page.goto(bookUrl)
+  frame = await bookFrame(page, 'unbiased estimator')
+  await page.waitForTimeout(300)
+  expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
+  expect(await highlightSize(frame, 'vr-vocab-learning')).toBe(0)
+
+  // and w switches it on and off again
+  await page.keyboard.press('w')
+  await expect.poll(() => highlightSize(frame, 'vr-vocab-learning')).toBe(1)
+  await page.keyboard.press('w')
+  await expect(page.getByTestId('reader-toast')).toHaveText('Unterstreichung aus')
+  await expect.poll(() => highlightSize(frame, 'vr-vocab-learning')).toBe(0)
+})
+
 test.describe('touch screen', () => {
   test.use({ hasTouch: true })
 
@@ -500,6 +567,39 @@ test.describe('touch screen', () => {
     await page.keyboard.press('l')
     await expect(page.getByTestId('mode-switch')).toContainText('Lesen')
     expect(await refused('touch')).toEqual([false, false])
+  })
+
+  test('EPUB: a three-finger tap underlines the saved words and takes the lines away again', async ({ page }) => {
+    await restoreWords(page, VOCAB_WORDS, ['en-de'], VOCAB_EXTRA)
+    await page.goto('/')
+    await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+    const frame = await bookFrame(page, 'unbiased estimator')
+    const { x, y } = await wordPoint(frame, 'estimator', 1)
+    const cdp = await page.context().newCDPSession(page)
+    const tap = async (fingers: number) => {
+      const touchPoints = Array.from({ length: fingers }, (_, i) => ({ x: x + i * 60, y: y + i * 20, id: i + 1 }))
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+
+    await tap(3)
+    await expect(page.getByTestId('reader-toast')).toHaveText('Gespeicherte Wörter unterstrichen')
+    await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['estimator', 'estimator', 'gave up'])
+    // neither a mode switch nor a lookup of the word under the fingers
+    await page.waitForTimeout(500)
+    await expect(page.getByTestId('mode-switch')).toContainText('Übersetzen')
+    await expect(page.getByTestId('lookup-sheet')).toHaveCount(0)
+
+    await tap(3)
+    await expect(page.getByTestId('reader-toast')).toHaveText('Unterstreichung aus')
+    await expect.poll(() => highlightSize(frame, 'vr-vocab-new')).toBe(0)
+
+    // two fingers still switch the mode
+    await page.waitForTimeout(500)
+    await tap(2)
+    await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
+    expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
+    await cdp.detach()
   })
 
   test.describe('phone', () => {
@@ -821,6 +921,18 @@ test('PDF: a mark is drawn on the text layer and comes back after a reload', asy
   await page.reload()
   frame = await bookFrame(page, 'tical model')
   await expect.poll(() => highlightSize(frame, 'vr-hl-yellow')).toBe(1)
+})
+
+test('PDF: saved words are underlined on the text layer, also across a line end', async ({ page }) => {
+  await restoreWords(page, [['statistical', 'statistisch'], ['survey', 'Umfrage']], ['en-de'], { survey: { status: 3 } })
+  await page.getByTestId('mark-vocab').click()
+  await expect(page.getByTestId('mark-vocab')).toBeChecked()
+  await page.goto('/')
+  await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
+  const frame = await bookFrame(page, 'tical model')
+  await expect.poll(() => highlightSize(frame, 'vr-vocab-new')).toBe(1)
+  expect((await highlightTexts(frame, 'vr-vocab-new'))[0].replace(/\s/g, '')).toBe('statis-tical')
+  expect(await highlightTexts(frame, 'vr-vocab-learning')).toEqual(['survey'])
 })
 
 test('PDF: links count only in read mode, elsewhere a tap looks up the word under the link', async ({ page }) => {

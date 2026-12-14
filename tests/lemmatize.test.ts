@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lemmatize, stemVariants } from '../src/nlp/lemmatize'
+import { inflectionBases, lemmatize, stemVariants } from '../src/nlp/lemmatize'
 
 describe('lemmatize', () => {
   it('finds base forms using the sentence', async () => {
@@ -83,5 +83,30 @@ describe('lemmatize without compromise', () => {
       console.warn = warn
       setNlpImporterForTests(() => import('compromise').then(m => m.default))
     }
+  })
+})
+
+describe('inflectionBases', () => {
+  it('undoes -s, -es, -ies, -ed, -ied and -ing', () => {
+    expect(inflectionBases('banks')).toContain('bank')
+    expect(inflectionBases('boxes')).toContain('box')
+    expect(inflectionBases('raises')).toContain('raise')
+    expect(inflectionBases('studies')).toContain('study')
+    expect(inflectionBases('grabbed')).toContain('grab')
+    expect(inflectionBases('raised')).toContain('raise')
+    expect(inflectionBases('carried')).toContain('carry')
+    expect(inflectionBases('grabbing')).toContain('grab')
+    expect(inflectionBases('making')).toContain('make')
+    expect(inflectionBases('Walking')).toContain('walk')
+  })
+
+  it('leaves out -ly, -er, -est, short words and non-words', () => {
+    expect(inflectionBases('corner')).toEqual([])
+    expect(inflectionBases('quickly')).toEqual([])
+    expect(inflectionBases('fastest')).toEqual([])
+    expect(inflectionBases('bed')).toEqual([])
+    expect(inflectionBases('class')).toEqual([])
+    expect(inflectionBases('well-known')).toEqual([])
+    expect(inflectionBases('goes')).not.toContain('go')
   })
 })

@@ -90,6 +90,35 @@ export function stemVariants(word: string): string[] {
   return [...new Set(out)]
 }
 
+/**
+ * Base forms a word may be an inflection of, for marking saved words in the text (src/reader/vocabMarks.ts).
+ * Stricter than stemVariants: only -s, -es, -ies, -ed, -ied and -ing, words of 4+ letters, bases of 3+.
+ * stemVariants also strips -ly, -er and -est, which would mark "corner" for a saved "corn".
+ */
+export function inflectionBases(word: string): string[] {
+  const w = word.toLowerCase()
+  if (w.length < 4 || !/^\p{L}+$/u.test(w)) return []
+  const out: string[] = []
+  const add = (s: string) => s.length >= 3 && s !== w && out.push(s)
+  if (w.endsWith('ies')) add(w.slice(0, -3) + 'y')
+  else if (w.endsWith('es')) {
+    add(w.slice(0, -2))
+    add(w.slice(0, -1))
+  } else if (w.endsWith('s') && !w.endsWith('ss')) add(w.slice(0, -1))
+  if (w.endsWith('ied')) add(w.slice(0, -3) + 'y')
+  else if (w.endsWith('ed')) {
+    add(w.slice(0, -2))
+    add(w.slice(0, -1))
+    if (/(.)\1ed$/.test(w)) add(w.slice(0, -3))
+  }
+  if (w.endsWith('ing')) {
+    add(w.slice(0, -3))
+    add(w.slice(0, -3) + 'e')
+    if (/(.)\1ing$/.test(w)) add(w.slice(0, -4))
+  }
+  return [...new Set(out)]
+}
+
 export async function lemmatize(surface: string, sentence = ''): Promise<LemmaInfo> {
   const word = normalizeWord(surface)
   const lower = word.toLowerCase()
