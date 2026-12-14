@@ -293,6 +293,8 @@ In den Einstellungen unter „Sicherung herunterladen“ speicherst du Wörter,
 Lernstand und Markierungen als Datei. Auf
 einem anderen Gerät spielst du sie mit „Sicherung einspielen“ wieder ein. 
 Die App erinnert dich regelmäßig daran.
+Bequemer geht es mit Google Drive: Schaltest du in den Einstellungen den Abgleich ein,
+bleiben Wörter, Lernstand und Lesefortschritt auf allen deinen Geräten gleich.
 :::
 :::
 

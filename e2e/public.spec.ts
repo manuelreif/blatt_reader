@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_IMPRINT, E2E_PICKER } from '../playwright.config'
+import { FakeDrive } from '../tests/fake-drive'
 import { bookFrame, clickWord, fixture } from './helpers'
 
 /** A fresh device starts in the setup assistant; most tests skip it. */
@@ -214,10 +215,109 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
     await page.goto('/#/settings')
     const section = page.getByTestId('drive-settings')
     await expect(section).toContainText('Googles Auswahlfenster')
-    await expect(page.getByText('Mit Google verbinden')).toHaveCount(0)
+    // the sync between devices is off until switched on
+    await expect(section.getByRole('button', { name: 'Mit Google verbinden' })).toBeVisible()
     await section.getByRole('button', { name: 'Google-Zugriff auf diesem Gerät beenden' }).click()
-    await expect(section.getByRole('button')).toHaveCount(0)
+    await expect(section.getByRole('button', { name: 'Google-Zugriff auf diesem Gerät beenden' })).toHaveCount(0)
     expect(await page.evaluate(() => (window as unknown as { __revoked?: boolean }).__revoked)).toBe(true)
+  })
+
+  test('sync between devices: words and picked books arrive, new picks and removals go up', async ({ page }) => {
+    // Drive API from the unit tests' FakeDrive, Google's scripts from the stubs above
+    const fake = new FakeDrive()
+    fake.token = 'e2e-token'
+    await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: GIS_STUB }))
+    await page.route('https://apis.google.com/js/api.js', route => route.fulfill({ contentType: 'text/javascript', body: GAPI_STUB }))
+    await page.route('https://www.googleapis.com/**', async route => {
+      const req = route.request()
+      const cors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-allow-methods': 'GET, POST, PATCH, PUT',
+        'access-control-expose-headers': 'location',
+      }
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      const res = fake.handle({ method: req.method(), url: req.url(), body: req.postDataBuffer(), authorization: (await req.allHeaders())['authorization'] })
+      await route.fulfill({ status: res.status, headers: { ...res.headers, ...cors }, body: typeof res.body === 'string' ? res.body : Buffer.from(res.body) })
+    })
+
+    // "another device" switched the sync on before: app folder, a picked book elsewhere in Drive, the sync
+    // file with one word and that book on its list
+    const app = fake.folder('Blatt-Reader', 'root', { vokabelReader: 'root' })
+    const novels = fake.folder('Romane')
+    const book = fake.add({ name: 'The Test Book.epub', parents: [novels.id], mimeType: 'application/epub+zip', content: readFileSync(fixture('sample.epub')) })
+    const paper = fake.add({ name: 'paper.pdf', parents: [novels.id], mimeType: 'application/pdf', content: readFileSync(fixture('sample.pdf')) })
+    const now = Date.now() - 60_000
+    const serendipity = { id: 'serendipity', lemma: 'serendipity', forms: ['serendipity'], translation: 'glücklicher Zufall', dictSenses: [], status: 1, tags: [], createdAt: now, updatedAt: now }
+    const syncFile = fake.add({
+      name: 'vokabel-reader-sync.json',
+      parents: [app.id],
+      mimeType: 'application/json',
+      content: JSON.stringify({
+        app: 'vokabel-reader',
+        version: 1,
+        exportedAt: new Date(now).toISOString(),
+        terms: [serendipity],
+        contexts: [],
+        cards: [],
+        reviewLogs: [],
+        settings: [],
+        driveBooks: [{ id: book.id, name: book.name, addedAt: now }],
+      }),
+    })
+    type Entry = { id: string; addedAt: number; removedAt?: number }
+    const synced = () => JSON.parse(fake.text(syncFile.id)) as { terms: { id: string }[]; driveBooks: Entry[] }
+
+    await page.setViewportSize({ width: 400, height: 800 })
+    await skipSetup(page)
+    await page.goto('/#/settings/drive')
+    const section = page.getByTestId('drive-settings')
+    await expect(section).toBeVisible()
+    test.skip((await section.textContent())!.includes('nicht eingerichtet'), 'built without VITE_PUBLIC_GOOGLE_*')
+    await expect(section).toContainText('Abgleich zwischen deinen Geräten')
+    await section.getByRole('button', { name: 'Mit Google verbinden' }).click()
+    await expect(page.getByTestId('drive-sync-status')).toContainText('1 neues Buch, 1 neues Wort')
+    await expect(section.getByRole('link', { name: 'Blatt-Reader' })).toHaveAttribute('href', `https://drive.google.com/drive/folders/${app.id}`)
+    expect(await noSideScroll(page)).toBe(true)
+    await section.screenshot({ path: test.info().outputPath('drive-settings-400.png') })
+    // the app folder was found, not created again
+    expect([...fake.files.values()].filter(f => f.name === 'Blatt-Reader')).toHaveLength(1)
+
+    await page.goto('/#/vocab')
+    await expect(page.getByTestId('term-list')).toContainText('serendipity')
+    await page.goto('/')
+    await expect(page.locator('.book-title')).toHaveText(['The Test Book'])
+    await expect(page.getByTestId('drive-bar')).toContainText('Google Drive: Abgleich an')
+
+    // a book picked here goes on the list right away
+    await page.evaluate(id => {
+      ;(window as unknown as { __pick: unknown }).__pick = { action: 'picked', docs: [{ id, name: 'paper.pdf', mimeType: 'application/pdf' }] }
+    }, paper.id)
+    await page.getByTestId('drive-pick').click()
+    await expect(page).toHaveURL(/#\/read\//)
+    await expect.poll(() => synced().driveBooks.map(e => e.id).sort()).toEqual([book.id, paper.id].sort())
+
+    // removed here: the list notes it, so new devices skip it
+    await page.goto('/')
+    await expect(page.locator('.book')).toHaveCount(2)
+    const dialog = page.waitForEvent('dialog')
+    void page.locator('.book', { hasText: 'The Test Book' }).getByTitle('Buch entfernen').click()
+    const d = await dialog
+    expect(d.message()).toContain('neue Geräte laden es nicht mehr')
+    await d.accept()
+    await expect(page.locator('.book')).toHaveCount(1)
+    await page.goto('/#/settings/drive')
+    await page.getByRole('button', { name: 'Jetzt abgleichen' }).click()
+    await expect.poll(() => synced().driveBooks.find(e => e.id === book.id)?.removedAt ?? 0).toBeGreaterThan(now)
+    expect(synced().terms.map(t => t.id)).toEqual(['serendipity'])
+
+    // disconnect: the library bar goes, books and words stay
+    page.once('dialog', dialog => void dialog.accept())
+    await section.getByRole('button', { name: 'Trennen' }).click()
+    await expect(section.getByRole('button', { name: 'Mit Google verbinden' })).toBeVisible()
+    await page.goto('/')
+    await expect(page.getByTestId('drive-bar')).toHaveCount(0)
+    await expect(page.locator('.book')).toHaveCount(1)
   })
 })
 

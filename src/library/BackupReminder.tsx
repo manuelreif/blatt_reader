@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { driveConfigured } from '../drive/googleAuth'
+import { syncConfigured } from '../drive/googleAuth'
+import { href } from '../router'
 import { backupDue, reminderInput, snoozeBackupReminder } from '../vocab/backupReminder'
 import { downloadBackup } from '../vocab/export'
 
@@ -18,7 +19,12 @@ export function BackupReminder() {
         liegen nur in diesem Browser
         {due.never ? ', bisher ohne Sicherung' : `, die letzte Sicherung ist ${due.days} Tage alt`}. Eine Sicherungsdatei
         schützt sie, falls der Browser seine Daten löscht oder das Gerät verloren geht.
-        {driveConfigured() && ' Oder verbinde Google Drive, dann gleicht die App von selbst ab.'}
+        {syncConfigured() && (
+          <>
+            {' '}Oder verbinde <a href={href({ name: 'settings', section: 'drive' })}>Google Drive in den Einstellungen</a>, dann gleicht die App von
+            selbst ab.
+          </>
+        )}
       </p>
       <div className="row">
         <button className="primary" onClick={() => void downloadBackup()} data-testid="backup-reminder-download">

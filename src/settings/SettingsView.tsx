@@ -285,7 +285,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
         <SettingNumber name="newCardsPerDay" min={0} max={200} data-testid="new-cards-per-day" />
       </label>
 
-      <h2>Google Drive</h2>
+      <h2 id="drive">Google Drive</h2>
       <DriveSettings />
 
       <h2>Daten</h2>

@@ -9,6 +9,7 @@ import { useDriveState } from '../drive/driveSync'
 import { pickerConfigured, preloadGis } from '../drive/googleAuth'
 import { importFromDrive, preloadPicker, type PickProgress } from '../drive/picker'
 import { booksBySource } from '../drive/syncBooks'
+import { features } from '../edition'
 import { href, navigate } from '../router'
 import { setSetting, useSettings } from '../settings/settings'
 import { BackupReminder } from './BackupReminder'
@@ -63,7 +64,7 @@ export function LibraryView() {
   const bySource = useLiveQuery(booksBySource, [])
   const { libraryFilter } = useSettings()
   const groups = useMemo(
-    () => (books && bySource && drive?.connected ? libraryGroups(books.map(b => b.id), booksFolders(drive), bySource) : []),
+    () => (books && bySource && drive?.connected && features.driveMode === 'folders' ? libraryGroups(books.map(b => b.id), booksFolders(drive), bySource) : []),
     [books, bySource, drive],
   )
   const showFilter = groups.length > 1
@@ -188,7 +189,13 @@ export function LibraryView() {
               title="Buch entfernen"
               onClick={async () => {
                 const fromDrive = await db.driveFiles.where('bookId').equals(book.id).count()
-                const note = fromDrive ? ' Aus Google Drive wird es nicht wieder geladen (Einstellungen → Google Drive → Wieder laden).' : ''
+                const note = !fromDrive
+                  ? ''
+                  : features.driveMode === 'folders'
+                    ? ' Aus Google Drive wird es nicht wieder geladen (Einstellungen → Google Drive → Wieder laden).'
+                    : drive?.connected
+                      ? ' Auf deinen anderen Geräten bleibt es, neue Geräte laden es nicht mehr. Mit „Aus Google Drive“ holst du es wieder.'
+                      : ''
                 if (confirm(`„${book.title}“ aus der Bibliothek entfernen? Deine Vokabeln bleiben erhalten.${note}`)) void deleteBook(book.id)
               }}
             >

@@ -72,6 +72,12 @@ export const driveConfigured = (): boolean => !!googleClientId() && features.dri
 export const pickerConfigured = (): boolean =>
   features.driveMode === 'picker' && !!googleClientId() && !!googleApiKey() && !!googleAppId()
 
+/**
+ * The vocabulary sync through the app's own Drive folder, in both editions: with the folder sync (private) or
+ * next to the picker (public, where the app only sees the folder and file it created itself).
+ */
+export const syncConfigured = (): boolean => driveConfigured() || pickerConfigured()
+
 interface StoredToken {
   accessToken: string
   expiresAt: number

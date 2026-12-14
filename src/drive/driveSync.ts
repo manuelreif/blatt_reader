@@ -1,13 +1,17 @@
-// Google Drive sync: app folder → new books → vocabulary. Runs on app start, when the
-// device comes back online, after a quiz round and on demand. Without a valid token a
-// background run only flags `needsLogin`; the library then offers a button, because a
-// new token needs a tap (see googleAuth.ts).
+// Google Drive sync. Private edition (driveMode 'folders'): app folder → new books from the books
+// folders → vocabulary. Public edition ('picker', scope drive.file): app folder → vocabulary and the
+// list of picked books → books picked on other devices (pickedBooks.ts). Runs on app start, when the
+// device comes back online, after a quiz round and on demand. Without a valid token a background run
+// only flags `needsLogin`; the library then offers a button, because a new token needs a tap (see
+// googleAuth.ts).
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSyncExternalStore } from 'react'
 import { db, type Book } from '../db/schema'
+import { features, type DriveMode } from '../edition'
 import type { MergeStats } from '../vocab/export'
 import { driveClient, DriveError, folderIdFromLink, FOLDER_MIME, type DriveClient, type DriveFile } from './driveApi'
-import { driveConfigured, forgetToken, requestToken, revokeToken, storedToken } from './googleAuth'
+import { forgetToken, requestToken, revokeToken, storedToken, syncConfigured } from './googleAuth'
+import { syncPickedBooks } from './pickedBooks'
 import { forgetSkippedDriveFiles, syncDriveBooks, type BookSyncProgress, type BookSyncResult } from './syncBooks'
 import { syncVocabulary } from './syncVocab'
 
@@ -95,6 +99,8 @@ export interface SyncOptions {
   /** started by a tap: may open the Google login popup */
   interactive?: boolean
   // for tests
+  /** default: the edition's (features.driveMode) */
+  mode?: DriveMode
   getToken?: (interactive: boolean) => Promise<string | null>
   fetchImpl?: typeof fetch
   importFn?: (file: File) => Promise<Book>
@@ -106,7 +112,7 @@ export interface DriveSyncResult {
 }
 
 async function defaultGetToken(interactive: boolean): Promise<string | null> {
-  if (!driveConfigured()) return null
+  if (!syncConfigured()) return null
   return storedToken() ?? (interactive ? requestToken() : null)
 }
 
@@ -173,7 +179,7 @@ export function summarize(books: BookSyncResult, merged: MergeStats | null): str
 }
 
 async function run(opts: SyncOptions): Promise<DriveSyncResult | null> {
-  if (!opts.getToken && !driveConfigured()) return null
+  if (!opts.getToken && !syncConfigured()) return null
   const getToken = opts.getToken ?? defaultGetToken
   const state = await getDriveState()
   if (!opts.interactive && !state.connected) return null
@@ -197,6 +203,7 @@ async function run(opts: SyncOptions): Promise<DriveSyncResult | null> {
   try {
     const drive = driveClient(token, opts.fetchImpl)
     const app = await ensureAppFolder(drive, state.appFolderId)
+    if ((opts.mode ?? features.driveMode) === 'picker') return await runPicked(drive, app, state, opts)
     const sources = await loadSources(drive, app, state.sources)
     await patchDriveState({ connected: true, appFolderId: app.id, appFolderName: app.name, sources })
 
@@ -213,7 +220,7 @@ async function run(opts: SyncOptions): Promise<DriveSyncResult | null> {
       await patchDriveState(s => ({ sources: s.sources?.map(src => (folderErrors[src.id] ? { ...src, error: folderErrors[src.id] } : src)) }))
 
     setStatus({ phase: 'vocab', progress: undefined })
-    const vocab = await syncVocabulary(drive, app.id, state.syncFileId)
+    const vocab = await syncVocabulary(drive, app.id, state.syncFileId, app.name)
     await patchDriveState({ syncFileId: vocab.fileId, lastSync: Date.now(), lastResult: summarize(books, vocab.merged) })
     setStatus({ running: false, phase: undefined, error: books.lastError ?? folderErrors[app.id] })
     return { books, merged: vocab.merged }
@@ -223,6 +230,27 @@ async function run(opts: SyncOptions): Promise<DriveSyncResult | null> {
     setStatus({ running: false, phase: undefined, progress: undefined, needsLogin: reconnect, error: (e as Error).message })
     return null
   }
+}
+
+/**
+ * Public edition: drive.file only shows the app its own folder and file, so there are no books folders.
+ * Vocabulary first: its merge brings the list of books picked on other devices, then those are downloaded.
+ */
+async function runPicked(drive: DriveClient, app: DriveFile, state: DriveState, opts: SyncOptions): Promise<DriveSyncResult> {
+  await patchDriveState({ connected: true, appFolderId: app.id, appFolderName: app.name })
+  setStatus({ phase: 'vocab' })
+  const vocab = await syncVocabulary(drive, app.id, state.syncFileId, app.name)
+  await patchDriveState({ syncFileId: vocab.fileId })
+  setStatus({ phase: 'books' })
+  const books = await syncPickedBooks({
+    drive,
+    entries: vocab.driveBooks,
+    importFn: opts.importFn,
+    onProgress: progress => setStatus({ progress }),
+  })
+  await patchDriveState({ lastSync: Date.now(), lastResult: summarize(books, vocab.merged) })
+  setStatus({ running: false, phase: undefined, progress: undefined, error: books.lastError })
+  return { books, merged: vocab.merged }
 }
 
 let running: Promise<DriveSyncResult | null> | null = null
@@ -241,7 +269,7 @@ export async function driveIdle() {
 }
 
 /** Waits for a running sync, then starts a new one (after a change that the running one would miss). */
-const syncAgain = async (opts: SyncOptions) => {
+export const syncAgain = async (opts: SyncOptions = {}) => {
   await running
   return syncDrive(opts)
 }

@@ -71,6 +71,8 @@ describe('legal pages', () => {
       expect(html).toContain(part)
     // Google Drive through the picker: only the picked files; Google requires the Limited Use statement
     for (const part of ['Aus Google Drive', 'drive.file', 'Limited Use', 'widerrufen']) expect(html).toContain(part)
+    // the optional sync between devices: the app's own folder and what the file holds
+    for (const part of ['den Abgleich einschaltest', 'Ordner „Blatt-Reader“', 'Liste der Bücher']) expect(html).toContain(part)
     // no login, no password, no folder sync in the public edition
     expect(html).not.toContain('Passwort')
     expect(html).not.toContain('Drive-Ordnern')

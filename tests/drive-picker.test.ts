@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import type { Book } from '../src/db/schema'
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db, type Book } from '../src/db/schema'
 import { driveClient, DriveError } from '../src/drive/driveApi'
 import { scopesFor } from '../src/drive/googleAuth'
+import { PICKED_SOURCE } from '../src/drive/pickedBooks'
 import { importPicked, pickedDocs, type PickerApi } from '../src/drive/picker'
 import { FakeDrive } from './fake-drive'
 
@@ -39,6 +41,7 @@ describe('pickedDocs', () => {
 })
 
 describe('importPicked', () => {
+  beforeEach(() => db.driveFiles.clear())
   const book = (file: File): Book =>
     ({ id: file.name, title: file.name, author: '', format: 'epub', fileName: file.name, file, addedAt: 0 }) as Book
 
@@ -70,6 +73,17 @@ describe('importPicked', () => {
     expect(result.failed).toBe(2)
     expect(result.lastError).toContain('Notes.docx')
     expect(progress).toEqual(['0/4', '1/4', '2/4', '3/4', '4/4'])
+    // remembered as picked, so the Drive sync can take them to the other devices; failures are not
+    const rows = await db.driveFiles.toArray()
+    expect(rows.map(r => r.id).sort()).toEqual([a.id, b.id].sort())
+    expect(await db.driveFiles.get(a.id)).toMatchObject({
+      name: 'A.epub',
+      size: 3,
+      bookId: 'A.epub',
+      sourceId: PICKED_SOURCE,
+      state: 'imported',
+      pickedAt: expect.any(Number),
+    })
   })
 
   it('skips a book without space and an unreadable one, with a message', async () => {

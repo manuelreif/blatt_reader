@@ -124,7 +124,11 @@ export interface Setting {
   value: unknown
 }
 
-/** A book file in one of the Google Drive books folders that the sync has dealt with (src/drive/syncBooks.ts). */
+/**
+ * A book file from Google Drive that this device has dealt with: found in a books folder (private edition,
+ * src/drive/syncBooks.ts) or picked in Google's picker, here or on another device (public edition,
+ * src/drive/pickedBooks.ts, `sourceId` = PICKED_SOURCE).
+ */
 export interface DriveFileRow {
   /** Google Drive file id */
   id: string
@@ -139,6 +143,8 @@ export interface DriveFileRow {
   state: 'imported' | 'dismissed' | 'error'
   error?: string
   updatedAt: number
+  /** picked books only: when it was picked (here, or on the device that picked it); not indexed */
+  pickedAt?: number
 }
 
 /** A deleted word, kept so that syncing with another device does not bring it back. */

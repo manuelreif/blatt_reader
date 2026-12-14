@@ -29,33 +29,103 @@ export function DriveSettings() {
   return features.driveMode === 'picker' ? <PickerSettings /> : <FolderSettings />
 }
 
-/** Public edition: books come one by one through Google's picker in the library; here only the sign-out. */
+/**
+ * Public edition: books come one by one through Google's picker in the library. Here the sync of vocabulary
+ * and picked books between devices (the app's own folder, scope drive.file), and the sign-out.
+ */
 function PickerSettings() {
+  const state = useDriveState()
+  const status = useDriveStatus()
   const [signedIn, setSignedIn] = useState(() => !!storedToken(0))
+  useEffect(() => {
+    if (pickerConfigured()) preloadGis()
+  }, [])
   if (!pickerConfigured())
     return (
       <p className="muted" data-testid="drive-settings">
         In dieser Installation nicht eingerichtet.
       </p>
     )
+  if (!state) return null
+  const appFolder = state.appFolderName ?? APP_FOLDER_NAME
   return (
     <div data-testid="drive-settings">
       <p className="muted">
         Bücher aus deinem Google Drive holst du in der Bibliothek mit „Aus Google Drive“. Die App sieht dabei nur die
         Dateien, die du in Googles Auswahlfenster antippst, und lädt sie auf dieses Gerät; danach sind sie auch ohne Drive
-        lesbar. Neue Bücher kommen nicht von selbst, du holst sie jeweils mit ein paar Tipps.
+        lesbar. Neue Dateien in deinem Drive kommen nicht von selbst, du holst sie jeweils mit ein paar Tipps.
       </p>
-      {signedIn && (
-        <div className="row">
-          <button
-            onClick={async () => {
-              await revokeToken()
-              setSignedIn(false)
-            }}
-          >
-            Google-Zugriff auf diesem Gerät beenden
-          </button>
-        </div>
+      {!state.connected ? (
+        <>
+          <p className="label">Abgleich zwischen deinen Geräten</p>
+          <p className="muted">
+            Mit dem Abgleich bleiben Vokabeln, Lernstand, Markierungen und Lesefortschritt auf allen deinen Geräten gleich, und
+            Bücher, die du aus Drive holst, kommen auch auf die anderen. Die App legt dafür in deinem Drive einen Ordner
+            „{APP_FOLDER_NAME}“ mit einer Datei an. Verbinde jedes Gerät mit demselben Google-Konto.
+          </p>
+          <div className="row">
+            <button className="primary" disabled={status.running} onClick={() => void syncDrive({ interactive: true })} data-testid="drive-connect">
+              Mit Google verbinden
+            </button>
+            {status.running && <span>{statusText(status)}</span>}
+            {status.error && <span className="warn">{status.error}</span>}
+          </div>
+          {signedIn && (
+            <div className="row">
+              <button
+                onClick={async () => {
+                  await revokeToken()
+                  setSignedIn(false)
+                }}
+              >
+                Google-Zugriff auf diesem Gerät beenden
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="label">Abgleich zwischen deinen Geräten</p>
+          <p className="muted">
+            Vokabeln, Lernstand, Markierungen, Lesefortschritt und die Liste deiner Bücher aus Drive liegen als{' '}
+            <code>{SYNC_FILE}</code> im Ordner <FolderLink id={state.appFolderId} name={appFolder} />. Bücher, die du selbst in
+            diesen Ordner legst, sieht die App nicht; hol sie mit „Aus Google Drive“. Entfernst du ein Buch aus der Bibliothek,
+            laden neue Geräte es nicht mehr; auf deinen anderen Geräten bleibt es.
+          </p>
+          <div className="row">
+            <button disabled={status.running} onClick={() => void syncDrive({ interactive: true })}>
+              Jetzt abgleichen
+            </button>
+            <span data-testid="drive-sync-status">
+              {status.running
+                ? statusText(status)
+                : state.lastSync
+                  ? `Letzter Abgleich: ${when(state.lastSync)}${state.lastResult ? ` – ${state.lastResult}` : ''}`
+                  : 'Noch nicht abgeglichen'}
+            </span>
+          </div>
+          {!status.running && status.error && <p className="warn">{status.error}</p>}
+          <div className="row">
+            <button
+              className="danger"
+              onClick={() => {
+                if (confirm('Google Drive auf diesem Gerät trennen? Bücher und Vokabeln bleiben hier gespeichert.')) {
+                  void disconnectDrive()
+                  setSignedIn(false)
+                }
+              }}
+            >
+              Trennen
+            </button>
+            <span className="muted">
+              Ganz entziehen kannst du den Zugriff unter{' '}
+              <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">
+                myaccount.google.com
+              </a>
+              .
+            </span>
+          </div>
+        </>
       )}
     </div>
   )

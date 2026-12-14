@@ -85,7 +85,8 @@ export async function downloadBackup(save: typeof download = download, now = Dat
   await setSetting('lastBackupAt', now)
 }
 
-export async function backupJson(): Promise<string> {
+/** `extra`: further fields for the file, e.g. the Drive sync's list of picked books (src/drive/syncVocab.ts) */
+export async function backupJson(extra: object = {}): Promise<string> {
   const bookProgress: BookProgress[] = []
   await db.books.each(b => {
     if (b.lastLocation)
@@ -104,7 +105,7 @@ export async function backupJson(): Promise<string> {
     bookProgress,
     highlights: await db.highlights.toArray(),
   }
-  return JSON.stringify(backup)
+  return JSON.stringify({ ...backup, ...extra })
 }
 
 /** Parses and checks a backup file (also the Drive sync file). */

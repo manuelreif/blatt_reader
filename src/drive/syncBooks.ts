@@ -40,7 +40,54 @@ export async function enoughSpace(bytes: number): Promise<boolean> {
 }
 
 /** offline or logged out: the whole sync stops, the next one tries again */
-const stopsSync = (e: unknown) => !(e instanceof DriveError) || e.status === 0 || e.reconnect
+export const stopsSync = (e: unknown) => !(e instanceof DriveError) || e.status === 0 || e.reconnect
+
+/** A Drive file to download into the library, and what its driveFiles row records. */
+export interface BookDownload {
+  id: string
+  name: string
+  mimeType?: string
+  size?: number
+  md5?: string
+  sourceId: string
+  pickedAt?: number
+}
+
+/**
+ * Downloads one book, imports it and notes the outcome in driveFiles. Returns null on success, else the
+ * message for the user; throws when the whole sync must stop (offline, logged out). Without space or
+ * after a failed download no row is written, so the next sync tries again; `rememberMissing` writes an
+ * error row for a file that is gone (404) or no longer shared (403), so it is not asked for again and again.
+ */
+export async function downloadBook(
+  drive: DriveClient,
+  f: BookDownload,
+  opts: { importFn?: (file: File) => Promise<Book>; hasSpace?: (bytes: number) => Promise<boolean>; rememberMissing?: boolean } = {},
+): Promise<string | null> {
+  const { importFn = importBook, hasSpace = enoughSpace } = opts
+  const { id, name, size, md5, sourceId, pickedAt } = f
+  const row = { id, name, size, md5, sourceId, updatedAt: Date.now(), ...(pickedAt !== undefined && { pickedAt }) }
+  if (size && !(await hasSpace(size))) return `Nicht genug Speicherplatz für „${name}“`
+  let blob: Blob
+  try {
+    blob = await drive.download(id)
+  } catch (e) {
+    if (stopsSync(e)) throw e
+    const message = (e as Error).message
+    if (opts.rememberMissing && e instanceof DriveError && (e.status === 404 || e.status === 403))
+      await db.driveFiles.put({ ...row, state: 'error', error: message })
+    return `„${name}“: ${message}`
+  }
+  try {
+    const book = await importFn(new File([blob], name, { type: blob.type || f.mimeType || '' }))
+    await db.driveFiles.put({ ...row, bookId: book.id, state: 'imported' })
+    return null
+  } catch (e) {
+    // not readable as a book: remembered, so it is not downloaded again and again
+    await db.driveFiles.put({ ...row, state: 'error', error: (e as Error).message })
+    return `„${name}“ konnte nicht geöffnet werden: ${(e as Error).message}`
+  }
+}
 
 export async function syncDriveBooks(opts: {
   drive: DriveClient
@@ -49,7 +96,7 @@ export async function syncDriveBooks(opts: {
   onProgress?: (p: BookSyncProgress) => void
   hasSpace?: (bytes: number) => Promise<boolean>
 }): Promise<BookSyncResult> {
-  const { drive, folders, onProgress, importFn = importBook, hasSpace = enoughSpace } = opts
+  const { drive, folders, onProgress, importFn, hasSpace } = opts
   const result: BookSyncResult = { imported: 0, failed: 0 }
 
   // Book files per folder. A books folder inside another one is searched on its own, so every
@@ -84,32 +131,15 @@ export async function syncDriveBooks(opts: {
 
   for (const [i, { file: f, sourceId }] of todo.entries()) {
     onProgress?.({ done: i, total: todo.length, name: f.name })
-    const size = sizeOf(f)
-    if (size && !(await hasSpace(size))) {
+    const error = await downloadBook(
+      drive,
+      { id: f.id, name: f.name, mimeType: f.mimeType, size: sizeOf(f), md5: f.md5Checksum, sourceId },
+      { importFn, hasSpace },
+    )
+    if (error) {
       result.failed++
-      result.lastError = `Nicht genug Speicherplatz für „${f.name}“`
-      continue
-    }
-    let blob: Blob
-    try {
-      blob = await drive.download(f.id)
-    } catch (e) {
-      if (stopsSync(e)) throw e
-      result.failed++
-      result.lastError = `„${f.name}“: ${(e as Error).message}`
-      continue
-    }
-    const row = { id: f.id, name: f.name, size, md5: f.md5Checksum, sourceId, updatedAt: Date.now() }
-    try {
-      const book = await importFn(new File([blob], f.name, { type: blob.type || f.mimeType }))
-      await db.driveFiles.put({ ...row, bookId: book.id, state: 'imported' })
-      result.imported++
-    } catch (e) {
-      // not readable as a book: remembered, so it is not downloaded again and again
-      await db.driveFiles.put({ ...row, state: 'error', error: (e as Error).message })
-      result.failed++
-      result.lastError = `„${f.name}“ konnte nicht geöffnet werden: ${(e as Error).message}`
-    }
+      result.lastError = error
+    } else result.imported++
   }
   onProgress?.({ done: todo.length, total: todo.length })
   return result

@@ -218,8 +218,16 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       Datenschutztext ergänzt; CSP der öffentlichen Ausgabe um `apis.google.com`/`docs.google.com` erweitert.
       Google-Projekt seit 12.12.2026 (`docs/veroeffentlichen.md` 3.6). Geprüft: Unit (`tests/drive-picker.test.ts`),
       E2E öffentlich Dev + Preview mit Attrappen für Google. **Noch offen:** echter Durchgang mit Google am
-      Computer und am Handy (Auswahlfenster am Handy brauchbar?), Vokabel-Abgleich über Drive für die öffentliche
-      Ausgabe (ginge mit `drive.file`, weil die App die Datei selbst anlegt).
+      Computer und am Handy (Auswahlfenster am Handy brauchbar?).
+- [x] Drive-Abgleich in der öffentlichen Ausgabe (14.12.2026, noch nicht deployt): Einstellungen → Google Drive →
+      „Mit Google verbinden“. Vokabeln, Lernstand, Markierungen und Lesefortschritt wie privat über
+      `vokabel-reader-sync.json` im App-Ordner „Blatt-Reader“, weiter nur `drive.file`. Bücher aus dem
+      Auswahlfenster kommen auch auf die anderen Geräte (Liste `driveBooks` in der Sync-Datei). Entfernen nimmt ein
+      Buch von der Liste: Die anderen Geräte behalten es, neue laden es nicht. `DriveBar`, Hinweis in der
+      Sicherungs-Erinnerung, Datenschutztext und Website-FAQ ergänzt. Geprüft: Unit (`tests/drive-picked-books.test.ts`,
+      Picker-Block in `tests/drive-sync.test.ts` mit zwei bis vier simulierten Geräten), E2E öffentlich Dev +
+      Preview mit Fake-Drive (Wort und Buch kommen an, neue Wahl und Entfernen gehen hoch, Trennen, 400 px ohne
+      Querscrollen). **Noch offen:** echter Durchgang mit Google auf zwei Geräten.
 - [ ] Einrichtung durch den Besitzer (`docs/veroeffentlichen.md` Abschnitt 3): Domain, Cloudflare-Projekt,
       `IMPRESSUM_*` in `.env.public`, Google-Projekt, QR-Code; Test auf echten Geräten (Abschnitt 7)
 - [x] Website (Quarto, `website/`, Stil „Dunkel & modern“, App unter `app.<domain>`): alle Abschnitte, Demo zum
@@ -276,6 +284,9 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       wieder online → DeepL wird nachgeholt
 - [ ] „Mit Google verbinden“ in der installierten PWA: Popup geht auf, zurück in die App
 - [ ] Abgleich Desktop ↔ Handy: Wort am Desktop speichern, auf beiden „Jetzt abgleichen“
+- [ ] Öffentliche Ausgabe, Abgleich: auf beiden Geräten in den Einstellungen verbinden; Buch am Desktop „Aus Google
+      Drive“ holen und ein Wort speichern → am Handy „Jetzt abgleichen“ → Buch und Wort sind da; in Drive liegt nur
+      ein Ordner „Blatt-Reader“ mit der Sync-Datei
 - [ ] Drive lädt ein Buch aus dem Ordner wirklich herunter (auch am Desktop noch offen); scheitert es an
       der CSP, Ziel-Domain von `alt=media` in `connect-src` aufnehmen
 - [ ] „+ Ordner hinzufügen“ am Handy: durch „Meine Ablage“ und „Für mich freigegeben“ tippen, einen

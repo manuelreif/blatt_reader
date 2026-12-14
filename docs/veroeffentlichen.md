@@ -21,7 +21,7 @@ als zwei getrennte Cloudflare-Projekte laufen:
 | Adresse | `https://<privat>.pages.dev` | `https://app.<domain>` |
 | Zugang | Passwort (`APP_PASSWORD`) | offen |
 | DeepL | Key des Servers, auf Wunsch eigener Key | nur mit eigenem Key pro Gerät |
-| Google Drive | ganze Ordner automatisch abgleichen, Vokabeln zwischen Geräten | Bücher einzeln über Googles Auswahlfenster holen |
+| Google Drive | ganze Ordner automatisch abgleichen, Vokabeln zwischen Geräten | Bücher einzeln über Googles Auswahlfenster holen; auf Wunsch Vokabeln und diese Bücher zwischen Geräten abgleichen |
 | Einrichtungs-Assistent | nein | beim ersten Start |
 | Suchmaschinen | ausgesperrt (`noindex`) | erlaubt |
 | Build | `npm run build` → `dist/` | `npm run build:public` → `dist-public/` |
@@ -102,9 +102,13 @@ Google-Projekt aus Abschnitt 3.6). Man tippt in der Bibliothek auf **„Aus Goog
 Mal bei Google an, Googles Auswahlfenster zeigt das eigene Drive, man tippt ein oder mehrere Bücher an, und die App
 lädt sie herunter und speichert sie auf dem Gerät, wie ein Buch vom Gerät. Neue Bücher in einem Ordner tauchen
 nicht von selbst auf, man holt sie mit ein paar Tipps. Mit dem kleinen Schlüssel gibt es **keine Warnseite und
-keine 100er-Grenze**. Einen Abgleich von Vokabeln und Lernstand zwischen Geräten hat die öffentliche Ausgabe noch
-nicht (dort hilft die Sicherung unter Einstellungen → Daten); möglich wäre er auch mit dem kleinen Schlüssel, weil
-die App diese Datei selbst anlegt.
+keine 100er-Grenze**. Vokabeln und Lernstand gleicht die öffentliche Ausgabe auf Wunsch auch mit dem kleinen
+Schlüssel zwischen Geräten ab (Einstellungen → Google Drive → „Mit Google verbinden“, seit 14.12.2026). Die App
+legt dafür selbst einen Ordner „Blatt-Reader“ mit einer Datei an, und die darf sie sehen. Bücher, die man auf
+einem Gerät im Auswahlfenster gewählt hat, kommen dabei auch auf die anderen: Die Freigabe einer gewählten Datei
+gilt für die App, nicht nur für das eine Gerät. Am Google-Projekt ändert sich dafür nichts. Wer beide Ausgaben mit
+demselben Google-Konto nutzt, hat danach zwei Ordner „Blatt-Reader“ in „Meine Ablage“, je einen pro Ausgabe. Sie
+stören sich nicht.
 
 Die öffentliche Ausgabe hat dafür ein **eigenes Google-Cloud-Projekt**. Das private Projekt bleibt, wie es ist,
 und seine 100er-Grenze betrifft nur dich.

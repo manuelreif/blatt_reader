@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
+import { features } from '../edition'
 import { href } from '../router'
 import { APP_FOLDER_NAME, syncDrive, useDriveState, useDriveStatus, type DriveState, type DriveStatus } from './driveSync'
-import { driveConfigured, preloadGis } from './googleAuth'
+import { preloadGis, syncConfigured } from './googleAuth'
 
 /** A folder's name, linked to the folder in Google Drive once its id is known. */
 export function FolderLink({ id, name }: { id?: string; name: string }) {
@@ -27,7 +28,8 @@ export function statusText(s: DriveStatus): string {
     case 'books':
       if (s.progress && s.progress.total > s.progress.done)
         return `lade Buch ${s.progress.done + 1} von ${s.progress.total}${s.progress.name ? ` („${s.progress.name}“)` : ''} …`
-      return s.progress?.folder ? `prüfe „${s.progress.folder}“ …` : 'prüfe die Bücherordner …'
+      if (s.progress?.folder) return `prüfe „${s.progress.folder}“ …`
+      return features.driveMode === 'picker' ? 'prüfe die Bücher …' : 'prüfe die Bücherordner …'
     case 'vocab':
       return 'gleiche den Lernstand ab …'
     default:
@@ -55,7 +57,7 @@ function FoldersText({ state }: { state: DriveState }) {
 export function DriveBar() {
   const state = useDriveState()
   const status = useDriveStatus()
-  const visible = driveConfigured() && !!state?.connected
+  const visible = syncConfigured() && !!state?.connected
   useEffect(() => {
     // the popup only opens without delay if the Google script is already there
     if (visible) preloadGis()
@@ -87,6 +89,19 @@ export function DriveBar() {
         <button onClick={() => void syncDrive({ interactive: true })}>Erneut versuchen</button>
       </div>
     )
+  const lastSync = state.lastSync && (
+    <span className="muted">
+      abgeglichen {new Date(state.lastSync).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}
+    </span>
+  )
+  // public edition: no books folders, only the vocabulary and the picked books
+  if (features.driveMode === 'picker')
+    return (
+      <div className="drive-bar drive-bar-idle" data-testid="drive-bar">
+        <span>Google Drive: Abgleich an</span>
+        {lastSync}
+      </div>
+    )
   const broken = (state.sources ?? []).filter(s => s.error)
   return (
     <div className="drive-bar drive-bar-idle" data-testid="drive-bar">
@@ -99,11 +114,7 @@ export function DriveBar() {
           <a href={href({ name: 'settings' })}>Einstellungen</a>
         </span>
       )}
-      {state.lastSync && (
-        <span className="muted">
-          abgeglichen {new Date(state.lastSync).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}
-        </span>
-      )}
+      {lastSync}
     </div>
   )
 }

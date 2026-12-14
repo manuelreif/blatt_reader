@@ -5,11 +5,14 @@
 //
 // Flow, started by a tap in the library: token (popup only if the last one expired) → picker →
 // download every picked book with that token → importBook. Afterwards the books live on the device
-// like any imported file; nothing is remembered about Drive.
-import type { Book } from '../db/schema'
+// like any imported file. A driveFiles row (sourceId PICKED_SOURCE) remembers the pick: with the
+// Drive sync switched on, the book follows to the user's other devices (pickedBooks.ts).
+import { db, type Book } from '../db/schema'
 import { formatOf, importBook } from '../library/importBook'
 import { DriveError, driveClient, type DriveClient } from './driveApi'
+import { getDriveState, syncAgain } from './driveSync'
 import { DriveAuthError, forgetToken, googleApiKey, googleAppId, requestToken, storedToken } from './googleAuth'
+import { PICKED_SOURCE } from './pickedBooks'
 import { enoughSpace } from './syncBooks'
 
 export const GAPI_URL = 'https://apis.google.com/js/api.js'
@@ -203,11 +206,26 @@ export async function importPicked(
       fail(`„${doc.name}“: ${e.message}`)
       continue
     }
+    let book: Book
     try {
-      result.books.push(await importFn(new File([blob], doc.name, { type: blob.type || doc.mimeType })))
+      book = await importFn(new File([blob], doc.name, { type: blob.type || doc.mimeType }))
     } catch (e) {
       fail(`„${doc.name}“ konnte nicht geöffnet werden: ${(e as Error).message}`)
+      continue
     }
+    result.books.push(book)
+    // picked (again): the Drive sync takes it to the other devices, also a book removed before
+    const now = Date.now()
+    await db.driveFiles.put({
+      id: doc.id,
+      name: doc.name,
+      size: doc.sizeBytes,
+      bookId: book.id,
+      sourceId: PICKED_SOURCE,
+      state: 'imported',
+      pickedAt: now,
+      updatedAt: now,
+    })
   }
   onProgress?.({ done: docs.length, total: docs.length })
   return result
@@ -222,7 +240,11 @@ export async function importFromDrive(onProgress?: (p: PickProgress) => void): P
   const docs = await openPicker(token)
   if (!docs.length) return { books: [], failed: 0 }
   try {
-    return await importPicked(docs, driveClient(token), { onProgress })
+    const result = await importPicked(docs, driveClient(token), { onProgress })
+    // the token is fresh: the other devices learn about the new books right away (a sync running now
+    // has read the list already)
+    if (result.books.length && (await getDriveState()).connected) void syncAgain()
+    return result
   } catch (e) {
     if (e instanceof DriveError && e.reconnect) {
       forgetToken()

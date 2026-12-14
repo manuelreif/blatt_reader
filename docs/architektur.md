@@ -367,13 +367,44 @@ nach Änderungen hier nachtragen.
     Durchklicken, Mehrfachauswahl, am Handy Listenansicht → `pickedDocs` liest die Antwort (`cancel` → `[]`,
     `loaded` u. Ä. ignoriert) → `importPicked` lädt jede Datei mit dem Token über `driveApi.download` und gibt sie
     an `importBook` (Platzprüfung, falsches Format, 404 zählen als Fehler, die anderen laufen weiter; 401 bricht ab,
-    `forgetToken`, Hinweis „noch einmal tippen“). Kein Eintrag in `driveFiles`: Die Bücher sind danach gewöhnliche
-    Bücher, ein entferntes lässt sich jederzeit wieder holen. Ein Buch genau → es öffnet sich. Die CSP der
+    `forgetToken`, Hinweis „noch einmal tippen“). Jedes importierte Buch bekommt eine Zeile in `driveFiles`
+    (`sourceId = PICKED_SOURCE` = `'picker'`, `pickedAt` = jetzt), auch ohne eingeschalteten Abgleich, damit es
+    beim späteren Einschalten mitzählt. Ein entferntes Buch lässt sich jederzeit wieder holen. Ein Buch genau → es
+    öffnet sich; mit Abgleich startet danach `syncDrive()` (das Token ist frisch). Die CSP der
     öffentlichen Ausgabe erlaubt dafür `script-src https://apis.google.com` und `frame-src https://docs.google.com`
     (`cspFor` in `vite.config.ts`), die private bleibt ohne. Einstellungen zeigen öffentlich nur eine Erklärung und
     „Google-Zugriff auf diesem Gerät beenden“ (`revokeToken`). E2E: `e2e/public.spec.ts` ersetzt GIS und
     `api.js` durch Attrappen (`window.__pick` bestimmt die Auswahl) und prüft Scope, Schlüssel, Projektnummer,
     Download mit Token und Import.
+  - **Abgleich in der öffentlichen Ausgabe** (seit 14.12.2026): Mit `drive.file` sieht die App genau den Ordner
+    und die Datei, die sie selbst angelegt hat, und jede Datei, die einmal im Auswahlfenster gewählt wurde, auf
+    jedem Gerät desselben Google-Kontos (die Berechtigung gilt pro OAuth-App, nicht pro Gerät). `syncDrive` ist
+    darum dasselbe wie privat, mit Zweig `runPicked` (`SyncOptions.mode`, Standard `features.driveMode`):
+    App-Ordner (gleicher Tag, gleicher Name) → `syncVocabulary` → `syncPickedBooks`. Keine Bücherordner, keine
+    `sources`; Dateien, die jemand von Hand in den Ordner legt, sieht die App nicht (sagen die Einstellungen).
+    `syncConfigured()` (`googleAuth.ts`) = `driveConfigured() || pickerConfigured()` schaltet Abgleich,
+    `DriveBar` und den Satz in der Sicherungs-Erinnerung frei. Eingeschaltet wird in den Einstellungen
+    (`PickerSettings`, „Mit Google verbinden“), getrennt mit `disconnectDrive`.
+    **Kein Konflikt mit der privaten Ausgabe:** `appProperties` sind privat pro OAuth-App. Der private Client
+    findet den Ordner der öffentlichen nicht über den Tag und umgekehrt. Wer beide Ausgaben mit demselben Konto
+    nutzt (nur der Besitzer), hat zwei Ordner „Blatt-Reader“.
+  - **Gewählte Bücher auf allen Geräten** (`pickedBooks.ts`): Die Liste steht in der Sync-Datei als Feld
+    `driveBooks` (`DriveBookEntry`: Drive-ID, Name, Größe, MIME-Typ, `bookId`, `addedAt`, `removedAt`). Nicht in
+    `appProperties`: höchstens 30 pro App und Datei. `syncVocabulary` liest das Feld (`parseDriveBooks`, verwirft
+    Kaputtes), führt es mit `localDriveBooks()` zusammen (`mergeDriveBooks`: pro ID größtes `addedAt` mit dessen
+    Name, größtes `removedAt`) und schreibt es über `backupJson(extra)` mit. Das gilt auch privat (dort leer),
+    damit das Feld nie verloren geht. Manuelle Sicherungen enthalten es nicht. Aktiv (`isActive`) = nie entfernt
+    oder danach wieder gewählt. `localDriveBooks` liest `driveFiles` mit `PICKED_SOURCE`: `imported` →
+    `addedAt = pickedAt`, `dismissed` (von `deleteBook`) mit `updatedAt > pickedAt` → `removedAt`.
+    `syncPickedBooks` lädt aktive Einträge ohne lokale Zeile. Ein Buch mit gleicher `bookId`, das schon in der
+    Bibliothek steht, bekommt nur die Zeile. Fehlt eine Datei bei Google (404/403), wird eine `error`-Zeile
+    geschrieben (`downloadBook(…, { rememberMissing })`), damit nicht jeder Abgleich neu fragt. Beim Import durch
+    den Abgleich ist `pickedAt` = `addedAt` des Eintrags, nicht die lokale Zeit: Sonst holte ein spät
+    abgleichendes Gerät ein woanders entferntes Buch zurück.
+    **Regel:** Entfernen auf einem Gerät nimmt das Buch von der Liste. Die anderen Geräte behalten ihre Kopie,
+    neue Geräte laden es nicht mehr. Erneutes Wählen setzt ein neues `addedAt`. Öffentlich gibt es kein
+    „Wieder laden“, der Lösch-Dialog sagt das.
+    Download und Import für beide Ausgaben: `downloadBook` in `syncBooks.ts`.
   - `driveApi.ts`: REST v3 mit injizierbarem `fetchImpl`. Uploads resumable (kein 5-MB-Limit).
   - `driveSync.ts` (`syncDrive`): App-Ordner „Blatt-Reader“ (gefunden über `appProperties.vokabelReader=root`,
     nicht über den Namen; vor der Umbenennung angelegte Ordner heißen „Vokabel-Reader“ und bleiben in Gebrauch,
@@ -397,7 +428,7 @@ nach Änderungen hier nachtragen.
     `sharedFolders` (`sharedWithMe = true`), `sharedDrives` (`/drives`) und `findFolders` (Link/ID → genau
     dieser Ordner; Name → `name contains`, exakte Treffer zuerst). Ein eingefügter Link führt direkt in
     den Ordner. Die virtuellen Ebenen („Meine Ablage“ usw.) lassen sich nicht hinzufügen.
-  - **Bibliotheksfilter** (`src/library/groups.ts`, `LibraryView`): Chips pro Quelle mit Büchern plus
+  - **Bibliotheksfilter** (`src/library/groups.ts`, `LibraryView`, nur `driveMode === 'folders'`): Chips pro Quelle mit Büchern plus
     „Sonstige“ (vom Gerät oder aus entfernten Quellen), nur bei mindestens 2 Gruppen. Die Zuordnung kommt aus
     `booksBySource()` (`driveFiles` mit `imported`). Ein Buch mit gleichem Inhalt in zwei Ordnern steht in
     beiden. Die Auswahl liegt im Setting `libraryFilter` (in `LOCAL_SETTING_KEYS`).

@@ -201,10 +201,11 @@ ${contact(info.imprint)}
   <p>Nur wenn du einen eigenen Gemini-Key einträgst und Wörter mit Gemini anreicherst: Die ausgewählten Wörter samt Satz und Buchtitel gehen direkt von deinem Browser an Google, ohne Server dieser App dazwischen. Hast du keinen DeepL-Key eingetragen oder ist dessen Kontingent aufgebraucht, übersetzt Gemini: Dann gehen beim Abrufen einer Übersetzung das Wort bzw. die markierte Passage und der Satz drumherum ebenso direkt an Google. ${GEMINI_DATA} Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>
 
   <h2>Google Drive (optional)</h2>
-  <p>Nur wenn du in der Bibliothek „Aus Google Drive“ wählst:</p>
+  <p>Nur wenn du in der Bibliothek „Aus Google Drive“ wählst oder in den Einstellungen unter „Google Drive“ den Abgleich einschaltest:</p>
   <ul>
     <li>Du meldest dich in einem Fenster von Google an und wählst in Googles Auswahlfenster die Bücher aus. Die App bekommt nur Zugriff auf genau diese Dateien (Berechtigung „drive.file“); den Rest deines Drive sieht sie nicht.</li>
     <li>Sie lädt die gewählten Dateien direkt von Google auf dein Gerät und speichert sie dort wie ein Buch, das du vom Gerät öffnest.</li>
+    <li>Schaltest du den Abgleich ein, legt sie in deinem Drive einen Ordner „Blatt-Reader“ an und speichert dort eine Datei mit deinen Vokabeln, deinem Lernstand, deinen Markierungen, deinem Lesefortschritt und der Liste der Bücher, die du aus Drive geholt hast (Drive-Kennung und Dateiname). Deine anderen Geräte lesen diese Datei und laden die Bücher aus der Liste ebenfalls herunter. Ordner und Datei kannst du in Drive jederzeit löschen.</li>
     <li>Der Zugriff läuft direkt zwischen deinem Browser und Google. Kein Server dieser App sieht deine Drive-Daten oder dein Google-Token. Das Token gilt etwa eine Stunde und liegt nur auf deinem Gerät; in den Einstellungen unter „Google Drive“ kannst du es vorher widerrufen.</li>
     <li>Daten aus Google werden nur dafür verwendet, nicht weitergegeben und nicht für Werbung genutzt. Die Nutzung hält sich an die Google API Services User Data Policy, einschließlich der Regeln zur eingeschränkten Nutzung (Limited Use).</li>
   </ul>
