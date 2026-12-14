@@ -70,7 +70,7 @@ describe('Gemini next to DeepL (private edition: the server lends its DeepL key)
     const f = vi.fn(async (url: string | URL | Request) =>
       String(url).startsWith(GEMINI)
         ? geminiAnswer('{"translation": "Ufer"}')
-        : Response.json({ error: 'DeepL-Key des Servers: Kontingent für diesen Monat aufgebraucht', quota: true }, { status: 502 }),
+        : Response.json({ error: 'DeepL-Key des Servers: Kontingent aufgebraucht', quota: true }, { status: 502 }),
     )
     const r = await translateInContext('bank', 'the bank of the river', { fetchImpl: f as typeof fetch })
     expect(r).toEqual({ translation: 'Ufer', source: 'gemini' })

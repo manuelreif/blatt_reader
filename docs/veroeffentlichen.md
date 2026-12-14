@@ -139,7 +139,7 @@ Die Anleitungen zum eigenen Key stehen in der App (`src/onboarding/KeyHelp.tsx`)
 | Kostenlose DeepL-Keys enden auf „:fx“ und gehen an `api-free.deepl.com` | DeepL-Quickstart (Endpunkt), eigener Test mit einem Free-Key (21.11.2026) |
 | DeepL darf Texte beim kostenlosen Plan speichern | DeepL-Bedingungen 3.3.2 („API Developer reserves the right to perpetually store any Content“) |
 | Zahlungsdaten „falls DeepL fragt“, „im kostenlosen Plan wird nichts abgebucht“ | Recherche vom 11/2026; auf den Produktseiten vom 08.12.2026 nicht eindeutig bestätigt, darum vorsichtig formuliert. Beim ersten echten Anmelden nachsehen und den Text in `KeyHelp.tsx` anpassen |
-| Kontingent „bisher 500.000 Zeichen im Monat“ | ältere Leistungsbeschreibung; die aktuelle Produktseite nennt keine klare Zahl, darum „die aktuelle Zahl steht bei DeepL“ |
+| Kontingent „neue Konten zuletzt einmalig 1 Million Zeichen, ältere 500.000 im Monat“ | DeepL-Hilfeartikel „DeepL API plans“ laut Websuche (14.12.2026): neuer kostenloser Developer-Plan mit einmalig 1.000.000 Zeichen, die sich nicht erneuern; API Free (500.000 im Monat) nicht mehr buchbar. Hilfeartikel selbst nicht abrufbar (403), ob alte Free-Keys ihr Monatskontingent behalten, ist unbestätigt, darum „zuletzt“ und „die aktuelle Zahl steht bei DeepL“ |
 | Gemini-Key unter `aistudio.google.com/apikey`, Knopf „Create API key“, Google legt beim ersten Mal selbst ein Projekt an | Google AI Studio, Seite „API keys“ |
 | EWR/Schweiz/UK: auch im kostenlosen Kontingent keine Nutzung der Eingaben zur Produktverbesserung | Gemini API Additional Terms, gültig ab 23.03.2026 |
 

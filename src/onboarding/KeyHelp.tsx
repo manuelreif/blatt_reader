@@ -113,9 +113,9 @@ export function DeeplKeyHelp({ openWithoutKey }: { openWithoutKey?: boolean }) {
         </span>
       </div>
       <p className="muted">
-        Kosten: keine. Der kostenlose Plan hat ein Kontingent pro Monat (bisher 500.000 Zeichen, die aktuelle Zahl steht bei
-        DeepL). Abgerechnet wird nur das nachgeschlagene Wort, nicht der Satz; schon Übersetztes kommt kostenlos aus dem
-        Cache.
+        Kosten: keine. Der kostenlose Plan hat ein begrenztes Zeichenkontingent (neue Konten zuletzt einmalig 1 Million
+        Zeichen, ältere 500.000 im Monat; die aktuelle Zahl steht bei DeepL). Abgerechnet wird nur das
+        nachgeschlagene Wort, nicht der Satz; schon Übersetztes kommt kostenlos aus dem Cache.
       </p>
       <p className="muted">
         Datenschutz: Wort und Satz gehen über den Server dieser App an DeepL. Beim kostenlosen Plan darf DeepL die Texte laut
@@ -151,8 +151,8 @@ export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boo
       <p>
         Optional: Gemini (Google) reichert deine Wörter unter „Anreichern“ in einem Schritt an, mit Erklärung,
         Beispielsätzen und Aussprache. Ohne Key geht das genauso gut per Copy-Paste mit claude.ai oder ChatGPT. Außerdem
-        übersetzt Gemini Wörter und Sätze passend zum Satz, wenn kein DeepL-Key da ist oder dessen Kontingent für den
-        Monat aufgebraucht ist.
+        übersetzt Gemini Wörter und Sätze passend zum Satz, wenn kein DeepL-Key da ist oder dessen Kontingent
+        aufgebraucht ist.
       </p>
       <Guide title="So bekommst du deinen kostenlosen Gemini-Key" open={loaded && openWithoutKey && !loaded.geminiKey.trim()}>
         <li>

@@ -921,9 +921,9 @@ test.describe('offline (no service worker, so page.route sees every request)', (
   })
 })
 
-test("DeepL's monthly quota used up: with a Gemini key, Gemini steps in", async ({ page }) => {
+test("DeepL's quota used up: with a Gemini key, Gemini steps in", async ({ page }) => {
   await page.route('**/api/translate', route =>
-    route.fulfill({ status: 502, json: { error: 'DeepL-Key des Servers: Kontingent für diesen Monat aufgebraucht', quota: true } }),
+    route.fulfill({ status: 502, json: { error: 'DeepL-Key des Servers: Kontingent aufgebraucht', quota: true } }),
   )
   const prompts: string[] = []
   await page.route('https://generativelanguage.googleapis.com/**', async route => {
@@ -937,7 +937,7 @@ test("DeepL's monthly quota used up: with a Gemini key, Gemini steps in", async 
   await clickWord(page, frame, 'estimator', 1)
   await expect(page.getByTestId('deepl-request')).toHaveText('+ DeepL') // the server lends its DeepL key
   await page.getByTestId('deepl-request').click()
-  await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent für diesen Monat aufgebraucht')
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent aufgebraucht')
   expect(prompts).toEqual([])
 
   await page.goto('/#/settings')

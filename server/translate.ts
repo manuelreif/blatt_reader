@@ -117,7 +117,7 @@ export async function handleTranslate(
     const whose = keySource === 'own' ? 'Eigener DeepL-Key' : 'DeepL-Key des Servers'
     const error =
       upstream.status === 456
-        ? `${whose}: Kontingent für diesen Monat aufgebraucht`
+        ? `${whose}: Kontingent aufgebraucht`
         : upstream.status === 403
           ? `${whose} ungültig`
           : upstream.status === 429

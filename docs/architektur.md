@@ -163,7 +163,7 @@ nach Änderungen hier nachtragen.
   bei Erfolg), Kosten und Datenschutz. Dieselben Blöcke stehen in den Einstellungen (beide Ausgaben; das
   Gemini-Modell bleibt dort extra) und im Einrichtungs-Assistenten der öffentlichen Ausgabe, damit die Anleitung
   nur einmal existiert. Links: `DEEPL_SIGNUP_URL`, `DEEPL_KEYS_URL` (laut DeepL-Quickstart), `GEMINI_KEYS_URL`.
-  Die Texte vermeiden unsichere Zahlen (DeepL-Kontingent „bisher 500.000 Zeichen“, Zahlungsdaten „falls DeepL
+  Die Texte vermeiden unsichere Zahlen (DeepL-Kontingent nur „zuletzt“, Stand bei DeepL nachsehen, Zahlungsdaten „falls DeepL
   fragt“), Stand der geprüften Fakten in `docs/veroeffentlichen.md`.
 - **Einrichtungs-Assistent** (`src/onboarding/Onboarding.tsx`, nur öffentlich, `features.onboarding`): fünf
   Schritte Start → DeepL → Gemini → App → Fertig, mit „Zurück“, „Weiter“ bzw. „Später“ (ohne Key) und

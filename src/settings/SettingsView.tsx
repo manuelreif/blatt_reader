@@ -237,7 +237,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
       </label>
       <p className="muted">
         Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, geht der ganze Text an DeepL und zählt voll. Ohne
-        DeepL-Key (oder wenn dessen Kontingent für den Monat aufgebraucht ist) übersetzt Gemini, falls du dafür einen Key
+        DeepL-Key (oder wenn dessen Kontingent aufgebraucht ist) übersetzt Gemini, falls du dafür einen Key
         eingetragen hast; jede Übersetzung ist dann eine Anfrage aus dem Gratis-Kontingent von Gemini.
       </p>
       {features.appTokenField && (

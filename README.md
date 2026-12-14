@@ -15,7 +15,7 @@ Läuft als installierbare Web-App (PWA) am Linux-Desktop, auf Android und im Bro
 |---|---|---|
 | [foliate-js](https://github.com/johnfactotum/foliate-js) (Git-Submodule in `public/foliate-js`) | EPUB/MOBI/FB2/CBZ/PDF anzeigen | MIT (PDF.js: Apache-2.0) |
 | Ding EN↔DE ([TU Chemnitz](https://dict.tu-chemnitz.de/)) | Offline-Wörterbuch, wird lokal erzeugt, nicht im Repo | GPL-2.0+ |
-| DeepL API Free | Übersetzung im Kontext (500.000 Zeichen/Monat gratis; der Kontext-Satz zählt nicht, ein übersetzter Satz zählt voll) | – |
+| DeepL API Free | Übersetzung im Kontext (gratis mit begrenztem Kontingent: neue Konten einmalig 1 Mio. Zeichen, ältere API-Free-Konten 500.000 Zeichen/Monat; der Kontext-Satz zählt nicht, ein übersetzter Satz zählt voll) | – |
 | Google Drive API (optional) | Bücherordner und Lernstand zwischen Geräten abgleichen (gratis, ohne Abrechnungskonto) | – |
 | ts-fsrs, Dexie, compromise, zod, React | Quiz-Planung, Datenbank, Grundformen, Prüfung der Claude-Antworten, Oberfläche | MIT / Apache-2.0 / BSD-3-Clause |
 
