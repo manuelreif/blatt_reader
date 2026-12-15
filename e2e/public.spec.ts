@@ -154,8 +154,16 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
   test('picked books land in the library; only drive.file is asked for; sign-out in the settings', async ({ page }) => {
     const epub = readFileSync(fixture('sample.epub'))
     const downloads: string[] = []
-    await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ contentType: 'text/javascript', body: GIS_STUB }))
-    await page.route('https://apis.google.com/js/api.js', route => route.fulfill({ contentType: 'text/javascript', body: GAPI_STUB }))
+    // Google's scripts: requested only once the user chooses Drive (privacy text), counted here
+    const scriptLoads: string[] = []
+    await page.route('https://accounts.google.com/gsi/client', route => {
+      scriptLoads.push('gis')
+      return route.fulfill({ contentType: 'text/javascript', body: GIS_STUB })
+    })
+    await page.route('https://apis.google.com/js/api.js', route => {
+      scriptLoads.push('gapi')
+      return route.fulfill({ contentType: 'text/javascript', body: GAPI_STUB })
+    })
     await page.route('https://www.googleapis.com/**', async route => {
       const req = route.request()
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }
@@ -170,7 +178,13 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
     // the preview serves the build as it is: only with the picker IDs from .env.public
     test.skip(!!process.env.E2E_PREVIEW && (await button.count()) === 0, 'built without VITE_PUBLIC_GOOGLE_*')
     await expect(button).toHaveText('Aus Google Drive')
-    // closed without picking: nothing happens
+    // never signed in on this device: library and settings send nothing to Google
+    await page.goto('/#/settings')
+    await expect(page.getByTestId('drive-settings')).toBeVisible()
+    await page.goto('/')
+    await expect(button).toBeVisible()
+    expect(scriptLoads).toEqual([])
+    // closed without picking: nothing happens; the first tap loads the scripts and still opens the popup
     await button.click()
     await expect(button).toHaveText('Aus Google Drive')
     await expect(page.locator('.book')).toHaveCount(0)
@@ -220,6 +234,11 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
     await section.getByRole('button', { name: 'Google-Zugriff auf diesem Gerät beenden' }).click()
     await expect(section.getByRole('button', { name: 'Google-Zugriff auf diesem Gerät beenden' })).toHaveCount(0)
     expect(await page.evaluate(() => (window as unknown as { __revoked?: boolean }).__revoked)).toBe(true)
+    // signed out: the library no longer loads Google's scripts ahead
+    scriptLoads.length = 0
+    await page.goto('/')
+    await expect(page.getByTestId('drive-pick')).toBeVisible()
+    expect(scriptLoads).toEqual([])
   })
 
   test('sync between devices: words and picked books arrive, new picks and removals go up', async ({ page }) => {

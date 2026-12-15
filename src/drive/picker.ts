@@ -11,7 +11,7 @@ import { db, type Book } from '../db/schema'
 import { formatOf, importBook } from '../library/importBook'
 import { DriveError, driveClient, type DriveClient } from './driveApi'
 import { getDriveState, syncAgain } from './driveSync'
-import { DriveAuthError, forgetToken, googleApiKey, googleAppId, requestToken, storedToken } from './googleAuth'
+import { DriveAuthError, forgetToken, googleApiKey, googleAppId, googleUsedHere, requestToken, storedToken } from './googleAuth'
 import { PICKED_SOURCE } from './pickedBooks'
 import { enoughSpace } from './syncBooks'
 
@@ -102,7 +102,7 @@ export function pickedDocs(data: Record<string, unknown>, api: Pick<PickerApi, '
 
 let loader: Promise<PickerApi> | null = null
 
-/** Loads Google's script loader and the picker once. Called early (preloadPicker) so a tap opens it quickly. */
+/** Loads Google's script loader and the picker once. Called early where Google is in use (preloadPicker), so a tap opens it quickly. */
 function loadPicker(): Promise<PickerApi> {
   loader ??= new Promise<PickerApi>((resolve, reject) => {
     const fail = () => reject(new DriveAuthError('Googles Auswahlfenster konnte nicht geladen werden (offline?)'))
@@ -129,8 +129,9 @@ function loadPicker(): Promise<PickerApi> {
   return loader
 }
 
-export function preloadPicker() {
-  void loadPicker().catch(() => {})
+/** Loads the picker ahead of a tap, but only once the user signed in to Google on this device (see preloadGis). */
+export function preloadPicker(force = false) {
+  if (force || googleUsedHere()) void loadPicker().catch(() => {})
 }
 
 /** Shows Google's picker; resolves with the picked files, [] if the user closes it. */
@@ -236,6 +237,8 @@ export async function importPicked(
  * token it opens Google's login popup, which browsers only allow during a user gesture.
  */
 export async function importFromDrive(onProgress?: (p: PickProgress) => void): Promise<PickResult> {
+  // first use: the picker loads while Google asks for the account (no user gesture needed for it)
+  preloadPicker(true)
   const token = storedToken() ?? (await requestToken())
   const docs = await openPicker(token)
   if (!docs.length) return { books: [], failed: 0 }

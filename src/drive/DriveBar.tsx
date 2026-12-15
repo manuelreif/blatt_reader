@@ -60,7 +60,7 @@ export function DriveBar() {
   const visible = syncConfigured() && !!state?.connected
   useEffect(() => {
     // the popup only opens without delay if the Google script is already there
-    if (visible) preloadGis()
+    if (visible) preloadGis(true)
   }, [visible])
   if (!visible) return null
 

@@ -361,9 +361,19 @@ nach Änderungen hier nachtragen.
   - `googleAuth.ts`: Google Identity Services, Token-Modell, nur im Browser, kein Secret. Scopes `scopesFor(mode)`:
     privat `drive.readonly` + `drive.file`, öffentlich nur `drive.file`. Token ca. 1 h in `localStorage`
     (`vr_google_token`), ein neues braucht eine Nutzergeste (Popup).
+  - **Google erst bei Bedarf** (seit 14.12.2026): Googles Skripte (`gsi/client`, `api.js`) laden erst, wenn
+    jemand eine Drive-Funktion wählt; vorher geht keine Anfrage an Google (so steht es in beiden Datenschutztexten).
+    `googleUsedHere()` = ein Token liegt in `localStorage`, auch ein abgelaufenes; `revokeToken`/`forgetToken`
+    (Abmelden, Trennen, abgelehntes Token) beenden das. Nur dann bzw. mit verbundenem Abgleich
+    (`preloadGis(connected)`) laden Bibliothek, `DriveBar` und Einstellungen vor. Beim allerersten Tippen lädt
+    `requestToken()` das Skript selbst und öffnet das Popup gleich danach; ist die Nutzergeste dann schon
+    verbraucht (`navigator.userActivation.isActive` falsch, Safari erlaubt etwa 1 s), kommt statt eines
+    blockierten Popups `TAP_AGAIN` („Bitte noch einmal tippen“). `importFromDrive` lädt das Auswahlfenster
+    parallel zur Anmeldung (es braucht keine Geste). Test: `tests/google-load.test.ts`, E2E in `e2e/public.spec.ts`
+    zählt die Skript-Anfragen.
   - **Auswahlfenster** (`picker.ts`, nur öffentlich): Knopf „Aus Google Drive“ in der Bibliothek →
     `importFromDrive`: Token (gespeichertes oder `requestToken()` direkt im Tippen) → `gapi.load('picker')` von
-    `apis.google.com` (vorgeladen beim Öffnen der Bibliothek) → `DocsView` mit `BOOK_MIME_TYPES`, Ordner zum
+    `apis.google.com` (vorgeladen beim Öffnen der Bibliothek, sobald Google auf dem Gerät genutzt wurde) → `DocsView` mit `BOOK_MIME_TYPES`, Ordner zum
     Durchklicken, Mehrfachauswahl, am Handy Listenansicht → `pickedDocs` liest die Antwort (`cancel` → `[]`,
     `loaded` u. Ä. ignoriert) → `importPicked` lädt jede Datei mit dem Token über `driveApi.download` und gibt sie
     an `importBook` (Platzprüfung, falsches Format, 404 zählen als Fehler, die anderen laufen weiter; 401 bricht ab,

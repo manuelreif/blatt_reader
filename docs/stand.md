@@ -5,6 +5,16 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (14.12.2026)
 
+**Neu (14.12.2026, noch nicht deployt):** Google erst bei Bedarf. Bisher lud die öffentliche Bibliothek beim
+Öffnen Googles Skripte (Google sah die IP jedes Besuchers), die Einstellungen beider Ausgaben ebenso; das widersprach
+dem Datenschutztext. Jetzt geht keine Anfrage an Google, bis jemand eine Drive-Funktion wählt; danach lädt das Gerät
+wie bisher vor, nach Abmelden/Trennen nicht mehr. Beim allerersten Tippen lädt das Skript und das Popup öffnet sich
+gleich danach; ist die Geste dann verbraucht, „Bitte noch einmal tippen“. Datenschutztexte beider Ausgaben ergänzt.
+Geprüft: Unit (`tests/google-load.test.ts`), E2E Dev und Preview beider Ausgaben (öffentlich: Bibliothek und
+Einstellungen ohne Google-Anfrage, erstes Tippen öffnet trotzdem Anmeldung und Auswahlfenster, nach dem Abmelden
+wieder nichts). **Noch offen am Gerät:** Öffnet sich beim ersten Tippen am Handy (langsames Netz) das Google-Fenster,
+oder kommt „noch einmal tippen“?
+
 **Neu (deployt 14.12.2026):** Gespeicherte Wörter im Buchtext unterstrichen, Farbe nach Lernstand (Stufe 1–2
 kräftig, 3–5 blass, „Bekannt“/„Ignoriert“ ohne Linie), auch gebeugte Formen („grabbed“ für „grab“) und Phrasen
 („gave up“). Einstellung „Gespeicherte Wörter im Text unterstreichen“ (Standard aus), im Buch Tipp mit drei Fingern
@@ -170,7 +180,7 @@ einmal mit und werden überschrieben, Übersetzung per vorbelegtem Haken. Multip
 Geprüft: Unit, E2E Dev, Screenshot bei 400 px. **Noch offen:** echter Durchgang mit ~200 Wörtern in claude.ai
 (passt die Antwort in eine Nachricht, sonst Korrektur-Prompt für den Rest; bei Gemini Ausgabelimit).
 
-**Öffentliche Ausgabe (Branch `oeffentliche-version`, ab 08.12.2026, noch nicht gemergt und nicht deployt):** Aus
+**Öffentliche Ausgabe (ab 08.12.2026 auf Branch `oeffentliche-version`, gemergt und online seit 12.12.2026):** Aus
 demselben Code entstehen zwei Ausgaben, die private (wie bisher) und eine öffentliche für alle (eigene Domain, ohne
 Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anleitung und Begründungen in
 `docs/veroeffentlichen.md`. Schritte:
@@ -207,8 +217,8 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       (`_routes.json` nur `/api/*`), eigene CSP, Links in Einstellungen und Willkommensschritt. Geprüft: Unit
       (Texte, Escaping, Markierung fehlender Angaben, Lizenzsammlung, Gate), E2E öffentlich Dev + Preview (alle
       lokalen Links liefern Dateien, nicht die App, auch mit Service Worker), privat Preview (ohne Sitzung
-      erreichbar, `/impressum` nicht), Deploy-Probelauf mit und ohne Angaben. **Noch offen:** Texte vom Besitzer
-      gegenlesen lassen (keine Rechtsberatung), `IMPRESSUM_*` in `.env.public` eintragen.
+      erreichbar, `/impressum` nicht), Deploy-Probelauf mit und ohne Angaben. Impressum-Angaben in `.env.public`
+      eingetragen (12.12.2026). **Noch offen:** Texte vom Besitzer gegenlesen lassen (keine Rechtsberatung).
 - [x] Sicherungs-Erinnerung in der Bibliothek (ohne Drive, ab 30 Tagen ohne Sicherung, „Später“ = 7 Tage),
       „Letzte Sicherung von diesem Gerät“ in den Einstellungen (beide Ausgaben). Geprüft: Unit (Regeln, Zählung ohne
       ignorierte Wörter, Download setzt den Zeitpunkt, nichts davon in der Sicherung), E2E öffentlich (Wort von vor
@@ -228,8 +238,9 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       Picker-Block in `tests/drive-sync.test.ts` mit zwei bis vier simulierten Geräten), E2E öffentlich Dev +
       Preview mit Fake-Drive (Wort und Buch kommen an, neue Wahl und Entfernen gehen hoch, Trennen, 400 px ohne
       Querscrollen). **Noch offen:** echter Durchgang mit Google auf zwei Geräten.
-- [ ] Einrichtung durch den Besitzer (`docs/veroeffentlichen.md` Abschnitt 3): Domain, Cloudflare-Projekt,
-      `IMPRESSUM_*` in `.env.public`, Google-Projekt, QR-Code; Test auf echten Geräten (Abschnitt 7)
+- [x] Einrichtung durch den Besitzer (`docs/veroeffentlichen.md` Abschnitt 3): Domain, Cloudflare-Projekte,
+      `IMPRESSUM_*` in `.env.public`, Google-Projekt, QR-Code auf der Website (erledigt 11.–12.12.2026).
+- [ ] Test auf echten Geräten vor dem Verteilen des QR-Codes (`docs/veroeffentlichen.md` Abschnitt 7)
 - [x] Website (Quarto, `website/`, Stil „Dunkel & modern“, App unter `app.<domain>`): alle Abschnitte, Demo zum
       Antippen, QR-Code mit Emblem beim Build, Texte in `website/index.qmd` zum Selberpflegen (`docs/website.md`).
       Geprüft: Unit, Screenshots 390/1440 px, Demo per Klick, kein Querscrollen, QR-Code der Seite dekodiert.

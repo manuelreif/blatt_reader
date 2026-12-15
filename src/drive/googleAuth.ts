@@ -95,6 +95,19 @@ export function storedToken(now = Date.now()): string | null {
   }
 }
 
+/**
+ * true once this device signed in to Google: the token (also an expired one) stays until sign-out or a
+ * rejected token. Only then do the Google scripts load ahead of a tap; before, no request reaches Google
+ * until the user chooses a Drive feature (privacy texts in server/pages.ts).
+ */
+export function googleUsedHere(): boolean {
+  try {
+    return !!localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return false
+  }
+}
+
 export function forgetToken() {
   try {
     localStorage.removeItem(TOKEN_KEY)
@@ -105,7 +118,7 @@ export function forgetToken() {
 
 let gis: Promise<GoogleOAuth2> | null = null
 
-/** Loads the Google script once. Called early (preloadGis) so a tap opens the popup without delay. */
+/** Loads the Google script once. Called early where Google is in use (preloadGis), so a tap opens the popup without delay. */
 function loadGis(): Promise<GoogleOAuth2> {
   gis ??= new Promise<GoogleOAuth2>((resolve, reject) => {
     const ready = () => window.google?.accounts?.oauth2
@@ -125,9 +138,16 @@ function loadGis(): Promise<GoogleOAuth2> {
   return gis
 }
 
-export function preloadGis() {
-  if (driveConfigured() || pickerConfigured()) void loadGis().catch(() => {})
+/**
+ * Loads the Google script ahead of a tap, but only where the user already chose Google: connected to the
+ * Drive sync (`connected`) or signed in on this device before. Otherwise the first tap loads it.
+ */
+export function preloadGis(connected = false) {
+  if ((connected || googleUsedHere()) && (driveConfigured() || pickerConfigured())) void loadGis().catch(() => {})
 }
+
+/** Thrown when the first tap only loaded Google's script and the browser no longer allows the popup. */
+export const TAP_AGAIN = 'Google-Anmeldung ist geladen. Bitte noch einmal tippen.'
 
 const POPUP_ERRORS: Record<string, string> = {
   popup_closed: 'Google-Anmeldung abgebrochen',
@@ -140,7 +160,11 @@ const POPUP_ERRORS: Record<string, string> = {
  * first use the popup asks for the account and the Drive permissions.
  */
 export async function requestToken(): Promise<string> {
+  const warm = !!window.google?.accounts?.oauth2
   const oauth2 = await loadGis()
+  // first use on this device: the script loaded only now. Browsers allow a popup only for a few seconds after
+  // the tap (Safari about one); if that is over, the popup would be blocked: ask for another tap instead.
+  if (!warm && navigator.userActivation && !navigator.userActivation.isActive) throw new DriveAuthError(TAP_AGAIN)
   return new Promise<string>((resolve, reject) => {
     const client = oauth2.initTokenClient({
       client_id: googleClientId(),

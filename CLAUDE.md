@@ -126,8 +126,10 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - Freie Eingabefelder für Einstellungen nur mit `SettingText`/`SettingNumber` (`src/settings/fields.tsx`), nie
   `value={s.x}` + `onChange → setSetting`: Der Wert kommt erst nach dem Schreiben zurück, Tippen verliert Zeichen.
 - Eine `FileList` aus `<input type=file>` wird leer, sobald man das Input zurücksetzt: erst `Array.from(files)`.
-- **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten (`preloadGis()` lädt
-  vorher). Google erlaubt als JavaScript-Quelle nur https und `localhost`, keine LAN-IP.
+- **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten. `preloadGis()` lädt
+  vorher, aber nur wenn Google auf dem Gerät schon genutzt wurde: Vorher darf keine Anfrage an Google gehen
+  (Datenschutztexte). Kein Google-Skript ohne diese Bedingung laden. Google erlaubt als JavaScript-Quelle nur https
+  und `localhost`, keine LAN-IP.
 - `/login`, `/logout` und die rechtlichen Seiten (`/datenschutz`, `/impressum`, `/lizenzen`, `/licenses/`,
   `/third-party-licenses.txt`) müssen in `navigateFallbackDenylist` bleiben, sonst liefert der Service
   Worker die gecachte App statt der Seite. Manifest, Icons und Screenshots (`PUBLIC_PATHS`) bleiben ohne Login

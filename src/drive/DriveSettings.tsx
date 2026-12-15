@@ -37,9 +37,9 @@ function PickerSettings() {
   const state = useDriveState()
   const status = useDriveStatus()
   const [signedIn, setSignedIn] = useState(() => !!storedToken(0))
-  useEffect(() => {
-    if (pickerConfigured()) preloadGis()
-  }, [])
+  const connected = !!state?.connected
+  // only where Google is in use already: opening the settings sends nothing to Google
+  useEffect(() => preloadGis(connected), [connected])
   if (!pickerConfigured())
     return (
       <p className="muted" data-testid="drive-settings">
@@ -140,7 +140,9 @@ function FolderSettings() {
   const [picker, setPicker] = useState<DriveClient | null>(null)
   const [folderError, setFolderError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => preloadGis(), [])
+  const connected = !!state?.connected
+  // only where Google is in use already: opening the settings sends nothing to Google
+  useEffect(() => preloadGis(connected), [connected])
 
   if (!driveConfigured())
     return (

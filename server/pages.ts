@@ -167,6 +167,7 @@ function privatePrivacy(): string {
     <li>Die App liest Bücher aus den Drive-Ordnern, die du auswählst, und lädt sie auf dein Gerät. Zum Auswählen zeigt sie dir die Namen deiner Ordner (und der für dich freigegebenen) an; diese Liste entsteht nur in deinem Browser.</li>
     <li>Sie legt in deinem Drive einen eigenen Ordner an und speichert dort eine Datei mit deinen Vokabeln und deinem Lernstand, damit deine Geräte denselben Stand haben.</li>
     <li>Der Zugriff läuft direkt zwischen deinem Browser und Google. Kein Server dieser App sieht deine Drive-Daten oder dein Google-Token.</li>
+    <li>Googles Anmeldeskript lädt die App erst dann. Danach lädt sie es auf diesem Gerät schon vorher, damit sich das Anmeldefenster sofort öffnet; nach „Trennen“ nicht mehr.</li>
     <li>Daten aus Google werden nur für diese Funktionen verwendet, nicht weitergegeben und nicht für Werbung genutzt.</li>
     <li>Den Zugriff kannst du jederzeit unter myaccount.google.com → Sicherheit → Drittanbieter-Apps entziehen.</li>
   </ul>
@@ -207,6 +208,7 @@ ${contact(info.imprint)}
     <li>Sie lädt die gewählten Dateien direkt von Google auf dein Gerät und speichert sie dort wie ein Buch, das du vom Gerät öffnest.</li>
     <li>Schaltest du den Abgleich ein, legt sie in deinem Drive einen Ordner „Blatt-Reader“ an und speichert dort eine Datei mit deinen Vokabeln, deinem Lernstand, deinen Markierungen, deinem Lesefortschritt und der Liste der Bücher, die du aus Drive geholt hast (Drive-Kennung und Dateiname). Deine anderen Geräte lesen diese Datei und laden die Bücher aus der Liste ebenfalls herunter. Ordner und Datei kannst du in Drive jederzeit löschen.</li>
     <li>Der Zugriff läuft direkt zwischen deinem Browser und Google. Kein Server dieser App sieht deine Drive-Daten oder dein Google-Token. Das Token gilt etwa eine Stunde und liegt nur auf deinem Gerät; in den Einstellungen unter „Google Drive“ kannst du es vorher widerrufen.</li>
+    <li>Googles Skripte für Anmeldung und Auswahlfenster (von accounts.google.com und apis.google.com) lädt die App erst dann, vorher geht keine Anfrage an Google. Danach lädt sie sie auf diesem Gerät schon beim Öffnen der Bibliothek, damit sich Googles Fenster sofort öffnen; nach „Google-Zugriff auf diesem Gerät beenden“ oder „Trennen“ nicht mehr.</li>
     <li>Daten aus Google werden nur dafür verwendet, nicht weitergegeben und nicht für Werbung genutzt. Die Nutzung hält sich an die Google API Services User Data Policy, einschließlich der Regeln zur eingeschränkten Nutzung (Limited Use).</li>
   </ul>
   <p>Bei Google gelten dessen Datenschutzbestimmungen (Google Ireland Limited). Rechtsgrundlage ist deine Anfrage (Art. 6 Abs. 1 lit. b DSGVO).</p>

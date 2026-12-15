@@ -78,7 +78,8 @@ export function LibraryView() {
   const [fromDrive, setFromDrive] = useState<PickProgress | null>(null)
   useEffect(() => {
     if (!picker) return
-    // loaded before the tap, so Google's login popup and picker open without delay
+    // loaded before the tap, so Google's login popup and picker open without delay; only once the user
+    // signed in to Google on this device (before, the first tap loads them: nothing goes to Google unasked)
     preloadGis()
     preloadPicker()
   }, [picker])
