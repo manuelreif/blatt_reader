@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (14.12.2026)
 
-**Neu (14.12.2026, noch nicht deployt):** Google erst bei Bedarf. Bisher lud die öffentliche Bibliothek beim
+**Neu (deployt 15.12.2026):** Google erst bei Bedarf. Bisher lud die öffentliche Bibliothek beim
 Öffnen Googles Skripte (Google sah die IP jedes Besuchers), die Einstellungen beider Ausgaben ebenso; das widersprach
 dem Datenschutztext. Jetzt geht keine Anfrage an Google, bis jemand eine Drive-Funktion wählt; danach lädt das Gerät
 wie bisher vor, nach Abmelden/Trennen nicht mehr. Beim allerersten Tippen lädt das Skript und das Popup öffnet sich
