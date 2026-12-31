@@ -49,7 +49,10 @@ export function SelectionHandles({ doc, range, tick }: { doc: Document; range: R
   }, [doc, range, tick])
 
   if (!points) return null
-  const inView = (p: Point) => p.x >= 0 && p.x <= window.innerWidth && p.y >= 0 && p.y <= window.innerHeight
+  // not innerWidth/innerHeight: zoomed in on iPad and iPhone they are only the part on screen, while the
+  // points (and .selection-handles, position: fixed) count from the whole layout viewport
+  const { clientWidth, clientHeight } = document.documentElement
+  const inView = (p: Point) => p.x >= 0 && p.x <= clientWidth && p.y >= 0 && p.y <= clientHeight
   return (
     <div className="selection-handles" aria-hidden data-testid="selection-handles">
       {inView(points.start) && (

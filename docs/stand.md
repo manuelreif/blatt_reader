@@ -5,6 +5,11 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (31.12.2026)
 
+**Behoben (Branch `ipad-markieren`, noch nicht deployt):** Markieren in PDFs am iPad. Erster Test am Gerät (31.12.2026, Chrome):
+PDFs öffnen sich, aber Anfang und Ende der Auswahl saßen teils weit neben dem Wort. Vermutliche Ursache: Chrome passt die
+Schriftgröße an die des Geräts an, auch im unsichtbaren Text über der PDF-Seite. Dazu verschwanden die Griffe beim
+Hineinzoomen. Beides nachgestellt und mit Tests abgesichert (`docs/architektur.md`, „iPad und iPhone“), am Gerät noch zu bestätigen.
+
 **Neu (deployt 31.12.2026):** iPad und iPhone. Anlass: Am iPad (Chrome) ließ sich kein PDF öffnen
 (`getOrInsertComputed is not a function`), und die Google-Anmeldung hing.
 - PDFs öffnen auch vor iPadOS 26.2 (fehlendes JavaScript ergänzt).
@@ -322,6 +327,7 @@ Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand überne
 **Praxistest auf dem iPad** (öffentliche Adresse, nach dem Deploy; iPadOS-Version notieren: Einstellungen → Allgemein → Info):
 - [ ] Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“: erlaubt die Schule das? Start vom Symbol ohne Browserleiste
 - [ ] Das PDF aus „Dateien“, das vorher scheiterte, öffnet sich; nach Schließen und Neustart der App noch einmal
+- [ ] PDF, Modus „Markieren“: Die Griffe sitzen genau am ersten und letzten Wort, auch hineingezoomt und quer
 - [ ] Wort antippen: Popup, Wörterbuch, speichern; im Quiz erscheint es
 - [ ] Wort gedrückt halten und ziehen (EPUB und PDF): nur die orange Auswahl, kein blaues Feld, keine Lupe, kein
       Menü „Kopieren“

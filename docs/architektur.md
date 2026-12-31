@@ -86,6 +86,14 @@ nach Änderungen hier nachtragen.
     selbst auswählt, zeigt nur ein Gerät; für den Fall hebt der `selectionchange`-Handler die fremde Auswahl auf,
     solange die eigene läuft. `user-select: none` ginge nicht: Safari zeichnet dann `::highlight()` nicht
     (webkit.org/b/278455), also keine Markierungen.
+  - **Schriftgröße in PDFs:** Chrome am iPad setzt `-webkit-text-size-adjust` in jedem Rahmen, wenn die Textgröße des
+    Geräts nicht die normale ist. Der unsichtbare Text über der PDF-Seite wird dann größer als der gedruckte, und Auswahl,
+    Markierungen und Griffe sitzen daneben. PDF.js verbietet das, in foliate-js aber nur ohne Präfix (die Rohfassung der
+    CSS-Datei), und WebKit kennt nur die Fassung mit. Darum setzt `prepareDocument` sie selbst. Das WebKit der iPad-Tests
+    (Linux) kennt die Eigenschaft nicht, darum steht der Test in Chromium: „Chrome on an iPad with larger text“ in
+    `e2e/public.spec.ts`.
+  - **Hineingezoomt** ist `window.innerWidth`/`innerHeight` auf dem iPad nur der sichtbare Ausschnitt, Positionen zählen
+    weiter von der ganzen Seite. Für „liegt das auf dem Bildschirm?“ `documentElement.clientWidth` nehmen (`SelectionHandles`).
   - **Tests:** `npm run e2e:ipad` (`scripts/e2e-ipad.mjs`) startet `e2e/ipad.spec.ts` in WebKit 18.5 und 26.0, je im
     Playwright-Container (`podman`) mit dem ältesten Playwright, das diese Version mitbringt; spätere nennen sich noch
     26.0, können aber schon mehr. Jeder Test hat ein eigenes Profil auf der Platte, denn im privaten Fenster speichert

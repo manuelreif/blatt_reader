@@ -162,9 +162,13 @@ for (const [kind, file, from, to, passage] of [
     await page.getByTestId('mode-switch').tap()
     await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
     await page.waitForTimeout(700)
+    // iPadOS, zoomed in: innerWidth and innerHeight are only the part on screen, positions still count from the whole page
+    await page.evaluate(() => Object.defineProperties(window, { innerWidth: { get: () => 40 }, innerHeight: { get: () => 40 } }))
     expect(await pressAndDrag(frame, from, to)).toEqual({ selectRefused: true, pageHeld: true, native: '' })
     const sheet = page.getByTestId('mark-sheet')
     await expect(sheet).toContainText(passage)
+    // both ends have their handle
+    await expect(page.locator('.selection-handle')).toHaveCount(2)
     await page.screenshot({ path: test.info().outputPath('selection.png') })
     await sheet.getByRole('button', { name: 'Grün' }).tap()
     await expect.poll(() => highlightSize(frame, 'vr-hl-green')).toBe(1)

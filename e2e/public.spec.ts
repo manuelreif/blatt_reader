@@ -340,6 +340,31 @@ test.describe('a browser as old as many iPads', () => {
   })
 })
 
+test.describe('Chrome on an iPad with larger text', () => {
+  test.use({ serviceWorkers: 'block', isMobile: true, hasTouch: true, viewport: { width: 820, height: 1180 } })
+
+  test('the text layer of a PDF stays on the printed words', async ({ page }) => {
+    // WebKit only knows the property with its prefix, so what PDF.js writes does not count there
+    await page.route('**/text_layer_builder.css', async route => {
+      const css = await (await route.fetch()).text()
+      expect(css).toContain('text-size-adjust: none;')
+      await route.fulfill({ contentType: 'text/css', body: css.replace('text-size-adjust: none;', '') })
+    })
+    await skipSetup(page)
+    await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
+    const frame = await bookFrame(page, 'tical model')
+    const widthOfLine = () =>
+      frame.evaluate(() => [...document.querySelectorAll('.textLayer span')].find(s => s.textContent!.includes('tical model'))!.getBoundingClientRect().width)
+    const printed = await widthOfLine()
+    // Chrome on iOS does this in every frame when the text size of the device or of the page is not 100 %
+    await frame.evaluate(() => document.body.style.setProperty('-webkit-text-size-adjust', '150%'))
+    expect(await widthOfLine()).toBeCloseTo(printed, 1)
+    // the check itself: a layer that allows it does grow
+    await frame.evaluate(() => document.querySelector<HTMLElement>('.textLayer')!.style.setProperty('-webkit-text-size-adjust', 'inherit'))
+    expect(await widthOfLine()).toBeGreaterThan(printed * 1.2)
+  })
+})
+
 test('without an own DeepL key the popups offer to enter one; with a key DeepL works', async ({ page }) => {
   const sent: (string | undefined)[] = []
   await page.route('**/api/translate', async route => {

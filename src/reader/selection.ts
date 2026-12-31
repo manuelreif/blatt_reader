@@ -349,6 +349,10 @@ export function prepareDocument(doc: Document) {
     // iPad, iPhone: no preview or menu when a link or picture is held. Not `user-select: none` for the text:
     // Safari then draws no ::highlight() at all (webkit.org/b/278455), so no marks
     'html:not([data-vr-mode="read"]) { -webkit-touch-callout: none; }',
+    // iPad, iPhone: the invisible text of a PDF must keep its size, or words, marks and handles sit beside the
+    // printed ones. Chrome sets another text size in every frame when the one of the device is not the default;
+    // PDF.js forbids that, but without the prefix WebKit needs
+    '.textLayer { -webkit-text-size-adjust: none; }',
     // links count only in read mode; elsewhere taps reach the PDF text under a link's empty box
     'html:not([data-vr-mode="read"]) .annotationLayer, html:not([data-vr-mode="read"]) .annotationLayer * { pointer-events: none !important; }',
   ].join('\n')
