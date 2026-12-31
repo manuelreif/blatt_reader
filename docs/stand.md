@@ -10,8 +10,8 @@ erledigte Punkte nach oben in den Stand übernehmen.
 - PDFs öffnen auch vor iPadOS 26.2 (fehlendes JavaScript ergänzt).
 - Beim Testen gefunden: Bücher ließen sich nach zwei Neuladen nicht mehr öffnen, weil WebKit die Datei verlor.
   Lesestand liegt jetzt getrennt von der Datei; ein schon kaputtes Buch repariert erneutes Öffnen der Datei.
-- Google-Anmeldung wechselt dort die ganze Seite statt eines Popups. **Vorher nötig:** Weiterleitungs-URIs in beiden
-  Google-Clients (`docs/veroeffentlichen.md` 3.6, `docs/google-drive-einrichten.md` 4.4).
+- Google-Anmeldung wechselt dort die ganze Seite statt eines Popups. Die Weiterleitungs-URIs sind in
+  beiden Google-Clients eingetragen (31.12.2026; `docs/veroeffentlichen.md` 3.6, `docs/google-drive-einrichten.md` 4.4).
 - Hinweis auf den Home-Bildschirm in der Bibliothek, Anleitung in Assistent und Einstellungen.
 
 Geprüft: Unit; E2E Dev und Preview beider Ausgaben; `npm run e2e:ipad` Dev und Preview in WebKit 18.5 und 26.0 (PDF,
