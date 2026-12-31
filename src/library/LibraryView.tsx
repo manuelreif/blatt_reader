@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Emblem, Glyph } from '../brand/Logo'
 import { InstallButton } from '../pwa/InstallButton'
-import { deleteBook, quizBooks, type QuizBook } from '../db/repo'
+import { allBooks, deleteBook, quizBooks, type QuizBook } from '../db/repo'
 import { db, type Book } from '../db/schema'
 import { booksFolders, DriveBar } from '../drive/DriveBar'
 import { useDriveState } from '../drive/driveSync'
@@ -58,7 +58,7 @@ function GroupFilter({ total, groups, active }: { total: number; groups: Library
 }
 
 export function LibraryView() {
-  const books = useLiveQuery(() => db.books.orderBy('addedAt').reverse().toArray(), [])
+  const books = useLiveQuery(allBooks, [])
   const quiz = useLiveQuery(async () => new Map((await quizBooks()).map(q => [q.bookId, q])), [])
   const drive = useDriveState()
   const bySource = useLiveQuery(booksBySource, [])

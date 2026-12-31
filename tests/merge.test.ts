@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { deleteTerm, recordReview, saveLookup, setTermStatus } from '../src/db/repo'
-import { db, type Book } from '../src/db/schema'
+import { deleteTerm, getBook, recordReview, saveLookup, setTermStatus } from '../src/db/repo'
+import { db, type Book, type ReadingState } from '../src/db/schema'
 import { Rating } from '../src/quiz/scheduler'
 import { addHighlight, bookHighlights, deleteHighlight } from '../src/reader/highlights'
 import { backupJson, mergeBackup, parseBackup, restoreBackup } from '../src/vocab/export'
@@ -127,7 +127,8 @@ describe('mergeBackup', () => {
   })
 
   it('moves the reading position forward to the newer one, only for books on this device', async () => {
-    const b: Book = {
+    // a row from before schema version 4: the position is still in the book itself
+    const b: Book & ReadingState = {
       id: 'b1',
       title: 'Testbuch',
       author: '',
@@ -143,11 +144,12 @@ describe('mergeBackup', () => {
     const progress = (lastLocation: string, at: number, id = 'b1') => ({ id, lastLocation, progress: 0.5, progressAt: at })
 
     await mergeBackup({ app: 'vokabel-reader', terms: [], bookProgress: [progress('epubcfi(/6/8)', T0), progress('x', T0, 'other')] })
-    expect((await db.books.get('b1'))?.lastLocation).toBe('epubcfi(/6/2)')
-    expect(await db.books.get('other')).toBeUndefined()
+    expect((await getBook('b1'))?.lastLocation).toBe('epubcfi(/6/2)')
+    expect(await getBook('other')).toBeUndefined()
+    expect(await db.readingStates.count()).toBe(0)
 
     await mergeBackup({ app: 'vokabel-reader', terms: [], bookProgress: [progress('epubcfi(/6/8)', T0 + 2 * DAY)] })
-    expect(await db.books.get('b1')).toMatchObject({ lastLocation: 'epubcfi(/6/8)', progress: 0.5, progressAt: T0 + 2 * DAY })
+    expect(await getBook('b1')).toMatchObject({ lastLocation: 'epubcfi(/6/8)', progress: 0.5, progressAt: T0 + 2 * DAY })
     expect((await snapshot()).bookProgress).toEqual([progress('epubcfi(/6/8)', T0 + 2 * DAY)])
   })
 })

@@ -1,3 +1,4 @@
+import { allBooks, getBook, saveReadingState } from '../db/repo'
 import {
   db,
   STATUS_IGNORED,
@@ -88,10 +89,9 @@ export async function downloadBackup(save: typeof download = download, now = Dat
 /** `extra`: further fields for the file, e.g. the Drive sync's list of picked books (src/drive/syncVocab.ts) */
 export async function backupJson(extra: object = {}): Promise<string> {
   const bookProgress: BookProgress[] = []
-  await db.books.each(b => {
+  for (const b of await allBooks())
     if (b.lastLocation)
       bookProgress.push({ id: b.id, lastLocation: b.lastLocation, progress: b.progress, progressAt: b.progressAt ?? 0 })
-  })
   const backup: Backup = {
     app: 'vokabel-reader',
     version: 1,
@@ -152,7 +152,7 @@ const isNewerCard = (a: CardRow, b: CardRow) =>
  */
 export async function mergeBackup(data: Partial<Backup> & { terms: Term[] }, opts: { settings?: boolean } = {}): Promise<MergeStats> {
   const stats: MergeStats = { terms: data.terms.length, added: 0, updated: 0, removed: 0, highlights: 0 }
-  const tables = [db.terms, db.contexts, db.cards, db.reviewLogs, db.settings, db.tombstones, db.books, db.highlights]
+  const tables = [db.terms, db.contexts, db.cards, db.reviewLogs, db.settings, db.tombstones, db.books, db.readingStates, db.highlights]
   await db.transaction('rw', tables, async () => {
     // deletions from both sides; the later one counts
     const deletedAt = new Map((await db.tombstones.toArray()).map(t => [t.id, t.at]))
@@ -224,9 +224,9 @@ export async function mergeBackup(data: Partial<Backup> & { terms: Term[] }, opt
     }
 
     for (const p of data.bookProgress ?? []) {
-      const book = await db.books.get(p.id)
+      const book = await getBook(p.id)
       if (book && p.lastLocation && p.progressAt > (book.progressAt ?? 0))
-        await db.books.update(p.id, { lastLocation: p.lastLocation, progress: p.progress, progressAt: p.progressAt })
+        await saveReadingState(p.id, { lastLocation: p.lastLocation, progress: p.progress, progressAt: p.progressAt })
     }
 
     // marks: the later change wins (a deletion is a change, the row stays with `deleted`)

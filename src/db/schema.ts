@@ -12,6 +12,17 @@ export interface Book {
   file: Blob
   cover?: Blob
   addedAt: number
+}
+
+/**
+ * Where the user is in a book. In a table of its own, so that a row with a file (Book) is never written
+ * again after the import: WebKit (every browser on iPad and iPhone) loses the file when its row is rewritten,
+ * after a few page loads the book could not be opened any more (e2e/ipad.spec.ts). Until schema
+ * version 3 these fields were part of Book; `getBook` and `allBooks` (repo.ts) still find them there.
+ */
+export interface ReadingState {
+  /** Book.id */
+  id: string
   openedAt?: number
   /** foliate-js CFI of the last reading position */
   lastLocation?: string
@@ -190,6 +201,7 @@ export class AppDB extends Dexie {
   driveFiles!: EntityTable<DriveFileRow, 'id'>
   tombstones!: EntityTable<Tombstone, 'id'>
   highlights!: EntityTable<Highlight, 'id'>
+  readingStates!: EntityTable<ReadingState, 'id'>
 
   constructor(name = 'vokabel-reader') {
     super(name)
@@ -210,6 +222,11 @@ export class AppDB extends Dexie {
     // highlights; only a new table
     this.version(3).stores({
       highlights: 'id, bookId, updatedAt',
+    })
+    // reading positions apart from the book files (ReadingState); only a new table: the old fields stay in
+    // `books` and are copied over at the next change, an upgrade would have to rewrite the rows with the files
+    this.version(4).stores({
+      readingStates: 'id',
     })
   }
 }

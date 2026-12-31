@@ -12,11 +12,21 @@ export function formatOf(name: string): BookFormat {
   return 'other'
 }
 
-/** Stores the file and its metadata; returns the existing entry for a known file. */
+/** false: the browser lost the stored file (WebKit did when its row was rewritten, see ReadingState in schema.ts) */
+export const fileReadable = (file: Blob): Promise<boolean> =>
+  file.slice(0, 1).arrayBuffer().then(
+    () => true,
+    () => false,
+  )
+
+/**
+ * Stores the file and its metadata; returns the existing entry for a known file. Opening the file again
+ * repairs a book whose stored file got lost; title, marks and reading position stay.
+ */
 export async function importBook(file: File): Promise<Book> {
   const id = await fileId(file)
   const existing = await db.books.get(id)
-  if (existing) return existing
+  if (existing && (await fileReadable(existing.file))) return existing
   const { makeBook } = await loadFoliate()
   const parsed = await makeBook(file)
   let cover: Blob | undefined
@@ -33,7 +43,7 @@ export async function importBook(file: File): Promise<Book> {
     fileName: file.name,
     file,
     cover,
-    addedAt: Date.now(),
+    addedAt: existing?.addedAt ?? Date.now(),
   }
   parsed.destroy?.()
   await db.books.put(book)

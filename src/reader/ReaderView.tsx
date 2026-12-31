@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Emblem } from '../brand/Logo'
 import { db, STATUS_KNOWN, type Book, type Highlight, type HighlightColor } from '../db/schema'
+import { getBook, saveReadingState } from '../db/repo'
+import { fileReadable } from '../library/importBook'
 import { LookupSheet } from '../lookup/LookupSheet'
 import { PassageSheet } from '../lookup/PassageSheet'
 import type { LookupTarget } from '../lookup/lookupService'
@@ -284,10 +286,14 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
 
     ;(async () => {
       try {
-        const b = await db.books.get(bookId)
+        const b = await getBook(bookId)
         if (!b) throw new Error('Das Buch ist nicht (mehr) in der Bibliothek.')
         setBook(b)
-        void db.books.update(bookId, { openedAt: Date.now() })
+        if (!(await fileReadable(b.file)))
+          throw new Error(
+            'Der Browser hat die Datei dieses Buchs verloren. Öffne sie in der Bibliothek noch einmal mit „+ Buch öffnen“, dein Lesestand bleibt.',
+          )
+        void saveReadingState(bookId, { openedAt: Date.now() })
         const { makeBook } = await loadFoliate()
         const parsed = await makeBook(new File([b.file], b.fileName, { type: b.file.type }))
         // papers read better one page at a time than as two-page spreads
@@ -359,7 +365,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
           saveTimer = setTimeout(() => {
             const moved = detail.cfi !== savedCfi
             savedCfi = detail.cfi
-            void db.books.update(bookId, {
+            void saveReadingState(bookId, {
               lastLocation: detail.cfi,
               progress: detail.fraction ?? 0,
               ...(moved ? { progressAt: Date.now() } : {}),

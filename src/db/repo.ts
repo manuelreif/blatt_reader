@@ -3,10 +3,12 @@ import {
   db,
   STATUS_IGNORED,
   STATUS_KNOWN,
+  type Book,
   type CardRow,
   type CardType,
   type Context,
   type DictSense,
+  type ReadingState,
   type ReviewLogRow,
   type Term,
 } from './schema'
@@ -178,9 +180,42 @@ export async function deleteTerm(id: string, now = Date.now()) {
   })
 }
 
+/** A book with its reading state. */
+export type BookWithState = Book & ReadingState
+
+/** The reading state wins over the fields schema version 3 kept in the book itself (still in older rows). */
+const withState = (book: Book, state?: ReadingState): BookWithState => ({ ...book, ...state })
+
+export async function getBook(id: string): Promise<BookWithState | undefined> {
+  const [book, state] = await Promise.all([db.books.get(id), db.readingStates.get(id)])
+  return book && withState(book, state)
+}
+
+/** All books, the last added one first. */
+export async function allBooks(): Promise<BookWithState[]> {
+  const [books, states] = await Promise.all([db.books.orderBy('addedAt').reverse().toArray(), db.readingStates.toArray()])
+  const byId = new Map(states.map(s => [s.id, s]))
+  return books.map(b => withState(b, byId.get(b.id)))
+}
+
+/** Saves the reading position. Never touches the row in `books`: it holds the file (see ReadingState). */
+export async function saveReadingState(id: string, patch: Omit<ReadingState, 'id'>) {
+  await db.transaction('rw', db.books, db.readingStates, async () => {
+    let state = await db.readingStates.get(id)
+    if (!state) {
+      const book = await getBook(id)
+      if (!book) return // removed meanwhile
+      const { openedAt, lastLocation, progress, progressAt } = book
+      state = { id, openedAt, lastLocation, progress, progressAt }
+    }
+    await db.readingStates.put({ ...state, ...patch })
+  })
+}
+
 export async function deleteBook(id: string) {
-  await db.transaction('rw', db.books, db.driveFiles, async () => {
+  await db.transaction('rw', db.books, db.readingStates, db.driveFiles, async () => {
     await db.books.delete(id)
+    await db.readingStates.delete(id)
     // a book from Google Drive must not come back with the next sync
     await db.driveFiles.where('bookId').equals(id).modify({ state: 'dismissed', updatedAt: Date.now() })
   })
