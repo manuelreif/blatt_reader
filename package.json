@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:ipad": "node scripts/e2e-ipad.mjs",
     "build:dict": "node scripts/build-dictionary.mjs",
     "typecheck": "tsc --noEmit -p .",
     "screenshots": "playwright test -c scripts/screenshots",

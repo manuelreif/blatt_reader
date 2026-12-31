@@ -1,26 +1,27 @@
-// Shared by app.spec.ts (private edition) and public.spec.ts (public edition).
+// Shared by app.spec.ts (private edition), public.spec.ts (public edition) and ipad.spec.ts (WebKit).
 import { expect, type Frame, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
 export const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/generated/${name}`, import.meta.url))
 
 export async function bookFrame(page: Page, needle: string): Promise<Frame> {
+  let found: Frame | undefined
   await expect
     .poll(async () => {
       for (const f of page.frames())
-        if (f.url().startsWith('blob:') && (await f.evaluate(n => document.body?.textContent?.includes(n) ?? false, needle).catch(() => false)))
-          return f.url()
-      return ''
+        if (f.url().startsWith('blob:') && (await f.evaluate(n => document.body?.textContent?.includes(n) ?? false, needle).catch(() => false))) {
+          found = f
+          return true
+        }
+      return false
     })
-    .not.toBe('')
-  for (const f of page.frames())
-    if (f.url().startsWith('blob:') && (await f.evaluate(n => document.body?.textContent?.includes(n) ?? false, needle))) return f
-  throw new Error('frame not found')
+    .toBe(true)
+  return found!
 }
 
 /** The middle of `word` (n-th occurrence) inside the book frame, in page coordinates. */
 export async function wordPoint(frame: Frame, word: string, occurrence = 0, charOffset?: number) {
-  const point = await frame.evaluate(
+  const find = () => frame.evaluate(
     ({ word, occurrence, charOffset }) => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
       let seen = 0
@@ -42,6 +43,9 @@ export async function wordPoint(frame: Frame, word: string, occurrence = 0, char
     },
     { word, occurrence, charOffset },
   )
+  // a PDF page is emptied and drawn again after loading and zooming (src/reader/pdfLayers.ts)
+  let point = await find()
+  await expect.poll(async () => (point ??= await find()), { message: `word ${word} not found` }).not.toBeNull()
   if (!point) throw new Error(`word ${word} not found`)
   const box = (await (await frame.frameElement()).boundingBox())!
   return { x: box.x + point.x, y: box.y + point.y }
@@ -52,3 +56,35 @@ export async function clickWord(page: Page, frame: Frame, word: string, occurren
   const { x, y } = await wordPoint(frame, word, occurrence, charOffset)
   await page.mouse.click(x, y)
 }
+
+/** How many ranges the CSS highlight `name` has in the book frame (0 if none). */
+export const highlightSize = (frame: Frame, name: string) =>
+  frame.evaluate(n => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get(n)?.size ?? 0, name)
+
+/** A fresh device starts in the setup assistant; most tests skip it. */
+export async function skipSetup(page: Page) {
+  await page.goto('/')
+  await page.getByTestId('setup-skip').click()
+  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+}
+
+export const noSideScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+
+/** Stands in for Google's api.js; `window.__pick` is what the picker answers, `window.__picker` how it was opened. */
+export const GAPI_STUB = `window.gapi = { load: (name, cfg) => {
+  const rec = window.__picker = { features: [] }
+  class DocsView { setMimeTypes(t) { rec.mimeTypes = t; return this } setIncludeFolders() { return this } setSelectFolderEnabled() { return this } setMode(m) { rec.mode = m; return this } }
+  class PickerBuilder {
+    addView() { return this } enableFeature(f) { rec.features.push(f); return this }
+    setOAuthToken(t) { rec.token = t; return this } setDeveloperKey(k) { rec.key = k; return this } setAppId(id) { rec.appId = id; return this }
+    setLocale() { return this } setTitle() { return this } setOrigin() { return this } setCallback(cb) { this.cb = cb; return this }
+    build() { const cb = this.cb; return { setVisible: () => { setTimeout(() => cb({ action: 'loaded' }), 10); setTimeout(() => cb(window.__pick || { action: 'cancel' }), 50) } } }
+  }
+  window.google = Object.assign(window.google || {}, { picker: {
+    DocsView, PickerBuilder, ViewId: { DOCS: 'all' }, DocsViewMode: { LIST: 'list' }, Feature: { MULTISELECT_ENABLED: 'multiselectEnabled' },
+    Action: { PICKED: 'picked', CANCEL: 'cancel' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' },
+    Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType', SIZE_BYTES: 'sizeBytes' },
+  } })
+  setTimeout(cfg.callback, 10)
+} }`

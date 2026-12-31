@@ -5,8 +5,11 @@ import { defineConfig, devices } from '@playwright/test'
 // e2e/app.spec.ts against the private one, on its own ports so a running private dev server is never reused.
 // E2E_EDITION=website builds the website (website/, Quarto) with test addresses and runs e2e/website.spec.ts
 // against it, served with its _headers like Cloudflare Pages (e2e/serve-website.mjs, port 4181).
+// E2E_IPAD=1 runs e2e/ipad.spec.ts in WebKit as an iPad, against the public edition. Set by
+// `npm run e2e:ipad` (scripts/e2e-ipad.mjs), which brings the WebKit versions iPads really have.
 const preview = !!process.env.E2E_PREVIEW
-export const E2E_PUBLIC = process.env.E2E_EDITION === 'public'
+const E2E_IPAD = !!process.env.E2E_IPAD
+export const E2E_PUBLIC = E2E_IPAD || process.env.E2E_EDITION === 'public'
 const E2E_WEBSITE = process.env.E2E_EDITION === 'website'
 const port = E2E_WEBSITE ? 4181 : (preview ? 4179 : 5179) + (E2E_PUBLIC ? 1 : 0)
 /** the private production build runs behind the password gate (server/auth.ts) */
@@ -46,17 +49,36 @@ const webServer = E2E_WEBSITE
       env: serverEnv(),
     }
 
+const chromium = {
+  name: 'chromium',
+  use: {
+    ...devices['Desktop Chrome'],
+    viewport: { width: 1280, height: 800 },
+    // (WebKit does not know these permissions and refuses to start with them)
+    permissions: ['clipboard-read', 'clipboard-write'],
+  },
+}
+const ipad = {
+  name: 'ipad',
+  use: {
+    ...devices['iPad Pro 11'],
+    viewport: { width: 820, height: 1180 },
+    // Safari on the iPad calls itself a Mac; only the touch screen tells them apart
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15',
+  },
+}
+
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: E2E_WEBSITE ? 'website.spec.ts' : E2E_PUBLIC ? 'public.spec.ts' : 'app.spec.ts',
+  testMatch: E2E_WEBSITE ? 'website.spec.ts' : E2E_IPAD ? 'ipad.spec.ts' : E2E_PUBLIC ? 'public.spec.ts' : 'app.spec.ts',
   globalSetup: E2E_WEBSITE ? undefined : './e2e/make-fixtures.mjs',
   timeout: 60_000,
+  // every iPad test has its own browser profile, so they can run side by side
+  fullyParallel: E2E_IPAD,
   use: {
     baseURL: `http://localhost:${port}`,
-    permissions: ['clipboard-read', 'clipboard-write'],
-    viewport: { width: 1280, height: 800 },
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } }],
+  projects: [E2E_IPAD ? ipad : chromium],
   webServer,
 })

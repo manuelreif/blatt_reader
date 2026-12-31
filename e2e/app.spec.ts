@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture, wordPoint } from './helpers'
+import { bookFrame, clickWord, fixture, highlightSize, wordPoint } from './helpers'
 
 const TRANSLATIONS: Record<string, string> = { estimator: 'Schätzer', statistical: 'statistisch', bank: 'Ufer' }
 
@@ -392,10 +392,6 @@ test('EPUB: selecting sentences translates them on request and keeps the transla
   await page.goto('/#/vocab')
   await expect(page.getByText('Noch keine Vokabeln')).toBeVisible()
 })
-
-/** How many ranges the CSS highlight `name` has in the book frame (0 if none). */
-const highlightSize = (frame: Frame, name: string) =>
-  frame.evaluate(n => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get(n)?.size ?? 0, name)
 
 /** The text of every range of the CSS highlight `name` in the book frame, in drawing order. */
 const highlightTexts = (frame: Frame, name: string) =>

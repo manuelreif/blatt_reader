@@ -1,0 +1,135 @@
+// The public edition in WebKit, set up as an iPad: `npm run e2e:ipad` (scripts/e2e-ipad.mjs runs it in the
+// WebKit versions of older iPads). What only Chromium can do (real touch drags, clipboard) stays in
+// app.spec.ts; here the finger's press-and-drag is sent as TouchEvents to the book document.
+import { expect, test as base, type Frame, type Page } from '@playwright/test'
+import { makeEpub } from './epub.mjs'
+import { bookFrame, fixture, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
+
+// WebKit stores no files in IndexedDB in a private window, which is what Playwright's usual contexts are:
+// every test gets a profile of its own on disk instead.
+const test = base.extend({
+  context: async ({ playwright, baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers }, use, info) => {
+    const context = await playwright.webkit.launchPersistentContext(info.outputPath('profile'), {
+      baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers,
+    })
+    await use(context)
+    await context.close()
+  },
+  page: async ({ context }, use) => use(context.pages()[0] ?? (await context.newPage())),
+})
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', e => console.log(`pageerror: ${e.message}`))
+  await skipSetup(page)
+})
+
+async function openBook(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }) {
+  await page.getByTestId('book-input').setInputFiles(typeof file === 'string' ? fixture(file) : file)
+  // the app's message, if the book did not open, instead of a mere timeout
+  const error = page.locator('.library .error')
+  const outcome = async () => ((await error.count()) ? await error.textContent() : page.url().includes('#/read/') ? 'open' : '')
+  await expect.poll(outcome, { timeout: 20_000 }).not.toBe('')
+  expect(await outcome()).toBe('open')
+}
+
+async function tapWord(page: Page, frame: Frame, word: string, occurrence = 0, charOffset?: number) {
+  const { x, y } = await wordPoint(frame, word, occurrence, charOffset)
+  await page.touchscreen.tap(x, y)
+}
+
+test('PDF: opens from a file, a tap looks a word up, a mark comes back after a reload', async ({ page }) => {
+  await openBook(page, 'sample.pdf')
+  let frame = await bookFrame(page, 'tical model')
+  const sheet = page.getByTestId('lookup-sheet')
+  await tapWord(page, frame, 'tical model', 0, 2)
+  await expect(sheet).toContainText('We fit a statistical model to the survey data.')
+  await page.screenshot({ path: test.info().outputPath('pdf-lookup.png') })
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+
+  await page.getByTestId('mode-switch').tap()
+  await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
+  await tapWord(page, frame, 'survey')
+  await expect(page.getByTestId('mark-sheet')).toContainText('survey')
+  await expect.poll(() => highlightSize(frame, 'vr-hl-yellow')).toBe(1)
+  await page.reload()
+  frame = await bookFrame(page, 'tical model')
+  await expect.poll(() => highlightSize(frame, 'vr-hl-yellow')).toBe(1)
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: test.info().outputPath('pdf-mark.png') })
+
+  // the library shows the cover drawn from the first page
+  await page.goto('/#/')
+  await expect(page.locator('.book img.cover')).toBeVisible()
+})
+
+test('books survive being opened again and again, with page turns and reloads', async ({ page }) => {
+  // WebKit loses the file of a row in IndexedDB that is written again; it took two reloads to show
+  await openBook(page, 'sample.pdf')
+  await bookFrame(page, 'tical model')
+  await page.goto('/#/')
+  await openBook(page, 'sample.epub')
+  for (let i = 0; i < 4; i++) {
+    await page.reload()
+    await bookFrame(page, 'unbiased estimator')
+    await page.waitForTimeout(700) // (the reading position is saved 600 ms after a move)
+  }
+  await page.goto('/#/')
+  await page.locator('.book', { hasText: 'A Statistical Paper' }).locator('.book-open').tap()
+  await bookFrame(page, 'tical model')
+  await page.reload()
+  await bookFrame(page, 'tical model')
+})
+
+test('EPUB: a tapped word is found in the dictionary, saved and asked in the quiz', async ({ page }) => {
+  await openBook(page, 'sample.epub')
+  const frame = await bookFrame(page, 'unbiased estimator')
+  await tapWord(page, frame, 'estimator', 1)
+  const sheet = page.getByTestId('lookup-sheet')
+  await expect(sheet).toContainText('The unbiased estimator was surprisingly reliable.')
+  await expect(sheet).toContainText('Schätzfunktion')
+  await page.screenshot({ path: test.info().outputPath('epub-lookup.png') })
+  await page.getByTestId('save-term').tap()
+  await expect(page.getByTestId('saved-state')).toHaveText('✓ Gespeichert')
+
+  await page.goto('/#/quiz')
+  await page.getByTestId('reveal').tap()
+  await expect(page.getByTestId('card-back')).toContainText('Kalkulationsingenieur') // Ding's first sense
+})
+
+test('EPUB: read mode turns pages with taps on the sides', async ({ page }) => {
+  const paragraphs = Array.from({ length: 80 }, (_, i) => `<p>Paragraph ${i} tells how the river found its way to the sea, slowly and without any hurry at all.</p>`)
+  const chapter = `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en"><head><title>Long</title></head><body>${paragraphs.join('')}</body></html>`
+  await openBook(page, { name: 'long.epub', mimeType: 'application/epub+zip', buffer: makeEpub('A Long Book', chapter) })
+  await bookFrame(page, 'Paragraph 0 tells')
+  await page.keyboard.press('l')
+  await expect(page.getByTestId('mode-switch')).toContainText('Lesen')
+  const position = page.getByLabel('Position im Buch')
+  const before = Number(await position.inputValue())
+  const host = (await page.getByTestId('reader-host').boundingBox())!
+  await page.touchscreen.tap(host.x + host.width * 0.9, host.y + host.height / 2)
+  await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThan(before)
+  const second = Number(await position.inputValue())
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: test.info().outputPath('epub-page-2.png') })
+  await page.touchscreen.tap(host.x + host.width * 0.1, host.y + host.height / 2)
+  await expect.poll(async () => Number(await position.inputValue())).toBeLessThan(second)
+})
+
+test('every view fits upright and sideways', async ({ page }) => {
+  await openBook(page, 'sample.pdf')
+  await bookFrame(page, 'tical model')
+  const book = page.url().replace(/^[^#]*/, '/')
+  for (const [name, size] of [
+    ['hoch', { width: 820, height: 1180 }],
+    ['quer', { width: 1180, height: 820 }],
+  ] as const) {
+    await page.setViewportSize(size)
+    for (const path of ['/#/', book, '/#/vocab', '/#/quiz', '/#/enrich', '/#/settings', '/#/setup']) {
+      await page.goto(path)
+      await page.waitForTimeout(300)
+      expect(await noSideScroll(page), `${path} ${name}`).toBe(true)
+      await page.screenshot({ path: test.info().outputPath(`${name}-${path === book ? 'read' : path.slice(3) || 'library'}.png`) })
+    }
+  }
+})
