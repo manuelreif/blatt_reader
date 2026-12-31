@@ -45,6 +45,8 @@ export interface AppSettings {
   lastBackupAt: number
   /** the library's backup reminder stays away until then ("Später") */
   backupSnoozedUntil: number
+  /** iPad, iPhone: the library's hint to put the app on the home screen was closed (src/library/HomeScreenHint.tsx) */
+  homeScreenHintOff: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -67,6 +69,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   onboardingStep: 0,
   lastBackupAt: 0,
   backupSnoozedUntil: 0,
+  homeScreenHintOff: false,
 }
 
 /**
@@ -75,7 +78,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
  * reading on the tablet, translating on the desktop is fine; own DeepL and Gemini keys: secrets,
  * never written to a backup file or Google Drive; library filter and quiz style: what this device shows;
  * setup assistant: keys and installation are per device, so every device is set up on its own;
- * backup reminder: a backup made on one device says nothing about another's data).
+ * backup reminder: a backup made on one device says nothing about another's data; hint to the home screen).
  */
 export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
   'enrichBatch',
@@ -89,6 +92,7 @@ export const LOCAL_SETTING_KEYS: ReadonlySet<string> = new Set([
   'onboardingStep',
   'lastBackupAt',
   'backupSnoozedUntil',
+  'homeScreenHintOff',
 ])
 
 export async function getSettings(): Promise<AppSettings> {

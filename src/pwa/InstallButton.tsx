@@ -1,4 +1,5 @@
 import { features } from '../edition'
+import { isAppleTouch } from '../util/platform'
 import { promptInstall, useInstallPrompt } from './install'
 
 /** Button that appears only while the browser offers installation. */
@@ -12,16 +13,28 @@ export function InstallButton({ className }: { className?: string }) {
   )
 }
 
+/** The way for iPad and iPhone; on those devices it comes first. */
+const AppleSteps = () => (
+  <li>
+    <b>iPad, iPhone</b> (Safari oder Chrome, noch nicht am Gerät getestet): Teilen-Symbol, manchmal unter „⋯“ → „Zum
+    Home-Bildschirm“ → „Hinzufügen“. Das legt nur ein Symbol an, mit dem App Store hat es nichts zu tun. Auf Geräten von
+    Schule oder Firma kann es gesperrt sein. Die App beginnt dort mit leerem Speicher: am besten hinzufügen, bevor du
+    Keys einträgst und Bücher lädst.
+  </li>
+)
+
 /**
  * Where the browsers keep "install" when they do not offer it to the app (no `beforeinstallprompt`:
  * Chrome before its engagement check, Samsung Internet, Firefox, Safari, in-app views of other apps).
  * Menu names as of 12/2026; they vary between versions, the device checklist in docs/stand.md checks them.
  */
 export function InstallHelp({ open = false }: { open?: boolean }) {
+  const apple = isAppleTouch()
   return (
     <details className="key-guide" open={open} data-testid="install-hint">
       <summary>So installierst du die App über das Browsermenü</summary>
       <ul>
+        {apple && <AppleSteps />}
         <li>
           <b>Chrome (Android):</b> Menü ⋮ → „App installieren“, oder „Zum Startbildschirm hinzufügen“ → „Installieren“.
         </li>
@@ -39,9 +52,7 @@ export function InstallHelp({ open = false }: { open?: boolean }) {
         <li>
           <b>Aus einer anderen App geöffnet</b> (QR-Scanner, Messenger): erst „Im Browser öffnen“ wählen, dann wie oben.
         </li>
-        <li>
-          <b>iPhone, iPad</b> (nicht getestet): in Safari Teilen → „Zum Home-Bildschirm“.
-        </li>
+        {!apple && <AppleSteps />}
       </ul>
       {features.passwordGate && <p className="muted">Der Browser bietet das erst nach dem Anmelden und einmal Neuladen an.</p>}
     </details>

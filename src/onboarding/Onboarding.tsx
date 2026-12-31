@@ -14,6 +14,7 @@ import type { ReactNode } from 'react'
 import { Emblem, Lockup } from '../brand/Logo'
 import { LegalLinks } from '../legal/LegalLinks'
 import { InstallButton, InstallHelp } from '../pwa/InstallButton'
+import { isAppleTouch } from '../util/platform'
 import { useInstallPrompt } from '../pwa/install'
 import { navigate } from '../router'
 import { getSettings, setSetting, useSettings } from '../settings/settings'
@@ -174,7 +175,11 @@ export function Onboarding() {
                 </p>
               )}
               <InstallHelp open={!install.canInstall} />
-              <p className="muted">Was du schon eingetragen hast, ist danach auch in der App da.</p>
+              <p className="muted">
+                {isAppleTouch()
+                  ? 'Am iPad und iPhone beginnt die App am Home-Bildschirm mit eigenem, leerem Speicher: Starte sie danach von dort und trag deine Keys dort ein.'
+                  : 'Was du schon eingetragen hast, ist danach auch in der App da.'}
+              </p>
             </>
           )}
           <StepNav step={step} next={install.installed ? 'Weiter' : 'Später'} />

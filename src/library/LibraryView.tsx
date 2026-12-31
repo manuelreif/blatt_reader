@@ -13,6 +13,7 @@ import { features } from '../edition'
 import { href, navigate } from '../router'
 import { setSetting, useSettings } from '../settings/settings'
 import { BackupReminder } from './BackupReminder'
+import { HomeScreenHint } from './HomeScreenHint'
 import { libraryGroups, type LibraryGroup } from './groups'
 import { importBook } from './importBook'
 
@@ -163,6 +164,7 @@ export function LibraryView() {
         />
       </header>
       <DriveBar />
+      <HomeScreenHint />
       <BackupReminder />
       {showFilter && books && <GroupFilter total={books.length} groups={groups} active={activeGroup?.key ?? ''} />}
       {error && <p className="error">{error}</p>}

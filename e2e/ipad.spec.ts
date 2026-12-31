@@ -169,7 +169,8 @@ test.describe('Google Drive (Google replaced by stubs)', () => {
     const button = page.getByTestId('drive-pick')
     test.skip(!!process.env.E2E_PREVIEW && (await button.count()) === 0, 'built without VITE_PUBLIC_GOOGLE_*')
     await button.tap()
-    await expect(page).toHaveURL(/#\/read\//)
+    // two page loads, and the dev server hands out every module on its own
+    await expect(page).toHaveURL(/#\/read\//, { timeout: 20_000 })
     await bookFrame(page, 'tical model')
     expect(logins).toHaveLength(1)
     expect(logins[0].searchParams.get('scope')).toBe(granted.scope)
@@ -191,7 +192,7 @@ test.describe('Google Drive (Google replaced by stubs)', () => {
     const button = page.getByTestId('drive-pick')
     test.skip(!!process.env.E2E_PREVIEW && (await button.count()) === 0, 'built without VITE_PUBLIC_GOOGLE_*')
     await button.tap()
-    await expect(page.locator('.library .error')).toHaveText('Google-Anmeldung abgebrochen')
+    await expect(page.locator('.library .error')).toHaveText('Google-Anmeldung abgebrochen', { timeout: 20_000 })
     await expect(button).toBeEnabled()
 
     await page.unrouteAll()
@@ -202,4 +203,18 @@ test.describe('Google Drive (Google replaced by stubs)', () => {
     await expect(button).toBeEnabled()
     await expect(button).toHaveText('Aus Google Drive')
   })
+})
+
+test('in a browser tab the library points to the home screen, until closed; the setup knows the way too', async ({ page }) => {
+  const hint = page.getByTestId('home-screen-hint')
+  await expect(hint).toContainText('Zum Home-Bildschirm')
+  await page.screenshot({ path: test.info().outputPath('hint.png') })
+  await hint.getByRole('button', { name: 'Verstanden' }).tap()
+  await expect(hint).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+  await page.waitForTimeout(300)
+  await expect(hint).toHaveCount(0)
+  await page.goto('/#/settings')
+  await expect(page.getByTestId('install-hint').locator('li').first()).toContainText('iPad, iPhone')
 })
