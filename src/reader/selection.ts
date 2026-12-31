@@ -346,6 +346,9 @@ export function prepareDocument(doc: Document) {
     ...VOCAB_CSS,
     // after the marks, so the word being looked up stands out on top of them
     `::highlight(${LOOKUP}) { background-color: rgba(255, 160, 0, 0.55); }`,
+    // iPad, iPhone: no preview or menu when a link or picture is held. Not `user-select: none` for the text:
+    // Safari then draws no ::highlight() at all (webkit.org/b/278455), so no marks
+    'html:not([data-vr-mode="read"]) { -webkit-touch-callout: none; }',
     // links count only in read mode; elsewhere taps reach the PDF text under a link's empty box
     'html:not([data-vr-mode="read"]) .annotationLayer, html:not([data-vr-mode="read"]) .annotationLayer * { pointer-events: none !important; }',
   ].join('\n')
@@ -704,6 +707,12 @@ export function attachReaderHandlers(doc: Document, h: ReaderHandlers) {
   // a native selection that ends without a usable pointerup (keyboard, or a finger in read mode)
   doc.addEventListener('selectionchange', () => {
     clearTimeout(selTimer)
+    // a browser that selects on a long press without asking (`selectstart`): the own selection wins
+    if (ownSelection() && (touchSel || pressUsed)) {
+      const native = doc.getSelection()
+      if (native && !native.isCollapsed) native.removeAllRanges()
+      return
+    }
     selTimer = setTimeout(() => {
       if (down) return
       const mode = h.mode()

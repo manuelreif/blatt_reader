@@ -100,6 +100,76 @@ test('EPUB: a tapped word is found in the dictionary, saved and asked in the qui
   await expect(page.getByTestId('card-back')).toContainText('Kalkulationsingenieur') // Ding's first sense
 })
 
+/**
+ * A finger pressed on one word and dragged to another, sent to the book document as events (Playwright
+ * has no touch drags in WebKit). On the way the browser selects something by itself, as iPadOS might.
+ */
+const pressAndDrag = (frame: Frame, from: string, to: string) =>
+  frame.evaluate(
+    async ([a, b]) => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      const find = (word: string) => {
+        walker.currentNode = document.body
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const at = (n as Text).data.indexOf(word)
+          if (at < 0) continue
+          const range = document.createRange()
+          range.setStart(n, at)
+          range.setEnd(n, at + word.length)
+          const r = range.getBoundingClientRect()
+          return { node: n, x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        }
+        throw new Error(`„${word}“ not found`)
+      }
+      const [start, end] = [find(a), find(b)]
+      const target = start.node.parentElement!
+      const pause = (ms: number) => new Promise(r => setTimeout(r, ms))
+      const send = (type: string, p: { x: number; y: number }) => {
+        const touch = { identifier: 1, target, clientX: p.x, clientY: p.y }
+        const e = new Event(type, { bubbles: true, cancelable: true })
+        Object.defineProperties(e, { touches: { value: type === 'touchend' ? [] : [touch] }, changedTouches: { value: [touch] } })
+        target.dispatchEvent(e)
+        return e.defaultPrevented
+      }
+      const pointer = (type: string, p: { x: number; y: number }) =>
+        target.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', bubbles: true, button: 0, clientX: p.x, clientY: p.y }))
+      pointer('pointerdown', start)
+      send('touchstart', start)
+      await pause(600)
+      const select = new Event('selectstart', { bubbles: true, cancelable: true })
+      start.node.dispatchEvent(select)
+      getSelection()!.selectAllChildren(target)
+      const held: boolean[] = []
+      for (let i = 1; i <= 5; i++) {
+        held.push(send('touchmove', { x: start.x + ((end.x - start.x) * i) / 5, y: start.y + ((end.y - start.y) * i) / 5 }))
+        await pause(30)
+      }
+      const native = String(getSelection())
+      send('touchend', end)
+      pointer('pointerup', end)
+      return { selectRefused: select.defaultPrevented, pageHeld: held.every(Boolean), native }
+    },
+    [from, to] as const,
+  )
+
+for (const [kind, file, from, to, passage] of [
+  ['EPUB', 'sample.epub', 'looked', 'dictionary', 'looked the word up in a dictionary'],
+  ['PDF', 'sample.pdf', 'fit', 'survey', 'fit a statistical model to the survey'],
+] as const)
+  test(`${kind}: press and drag selects whole words, the browser's own selection goes away`, async ({ page }) => {
+    await openBook(page, file)
+    const frame = await bookFrame(page, passage.slice(-6))
+    await page.getByTestId('mode-switch').tap()
+    await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
+    await page.waitForTimeout(700)
+    expect(await pressAndDrag(frame, from, to)).toEqual({ selectRefused: true, pageHeld: true, native: '' })
+    const sheet = page.getByTestId('mark-sheet')
+    await expect(sheet).toContainText(passage)
+    await page.screenshot({ path: test.info().outputPath('selection.png') })
+    await sheet.getByRole('button', { name: 'Grün' }).tap()
+    await expect.poll(() => highlightSize(frame, 'vr-hl-green')).toBe(1)
+  })
+
 test('EPUB: read mode turns pages with taps on the sides', async ({ page }) => {
   const paragraphs = Array.from({ length: 80 }, (_, i) => `<p>Paragraph ${i} tells how the river found its way to the sea, slowly and without any hurry at all.</p>`)
   const chapter = `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en"><head><title>Long</title></head><body>${paragraphs.join('')}</body></html>`
@@ -130,6 +200,7 @@ test('every view fits upright and sideways', async ({ page }) => {
     await page.setViewportSize(size)
     for (const path of ['/#/', book, '/#/vocab', '/#/quiz', '/#/enrich', '/#/settings', '/#/setup']) {
       await page.goto(path)
+      if (path === book) await bookFrame(page, 'tical model')
       await page.waitForTimeout(300)
       expect(await noSideScroll(page), `${path} ${name}`).toBe(true)
       await page.screenshot({ path: test.info().outputPath(`${name}-${path === book ? 'read' : path.slice(3) || 'library'}.png`) })
