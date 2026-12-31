@@ -3,7 +3,20 @@
 Was fertig ist, was echt (nicht nur simuliert) geprüft wurde, was offen ist. Gefundene Fehler hier ergänzen,
 erledigte Punkte nach oben in den Stand übernehmen.
 
-## Stand (14.12.2026)
+## Stand (31.12.2026)
+
+**Neu (Branch `ipad`, noch nicht deployt):** iPad und iPhone. Anlass: Am iPad (Chrome) ließ sich kein PDF öffnen
+(`getOrInsertComputed is not a function`), und die Google-Anmeldung hing.
+- PDFs öffnen auch vor iPadOS 26.2 (fehlendes JavaScript ergänzt).
+- Beim Testen gefunden: Bücher ließen sich nach zwei Neuladen nicht mehr öffnen, weil WebKit die Datei verlor.
+  Lesestand liegt jetzt getrennt von der Datei; ein schon kaputtes Buch repariert erneutes Öffnen der Datei.
+- Google-Anmeldung wechselt dort die ganze Seite statt eines Popups. **Vorher nötig:** Weiterleitungs-URIs in beiden
+  Google-Clients (`docs/veroeffentlichen.md` 3.6, `docs/google-drive-einrichten.md` 4.4).
+- Hinweis auf den Home-Bildschirm in der Bibliothek, Anleitung in Assistent und Einstellungen.
+
+Geprüft: Unit; E2E Dev und Preview beider Ausgaben; `npm run e2e:ipad` Dev und Preview in WebKit 18.5 und 26.0 (PDF,
+EPUB, Nachschlagen, Markieren, Blättern, viermal neu laden, Auswahl per Finger, Anmeldung mit Attrappe, alle Ansichten
+hoch und quer). **Nicht geprüft:** echtes iPadOS, echte Google-Anmeldung, Sperren durch die Schule (Checkliste unten).
 
 **Neu (deployt 15.12.2026):** Google erst bei Bedarf. Bisher lud die öffentliche Bibliothek beim
 Öffnen Googles Skripte (Google sah die IP jedes Besuchers), die Einstellungen beider Ausgaben ebenso; das widersprach
@@ -304,6 +317,19 @@ Passwort, eigene Keys pro Gerät, Drive später nur über Googles Picker). Anlei
       freigegebenen Ordner hinzufügen, seine Bücher kommen, der Filter in der Bibliothek erscheint;
       „Geteilte Ablagen“ nur mit einem Workspace-Konto prüfbar
 Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand übernehmen.
+
+**Praxistest auf dem iPad** (öffentliche Adresse, nach dem Deploy; iPadOS-Version notieren: Einstellungen → Allgemein → Info):
+- [ ] Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“: erlaubt die Schule das? Start vom Symbol ohne Browserleiste
+- [ ] Das PDF aus „Dateien“, das vorher scheiterte, öffnet sich; nach Schließen und Neustart der App noch einmal
+- [ ] Wort antippen: Popup, Wörterbuch, speichern; im Quiz erscheint es
+- [ ] Wort gedrückt halten und ziehen (EPUB und PDF): nur die orange Auswahl, kein blaues Feld, keine Lupe, kein
+      Menü „Kopieren“
+- [ ] Markieren: Farbe bleibt nach Neustart sichtbar; Zwei-Finger-Tipp wechselt den Modus; Zoomen mit zwei Fingern
+- [ ] „Aus Google Drive“: Seite wechselt zu Google und zurück, das Auswahlfenster öffnet sich, das Buch kommt.
+      Hängt es, `accounts.google.com` direkt öffnen: Geht auch das nicht, sperrt die Schule Google
+- [ ] Flugmodus: App startet vom Home-Bildschirm, Buch lesbar
+
+Danach „noch nicht getestet“ streichen: `src/pwa/InstallButton.tsx`, `website/index.qmd`.
 
 **Offen aus dem Paper-Test (24.11.2026):**
 - ~~Grundform: Adverb auf -ly wird zum Adjektiv, „jointly“ → „joint“ (Wörterbuch dann „ausfugen“);

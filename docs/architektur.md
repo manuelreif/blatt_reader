@@ -58,11 +58,45 @@ nach Änderungen hier nachtragen.
     weil sie unter jeder Adresse ausgeliefert wird). Der
     QR-Code wird im Browser auf eine Leinwand gezeichnet und mit jsQR (nur devDependency) gelesen. Nie
     wiederverwendet: Ein laufendes `quarto preview` hätte die echten Adressen.
+- **iPad und iPhone** (seit 31.12.2026): Jeder Browser dort (auch Chrome) ist WebKit in der Version des Betriebssystems.
+  Was davon abhängt:
+  - **Fehlendes JavaScript** (`public/compat/`): Das PDF.js in foliate-js ruft Funktionen auf, die WebKit teils
+    erst ab 26.2 hat (`Map.getOrInsertComputed`; „… is not a function“ beim Öffnen jedes PDFs). `polyfills.mjs`
+    ergänzt nur, was fehlt. PDF.js braucht sie in der Seite **und** im Worker: `loadFoliate()`
+    (`src/reader/foliate.ts`) lädt sie vor foliate und setzt `GlobalWorkerOptions.workerSrc` auf
+    `compat/pdf.worker.mjs` (Ergänzungen, dann der originale Worker). `foliate-js/pdf.js` wird dafür nur einmal
+    importiert (`preparePdf`): Zwei gleichzeitige `import()` eines Moduls mit Top-Level-`await` lassen in WebKit das
+    zweite zu früh durch („Cannot access uninitialized variable“). Nach einem Update von PDF.js: läuft
+    `npm run e2e:ipad` noch? Tests: `tests/polyfills.test.ts`, in Chromium „a browser as old as many iPads“ in
+    `e2e/public.spec.ts` (löscht die Funktionen in Seite und Worker).
+  - **Buchdatei und Lesestand getrennt** (Schema Version 4): Der Lesestand (`openedAt`, `lastLocation`, `progress`,
+    `progressAt`) liegt in `readingStates`, nicht mehr in `books`. Früher schrieb jedes Öffnen und Blättern die
+    Zeile mit der Datei neu; in WebKit ließ sich das Buch danach nicht mehr öffnen („The object can not be found
+    here“, nach zwei Neuladen dauerhaft). Ohne dieses Schreiben trat es nicht mehr auf. Mit nacktem IndexedDB ließ es
+    sich nicht nachstellen, der genaue Mechanismus in WebKit ist also offen. Zugriff: `getBook`, `allBooks`,
+    `saveReadingState` (`src/db/repo.ts`); alte Felder in `books` gelten weiter, bis das Buch einmal bewegt wurde.
+    Ist eine Datei verloren, sagt es der Reader, und `importBook` setzt sie beim erneuten Öffnen wieder ein
+    (`fileReadable`), der Lesestand bleibt. Test: `tests/books.test.ts`.
+  - **Google-Anmeldung ohne Popup** (`src/drive/redirectLogin.ts`): siehe Google Drive.
+  - **Home-Bildschirm:** WebKit löscht nach 7 Tagen ohne Besuch alles, was eine Website gespeichert hat, außer bei Apps
+    am Home-Bildschirm. Die haben einen eigenen, anfangs leeren Speicher. Darum weist `HomeScreenHint` in der
+    Bibliothek darauf hin (nur `isAppleTouch()` und nicht `runningStandalone()`, `src/util/platform.ts`; „Verstanden“
+    setzt `homeScreenHintOff`, pro Gerät), und `InstallHelp` nennt den Weg dort zuerst.
+  - **Auswahl per Finger:** `selectstart` wird wie auf Android verhindert. Ob iPadOS beim Gedrückthalten trotzdem
+    selbst auswählt, zeigt nur ein Gerät; für den Fall hebt der `selectionchange`-Handler die fremde Auswahl auf,
+    solange die eigene läuft. `user-select: none` ginge nicht: Safari zeichnet dann `::highlight()` nicht
+    (webkit.org/b/278455), also keine Markierungen.
+  - **Tests:** `npm run e2e:ipad` (`scripts/e2e-ipad.mjs`) startet `e2e/ipad.spec.ts` in WebKit 18.5 und 26.0, je im
+    Playwright-Container (`podman`) mit dem ältesten Playwright, das diese Version mitbringt; spätere nennen sich noch
+    26.0, können aber schon mehr. Jeder Test hat ein eigenes Profil auf der Platte, denn im privaten Fenster speichert
+    WebKit keine Dateien in IndexedDB. Es ist WebKit auf Linux, kein iPadOS: kein Home-Bildschirm, keine „Dateien“-App,
+    kein echtes Google, keine native Auswahl per Finger. Das erste Bildschirmfoto nach dem Setzen einer Markierung
+    zeigt sie im PDF manchmal nicht, am Bildschirm ist sie da (mit Videoaufnahme geprüft).
 - **Name:** sichtbar überall „Blatt-Reader“. Interne Kennungen heißen absichtlich weiter `vokabel-reader`:
   DB-Name, `app` in Sicherungen, Sync-Datei `vokabel-reader-sync.json`, `appProperties.vokabelReader`,
   verstecktes Benutzerfeld der Anmeldeseite (Passwortmanager). Nicht umbenennen, sonst passen alte Daten nicht mehr.
 - **Daten:** Dexie in `src/db/schema.ts` (DB `vokabel-reader`, Version 2: v1 + Tabellen `driveFiles`,
-  `tombstones`; Version 3: + `highlights`). Zugriff zentral über `src/db/repo.ts` (`saveLookup`, `recordReview`, `loadQuizSession` …).
+  `tombstones`; Version 3: + `highlights`; Version 4: + `readingStates`, siehe iPad und iPhone). Zugriff zentral über `src/db/repo.ts` (`saveLookup`, `recordReview`, `loadQuizSession` …).
   Schema ändern = neue `this.version(n)` mit Upgrade, nie ältere Versionen umschreiben (Nutzerdaten liegen
   schon im Browser). Jede Änderung an einem Wort setzt `updatedAt` (auch `recordReview`), davon lebt der Sync.
 - **IDs:** `Term.id` = Lemma-Schlüssel (`termKey`), `CardRow.id` = `${termId}|${type}`,
@@ -175,8 +209,8 @@ nach Änderungen hier nachtragen.
   **Warum die Installation zuletzt kommt:** Chrome feuert `beforeinstallprompt` erst nach einem Tippen und etwas Zeit
   auf der Seite. Nach den Key-Schritten ist das meist erfüllt, der Knopf erscheint dann direkt im Schritt „App“
   (`useInstallPrompt` ist reaktiv). Bietet der Browser nichts an, ist `InstallHelp` (`src/pwa/InstallButton.tsx`,
-  auch in den Einstellungen) aufgeklappt: Menüwege für Chrome, Edge, Samsung Internet, Firefox, In-App-Ansichten
-  und iPhone. Der Hinweis „erst nach dem Anmelden“ steht nur in der privaten Ausgabe (`features.passwordGate`).
+  auch in den Einstellungen) aufgeklappt: Menüwege für Chrome, Edge, Samsung Internet, Firefox, In-App-Ansichten,
+  iPad und iPhone (dort zuoberst). Der Hinweis „erst nach dem Anmelden“ steht nur in der privaten Ausgabe (`features.passwordGate`).
   **Fortschritt** (`onboardingStep`, `onboardingDone`) liegt in `LOCAL_SETTING_KEYS`: Keys und Installation gelten pro
   Gerät, und wer mittendrin installiert, landet in der App wieder im selben Schritt (gleiche Herkunft, gleiche
   IndexedDB). `clampStep` fängt kaputte oder alte Werte ab.
@@ -224,7 +258,8 @@ nach Änderungen hier nachtragen.
   vor dem ersten Render, sonst ist das Ereignis schon vorbei), unterdrückt damit Chromes eigenes Banner und spielt
   den Dialog per Knopf ab (`InstallButton`: leere Bibliothek, Einstellungen → „App“). Ein Ereignis taugt nur für einen
   Dialog; lehnt man ab, schickt Chrome später ein neues. Installiert erkennt die App an `display-mode: standalone`
-  bzw. `appinstalled`. Firefox und Safari kennen das Ereignis nicht, dort steht nur ein Hinweis auf das Browsermenü.
+  bzw. `appinstalled`. Firefox und Safari kennen das Ereignis nicht, dort steht nur ein Hinweis auf das Browsermenü;
+  auf iPad und iPhone zeigt ihn auch die Bibliothek (`HomeScreenHint`).
 - **Updates übernehmen:** `src/pwa/update.ts` (`initAutoUpdate()` in `main.tsx`) registriert den Service Worker
   über `virtual:pwa-register` statt über das von vite-plugin-pwa eingefügte `registerSW.js` (`injectRegister: false`).
   Dieses Skript registrierte nur: Der neue Worker übernahm im Hintergrund, die offene Seite lief aber mit altem Code
@@ -371,6 +406,16 @@ nach Änderungen hier nachtragen.
     blockierten Popups `TAP_AGAIN` („Bitte noch einmal tippen“). `importFromDrive` lädt das Auswahlfenster
     parallel zur Anmeldung (es braucht keine Geste). Test: `tests/google-load.test.ts`, E2E in `e2e/public.spec.ts`
     zählt die Skript-Anfragen.
+  - **Ohne Popup auf iPad und iPhone** (`redirectLogin.ts`, seit 31.12.2026): Googles Popup muss sein Ergebnis an das
+    öffnende Fenster melden, das hängt dort. `requestToken(resume)` wechselt stattdessen mit der ganzen Seite zu Google
+    (`response_type=token`), das Token kommt hinter `#` zurück. `finishLogin()` liest es in `main.tsx` **vor** dem Router
+    und setzt sofort die alte Adresse ein. Es gilt nur mit dem `state`, den das Gerät selbst erzeugt hat (einmal, 10
+    Minuten) und mit allen Berechtigungen. `resume` sagt, was danach weiterläuft: `pick` (Bibliothek öffnet das
+    Auswahlfenster), `sync` (`startSync()` in `App.tsx`), `none` (noch einmal tippen, z. B. im Ordner-Browser).
+    `preloadGis` tut dort nichts, das Anmeldeskript braucht dieser Weg nicht. Google nennt ihn veraltet, die empfohlene
+    Alternative bräuchte ein Geheimnis auf einem Server. Die App-Adresse **mit** `/` am Ende muss als
+    Weiterleitungs-URI im OAuth-Client stehen, sonst `redirect_uri_mismatch`. Tests: `tests/redirect-login.test.ts`,
+    `tests/platform.test.ts`, `e2e/ipad.spec.ts` (Attrappe statt Google).
   - **Auswahlfenster** (`picker.ts`, nur öffentlich): Knopf „Aus Google Drive“ in der Bibliothek →
     `importFromDrive`: Token (gespeichertes oder `requestToken()` direkt im Tippen) → `gapi.load('picker')` von
     `apis.google.com` (vorgeladen beim Öffnen der Bibliothek, sobald Google auf dem Gerät genutzt wurde) → `DocsView` mit `BOOK_MIME_TYPES`, Ordner zum

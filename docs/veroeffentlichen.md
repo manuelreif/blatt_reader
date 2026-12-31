@@ -294,7 +294,9 @@ Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit
      Generalschlüssel mit Warnseite und 100er-Grenze (Abschnitt 2).
 4. **Client:** **Clients → Client erstellen**, Typ **Webanwendung**. Autorisierte JavaScript-Quellen:
    `https://app.<domain>` und `http://localhost:5173` (`npm run dev -- --mode public` zum Ausprobieren; die E2E-Tests
-   brauchen keine, sie ersetzen Google durch eine Attrappe). Die Client-ID kommt in `.env.public`:
+   brauchen keine, sie ersetzen Google durch eine Attrappe). **Autorisierte Weiterleitungs-URIs** (für iPad und
+   iPhone, dort ohne Popup): `https://app.<domain>/` und `http://localhost:5173/`, hier **mit** `/` am Ende. Die
+   Client-ID kommt in `.env.public`:
    `VITE_PUBLIC_GOOGLE_CLIENT_ID=…apps.googleusercontent.com`.
 5. **Schlüssel für das Auswahlfenster:** **APIs und Dienste → Anmeldedaten → Anmeldedaten erstellen →
    API-Schlüssel**. Danach einschränken: Websites `https://app.<domain>/*` und `http://localhost:5173/*`, APIs nur
@@ -400,6 +402,7 @@ Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --bra
 | QR-Code öffnet die falsche Adresse | `PUBLIC_APP_URL` falsch | In `.env.public` korrigieren, `npm run deploy:website` |
 | `/impressum` zeigt die App statt der Seite | Alter Service Worker ohne die neuen Ausnahmen | Seite einmal neu laden; der neue Worker kennt `/impressum` |
 | Wrangler: „Project not found“ | Projekt fehlt oder Tippfehler | `npx wrangler pages project list`, Namen in `.env` prüfen |
+| Google am iPad/iPhone: „Fehler 400: redirect_uri_mismatch“ | Die App-Adresse fehlt unter den Weiterleitungs-URIs | Abschnitt 3.6, Punkt 4 (mit `/` am Ende), ein paar Minuten warten |
 | Öffentliche Seite verlangt ein Passwort | Im öffentlichen Projekt ist `APP_PASSWORD` gesetzt | Secret im Dashboard löschen, neu deployen |
 | Popup zeigt „DeepL-Key eintragen“ statt „+ DeepL“ | So gewollt: öffentlich kein Server-Key | In der App einen eigenen Key eintragen (Einstellungen → Übersetzung) |
 | `/api/translate` antwortet 403 „Nur aus der App selbst erlaubt“ | Anfrage von einer fremden Seite (Kopfzeile `Origin`) | So gewollt; aus der App selbst kommt das nicht vor |

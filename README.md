@@ -163,7 +163,8 @@ bleiben auf allen Geräten gleich:
    **Testen**, unter „Testnutzer“ die eigene Google-Adresse eintragen.
 3. **Clients → Client erstellen → Webanwendung.** Unter „Autorisierte JavaScript-Quellen“:
    `https://<projekt>.pages.dev` (bzw. die eigene Domain), `http://localhost:5173`,
-   `http://localhost:5179`, `http://localhost:4179`. Weiterleitungs-URIs braucht es keine.
+   `http://localhost:5179`, `http://localhost:4179`. Für iPad und iPhone unter „Autorisierte
+   Weiterleitungs-URIs“ `https://<projekt>.pages.dev/` (mit `/` am Ende).
 4. Die Client-ID (`….apps.googleusercontent.com`) in `.env` als `VITE_GOOGLE_CLIENT_ID=…` eintragen.
    Sie ist öffentlich und kein Secret; `npm run build` baut sie in die App ein, also danach neu bauen
    und deployen.
@@ -278,9 +279,11 @@ npm run e2e                       # End-to-End gegen den Dev-Server (Playwright,
 npm run build && E2E_PREVIEW=1 npm run e2e   # dasselbe gegen den Produktions-Build, inkl. CSP- und Passwort-Test
 E2E_EDITION=public npm run e2e    # öffentliche Ausgabe (e2e/public.spec.ts), Dev-Server auf Port 5180
 npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dasselbe gegen dist-public/ (Port 4180)
+npm run e2e:ipad                  # öffentliche Ausgabe in WebKit 18.5 und 26.0 wie auf dem iPad (braucht podman oder docker)
 ```
 
-Einmalig vorher: `npx playwright install chromium`.
+Einmalig vorher: `npx playwright install chromium`. Die iPad-Tests laden beim ersten Mal ein Container-Image
+(auf der Platte rund 2,5 GB) und ältere WebKit-Versionen nach `.cache/ipad/`.
 
 ## Sicherheit
 

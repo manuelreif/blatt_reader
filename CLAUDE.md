@@ -43,6 +43,7 @@ npm run e2e            # Playwright gegen Dev-Server (Port 5179), erzeugt Fixtur
 npm run build && E2E_PREVIEW=1 npm run e2e   # gegen Produktions-Build (Port 4179), inkl. CSP- und Passwort-Test
 E2E_EDITION=public npm run e2e               # öffentliche Ausgabe: e2e/public.spec.ts, Dev-Server Port 5180
 npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dist-public/, Port 4180
+npm run e2e:ipad       # öffentliche Ausgabe in WebKit 18.5 und 26.0 wie am iPad (podman); -- 26.0 -g PDF; E2E_PREVIEW=1 gegen dist-public/
 npm run deploy         # beide Ausgaben + Website bauen und hochladen (nur von main, alles committet); deploy:private/public/website
 npm run build:dict     # Ding laden (.cache/) → public/dict/en-de/*.json
 node scripts/make-icons.mjs                 # Logo-Bausteine + PWA-Icons aus images/*.svg neu erzeugen
@@ -52,7 +53,8 @@ E2E_EDITION=website npm run e2e   # Website frisch mit Testadressen bauen und pr
 ```
 
 Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`, bei Änderungen
-an `website/` oder `server/pages.ts` zusätzlich `E2E_EDITION=website npm run e2e`.
+an `website/` oder `server/pages.ts` zusätzlich `E2E_EDITION=website npm run e2e`, bei Änderungen an Reader, Import, Daten oder
+Drive `npm run e2e:ipad` (nicht gleichzeitig mit den anderen Suiten, sonst Zeitüberschreitungen).
 
 ## Wo was liegt
 
@@ -74,6 +76,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Quiz | `src/quiz/scheduler.ts` (ts-fsrs), `QuizView.tsx` (Weiche Karten/Kacheln), `TileQuiz.tsx` + `tiles.ts`, `QuizParts.tsx` |
 | Einstellungen | `src/settings/settings.ts` (`db.settings`) |
 | Einrichtung, Key-Hilfen | `src/onboarding/` (`Onboarding.tsx` öffentlich beim ersten Start, `KeyHelp.tsx` auch in den Einstellungen) |
+| iPad, iPhone | `public/compat/` (fehlendes JavaScript für PDF.js), `src/util/platform.ts`, `src/drive/redirectLogin.ts`, `src/library/HomeScreenHint.tsx`, `e2e/ipad.spec.ts` |
 | Logo | `images/*.svg` → `scripts/make-icons.mjs` → `src/brand/logoPaths.ts` (generiert), `src/brand/Logo.tsx` |
 | Website | `website/index.qmd` (Texte), `assets/style.css`, `assets/site.js`, `prerender.ts` (Variablen, QR-Code), `postrender.ts` (rechtliche Seiten, `_headers`) |
 
@@ -119,6 +122,10 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   importieren. foliate-js selbst nicht ändern.
 - **foliate stapelt PDF-Textlayer** (`render()` leert die Layer nie und läuft parallel): `guardPdfLayers`
   (`src/reader/pdfLayers.ts`) serialisiert und leert. Nicht entfernen.
+- **Zeilen in `books` nie neu schreiben** (`update`/`put`), außer um die Datei zu ersetzen: WebKit (iPad, iPhone) verliert
+  sonst die Buchdatei. Lesestand nur über `saveReadingState` (Tabelle `readingStates`), lesen mit `getBook`/`allBooks`.
+- **iPad = WebKit der iPadOS-Version**, auch in Chrome. Neueres JavaScript in PDF.js fehlt dort: `public/compat/polyfills.mjs`
+  ergänzen (gilt für Seite und Worker). Kein `user-select: none` im Buch, sonst zeichnet Safari keine Markierungen.
 - PDFs absichtlich einseitig (`rendition.spread = 'none'`). `renderer.getContents()` liefert bei PDFs keinen
   Index, `ReaderView` merkt sich Dokument → Sektion selbst.
 - `Intl.Segmenter` beendet Sätze an jedem `\n`; `findSentence` ersetzt Zeilenumbrüche vorher durch Leerzeichen.
@@ -126,7 +133,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - Freie Eingabefelder für Einstellungen nur mit `SettingText`/`SettingNumber` (`src/settings/fields.tsx`), nie
   `value={s.x}` + `onChange → setSetting`: Der Wert kommt erst nach dem Schreiben zurück, Tippen verliert Zeichen.
 - Eine `FileList` aus `<input type=file>` wird leer, sobald man das Input zurücksetzt: erst `Array.from(files)`.
-- **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten. `preloadGis()` lädt
+- **Google-Popup nur nach einem Tippen:** `requestToken()` direkt im Klick-Handler starten (iPad/iPhone: kein Popup, die Seite
+  wechselt zu Google; `finishLogin()` muss in `main.tsx` vor dem Router laufen). `preloadGis()` lädt
   vorher, aber nur wenn Google auf dem Gerät schon genutzt wurde: Vorher darf keine Anfrage an Google gehen
   (Datenschutztexte). Kein Google-Skript ohne diese Bedingung laden. Google erlaubt als JavaScript-Quelle nur https
   und `localhost`, keine LAN-IP.

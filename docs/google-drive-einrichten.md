@@ -54,7 +54,8 @@ Fehlt dieser Schritt, meldet die App: „Die Google Drive API ist im Google-Clou
    - `http://localhost:4179` für den Preview-Server (optional)
    - `https://<projekt>.pages.dev`, die Cloudflare-Adresse (`<projekt>` = Name deines
      Cloudflare-Projekts). Steht sie noch nicht fest, ergänzt du sie später.
-4. **Autorisierte Weiterleitungs-URIs** (Authorized redirect URIs) lässt du leer.
+4. Unter **Autorisierte Weiterleitungs-URIs** (Authorized redirect URIs) trägst du `https://<projekt>.pages.dev/`
+   ein, hier **mit** Schrägstrich am Ende. Das brauchen nur iPad und iPhone, dort läuft die Anmeldung ohne Popup.
 5. Klick auf **Erstellen** und **kopier die Client-ID** aus dem Fenster, das dann erscheint. Ein
    Client-Secret, falls angezeigt, braucht die App nicht. Es gehört weder in `.env` noch ins Repo.
 
@@ -91,6 +92,7 @@ Neue oder geänderte JavaScript-Quellen gelten manchmal erst nach ein paar Minut
 
 | Meldung | Ursache | Lösung |
 |---|---|---|
+| Am iPad oder iPhone: „Fehler 400: redirect_uri_mismatch“ | Die App-Adresse fehlt unter den Weiterleitungs-URIs | Schritt 4.4 (mit `/` am Ende), ein paar Minuten warten |
 | „Fehler 400: origin_mismatch“ oder „redirect_uri_mismatch“ | Die Adresse im Browser fehlt unter den JavaScript-Quellen | Schritt 4.3 genau prüfen (http/https, Port, kein `/` am Ende), ein paar Minuten warten |
 | „Fehler 403: access_denied“ | Das Konto ist nicht als Testnutzer eingetragen | Schritt 3.3 |
 | „Die Google Drive API ist … nicht aktiviert“ | Die API ist in einem anderen Projekt oder gar nicht aktiviert | Schritt 2, dabei auf das richtige Projekt in der Projektauswahl achten |
