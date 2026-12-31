@@ -2,20 +2,10 @@
 // with `npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e`. The private edition's
 // tests (password gate, folder sync …) are in app.spec.ts.
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { E2E_IMPRINT, E2E_PICKER } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture } from './helpers'
-
-/** A fresh device starts in the setup assistant; most tests skip it. */
-async function skipSetup(page: Page) {
-  await page.goto('/')
-  await page.getByTestId('setup-skip').click()
-  await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
-}
-
-const noSideScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+import { bookFrame, clickWord, fixture, GAPI_STUB, noSideScroll, skipSetup } from './helpers'
 
 interface GeminiBody {
   contents: { parts: { text: string }[] }[]
@@ -130,22 +120,6 @@ const GIS_STUB = `window.google = Object.assign(window.google || {}, { accounts:
   hasGrantedAllScopes: () => true,
   revoke: (_token, done) => { window.__revoked = true; done && done() },
 } } })`
-const GAPI_STUB = `window.gapi = { load: (name, cfg) => {
-  const rec = window.__picker = { features: [] }
-  class DocsView { setMimeTypes(t) { rec.mimeTypes = t; return this } setIncludeFolders() { return this } setSelectFolderEnabled() { return this } setMode(m) { rec.mode = m; return this } }
-  class PickerBuilder {
-    addView() { return this } enableFeature(f) { rec.features.push(f); return this }
-    setOAuthToken(t) { rec.token = t; return this } setDeveloperKey(k) { rec.key = k; return this } setAppId(id) { rec.appId = id; return this }
-    setLocale() { return this } setTitle() { return this } setOrigin() { return this } setCallback(cb) { this.cb = cb; return this }
-    build() { const cb = this.cb; return { setVisible: () => { setTimeout(() => cb({ action: 'loaded' }), 10); setTimeout(() => cb(window.__pick || { action: 'cancel' }), 50) } } }
-  }
-  window.google = Object.assign(window.google || {}, { picker: {
-    DocsView, PickerBuilder, ViewId: { DOCS: 'all' }, DocsViewMode: { LIST: 'list' }, Feature: { MULTISELECT_ENABLED: 'multiselectEnabled' },
-    Action: { PICKED: 'picked', CANCEL: 'cancel' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' },
-    Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType', SIZE_BYTES: 'sizeBytes' },
-  } })
-  setTimeout(cfg.callback, 10)
-} }`
 
 test.describe('Google Drive through the picker (Google replaced by stubs)', () => {
   // page.route does not see requests that a service worker makes
@@ -337,6 +311,32 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
     await page.goto('/')
     await expect(page.getByTestId('drive-bar')).toHaveCount(0)
     await expect(page.locator('.book')).toHaveCount(1)
+  })
+})
+
+test.describe('a browser as old as many iPads', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('PDFs open without the newer JavaScript PDF.js uses, in the page and in its worker', async ({ page }) => {
+    // public/compat/polyfills.mjs runs first in both: there the built-in versions are taken away before it
+    const without = `for (const [o, ...names] of [
+      [Map.prototype, 'getOrInsert', 'getOrInsertComputed'], [WeakMap.prototype, 'getOrInsert', 'getOrInsertComputed'],
+      [ReadableStream.prototype, Symbol.asyncIterator], [Iterator.prototype, 'find', 'some'], [Promise, 'try'],
+      [Uint8Array.prototype, 'toHex', 'toBase64'], [Uint8Array, 'fromBase64'], [URL, 'parse'], [Response.prototype, 'bytes'],
+    ]) for (const n of names) delete o[n];\n`
+    let loads = 0
+    await page.route('**/compat/polyfills.mjs', async route => {
+      loads++
+      const response = await route.fetch()
+      await route.fulfill({ response, body: without + (await response.text()) })
+    })
+    await skipSetup(page)
+    await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
+    const frame = await bookFrame(page, 'tical model')
+    await clickWord(page, frame, 'survey')
+    await expect(page.getByTestId('lookup-sheet')).toContainText('We fit a statistical model to the survey data.')
+    // once for the page, once for the worker of every document opened
+    expect(loads).toBeGreaterThan(1)
   })
 })
 

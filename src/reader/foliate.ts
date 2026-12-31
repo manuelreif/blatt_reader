@@ -56,13 +56,45 @@ interface FoliateModule {
 }
 
 let mod: Promise<FoliateModule> | null = null
+let pdfReady: Promise<void> | null = null
+
+// absolute URL: in dev, Vite appends "?import" to relative dynamic imports,
+// which breaks serving the file from public/
+const publicUrl = (path: string) => new URL(`${import.meta.env.BASE_URL}${path}`, location.href).href
+const importPublic = (path: string): Promise<unknown> => import(/* @vite-ignore */ publicUrl(path))
 
 export function loadFoliate(): Promise<FoliateModule> {
-  // absolute URL: in dev, Vite appends "?import" to relative dynamic imports,
-  // which breaks serving the file from public/
-  const url = new URL(`${import.meta.env.BASE_URL}foliate-js/view.js`, location.href).href
-  mod ??= import(/* @vite-ignore */ url) as Promise<FoliateModule>
+  mod ??= load()
   return mod
+}
+
+async function load(): Promise<FoliateModule> {
+  // first: foliate-js and PDF.js use JavaScript that older browsers lack (every browser on an older iPad)
+  await importPublic('compat/polyfills.mjs')
+  const { makeBook } = (await importPublic('foliate-js/view.js')) as FoliateModule
+  return {
+    async makeBook(file) {
+      if (await isPdf(file)) await preparePdf()
+      return makeBook(file)
+    },
+  }
+}
+
+/** like foliate-js decides it: by the content, not by the name */
+const isPdf = async (file: Blob) => (await file.slice(0, 5).text()) === '%PDF-'
+
+/**
+ * Points PDF.js to a worker that has the missing JavaScript too (public/compat/pdf.worker.mjs).
+ * foliate's PDF adapter sets the worker when it loads, so it is loaded here, before foliate does it.
+ */
+function preparePdf(): Promise<void> {
+  // one import for all callers: pdf.js waits at its top level, and WebKit lets a second import() of such a
+  // module through before it is ready ("Cannot access uninitialized variable")
+  pdfReady ??= importPublic('foliate-js/pdf.js').then(() => {
+    const { pdfjsLib } = globalThis as unknown as { pdfjsLib: { GlobalWorkerOptions: { workerSrc: string } } }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = publicUrl('compat/pdf.worker.mjs')
+  })
+  return pdfReady
 }
 
 /** foliate metadata values can be strings, language maps or contributor objects. */
