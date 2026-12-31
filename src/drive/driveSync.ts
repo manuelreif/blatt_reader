@@ -10,7 +10,8 @@ import { db, type Book } from '../db/schema'
 import { features, type DriveMode } from '../edition'
 import type { MergeStats } from '../vocab/export'
 import { driveClient, DriveError, folderIdFromLink, FOLDER_MIME, type DriveClient, type DriveFile } from './driveApi'
-import { forgetToken, requestToken, revokeToken, storedToken, syncConfigured } from './googleAuth'
+import { forgetToken, requestToken, revokeToken, storedToken, syncConfigured, takeLogin } from './googleAuth'
+import type { Resume } from './redirectLogin'
 import { syncPickedBooks } from './pickedBooks'
 import { forgetSkippedDriveFiles, syncDriveBooks, type BookSyncProgress, type BookSyncResult } from './syncBooks'
 import { syncVocabulary } from './syncVocab'
@@ -111,9 +112,20 @@ export interface DriveSyncResult {
   merged: MergeStats | null
 }
 
-async function defaultGetToken(interactive: boolean): Promise<string | null> {
+async function defaultGetToken(interactive: boolean, resume: Resume = 'sync'): Promise<string | null> {
   if (!syncConfigured()) return null
-  return storedToken() ?? (interactive ? requestToken() : null)
+  return storedToken() ?? (interactive ? requestToken(resume) : null)
+}
+
+/**
+ * At the start of the app: goes on with the sync the user tapped before the page left for Google's login (iPad,
+ * iPhone), or shows why the login failed. Otherwise the usual sync while the last login is still valid.
+ */
+export function startSync() {
+  const login = takeLogin('sync', 'none')
+  if (login?.error) setStatus({ error: login.error })
+  // (with the token stored, so this does not leave for Google again)
+  else void syncDrive({ interactive: login?.resume === 'sync' && !!storedToken() })
 }
 
 /** The app folder: known id, else found by its tag (another device created it), else created now. */
@@ -304,7 +316,7 @@ export async function findFolders(drive: DriveClient, input: string): Promise<Dr
 
 /** A Drive client, e.g. for the folder browser; must run right after a tap (may need the login popup). */
 export async function browseClient(opts: SyncOptions = {}): Promise<DriveClient> {
-  const token = await (opts.getToken ?? defaultGetToken)(true)
+  const token = await (opts.getToken ? opts.getToken(true) : defaultGetToken(true, 'none'))
   if (!token) throw new DriveError('Google Drive ist nicht eingerichtet')
   return driveClient(token, opts.fetchImpl)
 }

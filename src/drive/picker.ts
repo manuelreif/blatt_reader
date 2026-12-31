@@ -239,7 +239,7 @@ export async function importPicked(
 export async function importFromDrive(onProgress?: (p: PickProgress) => void): Promise<PickResult> {
   // first use: the picker loads while Google asks for the account (no user gesture needed for it)
   preloadPicker(true)
-  const token = storedToken() ?? (await requestToken())
+  const token = storedToken() ?? (await requestToken('pick'))
   const docs = await openPicker(token)
   if (!docs.length) return { books: [], failed: 0 }
   try {

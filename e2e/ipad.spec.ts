@@ -1,9 +1,10 @@
 // The public edition in WebKit, set up as an iPad: `npm run e2e:ipad` (scripts/e2e-ipad.mjs runs it in the
 // WebKit versions of older iPads). What only Chromium can do (real touch drags, clipboard) stays in
 // app.spec.ts; here the finger's press-and-drag is sent as TouchEvents to the book document.
+import { readFileSync } from 'node:fs'
 import { expect, test as base, type Frame, type Page } from '@playwright/test'
 import { makeEpub } from './epub.mjs'
-import { bookFrame, fixture, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
+import { bookFrame, fixture, GAPI_STUB, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
 
 // WebKit stores no files in IndexedDB in a private window, which is what Playwright's usual contexts are:
 // every test gets a profile of its own on disk instead.
@@ -12,6 +13,8 @@ const test = base.extend({
     const context = await playwright.webkit.launchPersistentContext(info.outputPath('profile'), {
       baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers,
     })
+    // as on a real iPad; WebKit on Linux says 0 in spite of `hasTouch` (src/util/platform.ts)
+    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }))
     await use(context)
     await context.close()
   },
@@ -132,4 +135,71 @@ test('every view fits upright and sideways', async ({ page }) => {
       await page.screenshot({ path: test.info().outputPath(`${name}-${path === book ? 'read' : path.slice(3) || 'library'}.png`) })
     }
   }
+})
+
+test.describe('Google Drive (Google replaced by stubs)', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  /** Google's login page: answers at once, or waits for the test (`answer` null). Returns the addresses asked for. */
+  async function stubGoogle(page: Page, answer: Record<string, string> | null) {
+    const logins: URL[] = []
+    await page.route('https://accounts.google.com/**', route => {
+      const url = new URL(route.request().url())
+      if (url.pathname !== '/o/oauth2/v2/auth') return route.abort()
+      logins.push(url)
+      const back = `${url.searchParams.get('redirect_uri')}#${new URLSearchParams({ state: url.searchParams.get('state')!, ...answer })}`
+      return route.fulfill({ contentType: 'text/html', body: answer ? `<script>location.replace(${JSON.stringify(back)})</script>` : '<h1>Google</h1>' })
+    })
+    await page.route('https://apis.google.com/js/api.js', route => route.fulfill({ contentType: 'text/javascript', body: GAPI_STUB }))
+    await page.route('https://www.googleapis.com/**', async route => {
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+      const ok = (await route.request().allHeaders())['authorization'] === 'Bearer e2e-token'
+      return route.fulfill(ok ? { headers: cors, contentType: 'application/pdf', body: readFileSync(fixture('sample.pdf')) } : { status: 401, headers: cors, body: '{}' })
+    })
+    return logins
+  }
+  const granted = { access_token: 'e2e-token', token_type: 'Bearer', expires_in: '3599', scope: 'https://www.googleapis.com/auth/drive.file' }
+
+  test('login without a popup: to Google and back, then the picker opens by itself and the book arrives', async ({ page, context }) => {
+    const logins = await stubGoogle(page, granted)
+    await page.addInitScript(() => {
+      ;(window as unknown as { __pick: unknown }).__pick = { action: 'picked', docs: [{ id: 'paper', name: 'paper.pdf', mimeType: 'application/pdf' }] }
+    })
+    const button = page.getByTestId('drive-pick')
+    test.skip(!!process.env.E2E_PREVIEW && (await button.count()) === 0, 'built without VITE_PUBLIC_GOOGLE_*')
+    await button.tap()
+    await expect(page).toHaveURL(/#\/read\//)
+    await bookFrame(page, 'tical model')
+    expect(logins).toHaveLength(1)
+    expect(logins[0].searchParams.get('scope')).toBe(granted.scope)
+    expect(logins[0].searchParams.get('redirect_uri')).toBe(new URL('/', page.url()).href)
+    expect(context.pages()).toHaveLength(1)
+    // the token is nowhere in the address or its history
+    await page.goBack()
+    expect(page.url()).not.toContain('token')
+
+    // the token still counts: no second login
+    await page.goto('/#/')
+    await button.tap()
+    await expect(page).toHaveURL(/#\/read\//)
+    expect(logins).toHaveLength(1)
+  })
+
+  test('refused or left at Google: the app says so and the button works again', async ({ page }) => {
+    await stubGoogle(page, { error: 'access_denied' })
+    const button = page.getByTestId('drive-pick')
+    test.skip(!!process.env.E2E_PREVIEW && (await button.count()) === 0, 'built without VITE_PUBLIC_GOOGLE_*')
+    await button.tap()
+    await expect(page.locator('.library .error')).toHaveText('Google-Anmeldung abgebrochen')
+    await expect(button).toBeEnabled()
+
+    await page.unrouteAll()
+    await stubGoogle(page, null)
+    await button.tap()
+    await expect(page.getByRole('heading', { name: 'Google' })).toBeVisible()
+    await page.goBack()
+    await expect(button).toBeEnabled()
+    await expect(button).toHaveText('Aus Google Drive')
+  })
 })

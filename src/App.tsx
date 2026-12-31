@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { APP_NAME, Lockup } from './brand/Logo'
 import { countDue } from './db/repo'
 import { db } from './db/schema'
-import { syncDrive } from './drive/driveSync'
+import { startSync, syncDrive } from './drive/driveSync'
 import { features } from './edition'
 import { EnrichView } from './enrich/EnrichView'
 import { LibraryView } from './library/LibraryView'
@@ -53,7 +53,8 @@ export function App() {
       void retryPendingTranslations()
       void syncDrive()
     }
-    retry()
+    void retryPendingTranslations()
+    startSync()
     window.addEventListener('online', retry)
     return () => window.removeEventListener('online', retry)
   }, [])

@@ -4,6 +4,7 @@
 // Must be imported before the event fires, hence `initInstallPrompt()` in main.tsx.
 
 import { useSyncExternalStore } from 'react'
+import { runningStandalone } from '../util/platform'
 
 /** Not in lib.dom: https://developer.mozilla.org/docs/Web/API/BeforeInstallPromptEvent */
 interface BeforeInstallPromptEvent extends Event {
@@ -25,14 +26,6 @@ const listeners = new Set<() => void>()
 function set(next: Partial<InstallState>) {
   state = { ...state, ...next }
   listeners.forEach(l => l())
-}
-
-function runningStandalone(win: Window): boolean {
-  return (
-    win.matchMedia?.('(display-mode: standalone)').matches ||
-    win.matchMedia?.('(display-mode: fullscreen)').matches ||
-    (win.navigator as Navigator & { standalone?: boolean }).standalone === true
-  )
 }
 
 let initialized = false

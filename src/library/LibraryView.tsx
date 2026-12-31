@@ -6,7 +6,7 @@ import { allBooks, deleteBook, quizBooks, type QuizBook } from '../db/repo'
 import { db, type Book } from '../db/schema'
 import { booksFolders, DriveBar } from '../drive/DriveBar'
 import { useDriveState } from '../drive/driveSync'
-import { pickerConfigured, preloadGis } from '../drive/googleAuth'
+import { pickerConfigured, preloadGis, takeLogin } from '../drive/googleAuth'
 import { importFromDrive, preloadPicker, type PickProgress } from '../drive/picker'
 import { booksBySource } from '../drive/syncBooks'
 import { features } from '../edition'
@@ -82,6 +82,10 @@ export function LibraryView() {
     // signed in to Google on this device (before, the first tap loads them: nothing goes to Google unasked)
     preloadGis()
     preloadPicker()
+    // back from Google's login (iPad, iPhone): on to the picker the user asked for
+    const login = takeLogin('pick')
+    if (login?.error) setError(login.error)
+    else if (login) void pickFromDrive()
   }, [picker])
 
   /** "Aus Google Drive": Google's picker, then the picked books are downloaded and imported. */

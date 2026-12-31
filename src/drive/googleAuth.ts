@@ -1,9 +1,11 @@
 // Google login per device with Google Identity Services, token model: runs in the
 // browser only, no client secret. An access token lives about an hour; a new one
 // needs a user gesture (it opens a popup), so background syncs only run while the
-// last token is still valid (see driveSync.ts).
+// last token is still valid (see driveSync.ts). iPad and iPhone log in without the popup (redirectLogin.ts).
 
 import { features, type DriveMode } from '../edition'
+import { isAppleTouch } from '../util/platform'
+import { beginLogin, CANCELLED, leaveFor, missingScopes, readReturn, type Resume } from './redirectLogin'
 
 export const GIS_URL = 'https://accounts.google.com/gsi/client'
 
@@ -108,6 +110,14 @@ export function googleUsedHere(): boolean {
   }
 }
 
+function storeToken(accessToken: string, expiresIn: number) {
+  try {
+    localStorage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, expiresAt: Date.now() + expiresIn * 1000 } satisfies StoredToken))
+  } catch {
+    // storage blocked: the token still works for this sync
+  }
+}
+
 export function forgetToken() {
   try {
     localStorage.removeItem(TOKEN_KEY)
@@ -140,9 +150,11 @@ function loadGis(): Promise<GoogleOAuth2> {
 
 /**
  * Loads the Google script ahead of a tap, but only where the user already chose Google: connected to the
- * Drive sync (`connected`) or signed in on this device before. Otherwise the first tap loads it.
+ * Drive sync (`connected`) or signed in on this device before. Otherwise the first tap loads it. iPad and
+ * iPhone log in without it.
  */
 export function preloadGis(connected = false) {
+  if (isAppleTouch()) return
   if ((connected || googleUsedHere()) && (driveConfigured() || pickerConfigured())) void loadGis().catch(() => {})
 }
 
@@ -150,16 +162,50 @@ export function preloadGis(connected = false) {
 export const TAP_AGAIN = 'Google-Anmeldung ist geladen. Bitte noch einmal tippen.'
 
 const POPUP_ERRORS: Record<string, string> = {
-  popup_closed: 'Google-Anmeldung abgebrochen',
+  popup_closed: CANCELLED,
   popup_failed_to_open: 'Das Anmelde-Fenster wurde blockiert – bitte Popups für diese Seite erlauben',
 }
 
+/** iPad and iPhone: leaves the page for Google; the app starts anew with the answer (finishLogin). */
+async function redirectForToken(resume: Resume): Promise<never> {
+  let url: string
+  try {
+    url = beginLogin(googleClientId(), DRIVE_SCOPES, resume)
+  } catch {
+    throw new DriveAuthError('Der Browser speichert nichts (privates Fenster?), so geht die Google-Anmeldung nicht')
+  }
+  return leaveFor(url)
+}
+
+let returned: { resume: Resume; error?: string } | null = null
+
+/** At the start of the app, before the router reads the address: Google's answer to redirectForToken, if any. */
+export function finishLogin() {
+  const answer = readReturn(DRIVE_SCOPES)
+  if (!answer) return
+  if ('error' in answer) returned = { resume: answer.resume, error: answer.error }
+  else {
+    storeToken(answer.accessToken, answer.expiresIn)
+    returned = { resume: answer.resume }
+  }
+}
+
+/** Once, for whoever goes on after the login (`resume`): how it went. null: there was none for them. */
+export function takeLogin(...resume: Resume[]): { resume: Resume; error?: string } | null {
+  if (!returned || !resume.includes(returned.resume)) return null
+  const login = returned
+  returned = null
+  return login
+}
+
 /**
- * Asks Google for a new access token. Must run right after a tap or click: browsers
+ * Asks Google for a new access token. On iPad and iPhone the page leaves for Google and `resume` says what
+ * goes on after the return. Elsewhere a popup: must run right after a tap or click: browsers
  * only open the popup during a user gesture. Without an active Google session or on
  * first use the popup asks for the account and the Drive permissions.
  */
-export async function requestToken(): Promise<string> {
+export async function requestToken(resume: Resume = 'none'): Promise<string> {
+  if (isAppleTouch()) return redirectForToken(resume)
   const warm = !!window.google?.accounts?.oauth2
   const oauth2 = await loadGis()
   // first use on this device: the script loaded only now. Browsers allow a popup only for a few seconds after
@@ -173,19 +219,8 @@ export async function requestToken(): Promise<string> {
         if (response.error || !response.access_token)
           return reject(new DriveAuthError(`Google-Anmeldung fehlgeschlagen${response.error ? ` (${response.error})` : ''}`))
         if (!oauth2.hasGrantedAllScopes(response, ...DRIVE_SCOPES))
-          return reject(
-            new DriveAuthError(
-              DRIVE_SCOPES.length > 1
-                ? 'Bitte beide Google-Drive-Berechtigungen erlauben (Lesen und eigene Dateien)'
-                : 'Bitte den Zugriff auf Google Drive erlauben',
-            ),
-          )
-        const expiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000
-        try {
-          localStorage.setItem(TOKEN_KEY, JSON.stringify({ accessToken: response.access_token, expiresAt } satisfies StoredToken))
-        } catch {
-          // storage blocked: the token still works for this sync
-        }
+          return reject(new DriveAuthError(missingScopes(DRIVE_SCOPES)))
+        storeToken(response.access_token, Number(response.expires_in) || 3600)
         resolve(response.access_token)
       },
       error_callback: error =>
