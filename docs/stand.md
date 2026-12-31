@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (31.12.2026)
 
-**Neu (Branch `ipad`, noch nicht deployt):** iPad und iPhone. Anlass: Am iPad (Chrome) ließ sich kein PDF öffnen
+**Neu (deployt 31.12.2026):** iPad und iPhone. Anlass: Am iPad (Chrome) ließ sich kein PDF öffnen
 (`getOrInsertComputed is not a function`), und die Google-Anmeldung hing.
 - PDFs öffnen auch vor iPadOS 26.2 (fehlendes JavaScript ergänzt).
 - Beim Testen gefunden: Bücher ließen sich nach zwei Neuladen nicht mehr öffnen, weil WebKit die Datei verlor.
@@ -16,7 +16,8 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 Geprüft: Unit; E2E Dev und Preview beider Ausgaben; `npm run e2e:ipad` Dev und Preview in WebKit 18.5 und 26.0 (PDF,
 EPUB, Nachschlagen, Markieren, Blättern, viermal neu laden, Auswahl per Finger, Anmeldung mit Attrappe, alle Ansichten
-hoch und quer). **Nicht geprüft:** echtes iPadOS, echte Google-Anmeldung, Sperren durch die Schule (Checkliste unten).
+hoch und quer), nach dem Deploy dieselben Tests gegen die öffentliche Live-Adresse. **Nicht geprüft:** echtes iPadOS,
+echte Google-Anmeldung, Sperren durch die Schule (Checkliste unten).
 
 **Neu (deployt 15.12.2026):** Google erst bei Bedarf. Bisher lud die öffentliche Bibliothek beim
 Öffnen Googles Skripte (Google sah die IP jedes Besuchers), die Einstellungen beider Ausgaben ebenso; das widersprach
