@@ -299,8 +299,9 @@ Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit
    Client-ID kommt in `.env.public`:
    `VITE_PUBLIC_GOOGLE_CLIENT_ID=…apps.googleusercontent.com`.
 5. **Schlüssel für das Auswahlfenster:** **APIs und Dienste → Anmeldedaten → Anmeldedaten erstellen →
-   API-Schlüssel**. Danach einschränken: Websites `https://app.<domain>/*` und `http://localhost:5173/*`, APIs nur
-   „Google Picker API“. Dazu braucht das Auswahlfenster die **Projektnummer** (Startseite des Projekts bzw.
+   API-Schlüssel**. Danach einschränken: Websites `https://app.<domain>/*`, `http://localhost:5173/*` und
+   `https://docs.google.com/*` (dort läuft das Auswahlfenster; fehlt die Zeile, meldet es „API developer key is
+   invalid“), APIs nur „Google Picker API“. Dazu braucht das Auswahlfenster die **Projektnummer** (Startseite des Projekts bzw.
    **IAM und Verwaltung → Einstellungen**). Beides kommt ebenfalls in `.env.public`:
    `VITE_PUBLIC_GOOGLE_API_KEY=…` und `VITE_PUBLIC_GOOGLE_APP_ID=<Projektnummer>`. Der API-Schlüssel ist kein
    Geheimnis (er steht im JavaScript), die Einschränkungen schützen ihn. Fehlt einer der drei Werte, zeigt die

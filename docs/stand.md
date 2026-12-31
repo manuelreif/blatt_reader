@@ -5,7 +5,12 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (31.12.2026)
 
-**Behoben (Branch `ipad-markieren`, noch nicht deployt):** Markieren in PDFs am iPad. Erster Test am Gerät (31.12.2026, Chrome):
+**Gefunden (31.12.2026, offen):** „Aus Google Drive“ endet in Googles Auswahlfenster mit einer Meldung über einen ungültigen
+API-Schlüssel. Ursache laut Googles Anleitung: Bei einem auf Websites eingeschränkten Schlüssel muss neben der App-Adresse auch
+`https://docs.google.com/*` erlaubt sein, weil das Fenster dort läuft. Der Eintrag fehlt am Schlüssel (nur in der Google
+Cloud Console zu ändern, kein Fehler im Code).
+
+**Behoben (deployt 31.12.2026):** Markieren in PDFs am iPad. Erster Test am Gerät (31.12.2026, Chrome):
 PDFs öffnen sich, aber Anfang und Ende der Auswahl saßen teils weit neben dem Wort. Vermutliche Ursache: Chrome passt die
 Schriftgröße an die des Geräts an, auch im unsichtbaren Text über der PDF-Seite. Dazu verschwanden die Griffe beim
 Hineinzoomen. Beides nachgestellt und mit Tests abgesichert (`docs/architektur.md`, „iPad und iPhone“), am Gerät noch zu bestätigen.
