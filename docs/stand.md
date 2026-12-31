@@ -5,10 +5,10 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (31.12.2026)
 
-**Gefunden (31.12.2026, offen):** „Aus Google Drive“ endet in Googles Auswahlfenster mit einer Meldung über einen ungültigen
+**Behoben (31.12.2026, am Gerät noch zu bestätigen):** „Aus Google Drive“ endete in Googles Auswahlfenster mit einer Meldung über einen ungültigen
 API-Schlüssel. Ursache laut Googles Anleitung: Bei einem auf Websites eingeschränkten Schlüssel muss neben der App-Adresse auch
-`https://docs.google.com/*` erlaubt sein, weil das Fenster dort läuft. Der Eintrag fehlt am Schlüssel (nur in der Google
-Cloud Console zu ändern, kein Fehler im Code).
+`https://docs.google.com/*` erlaubt sein, weil das Fenster dort läuft. Der Eintrag fehlte und ist jetzt gesetzt (Google
+Cloud Console, kein Fehler im Code).
 
 **Behoben (deployt 31.12.2026):** Markieren in PDFs am iPad. Erster Test am Gerät (31.12.2026, Chrome):
 PDFs öffnen sich, aber Anfang und Ende der Auswahl saßen teils weit neben dem Wort. Vermutliche Ursache: Chrome passt die
