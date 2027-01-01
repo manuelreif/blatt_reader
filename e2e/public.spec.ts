@@ -410,6 +410,32 @@ test.describe('Chrome on an iPad', () => {
   })
 })
 
+test('library: a PDF that starts with text gets a binding with its title, one with a cover keeps the picture', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 })
+  await skipSetup(page)
+  await page.getByTestId('book-input').setInputFiles(['sample.pdf', 'cover.pdf', 'sample.epub'].map(fixture))
+  const book = (title: string) => page.locator('.book', { hasText: title })
+  const check = async () => {
+    const picture = book('The Picture Book').locator('img.cover')
+    await expect(picture).toBeVisible()
+    expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    // the EPUB has no cover at all
+    for (const title of ['A Statistical Paper', 'The Test Book']) {
+      await expect(book(title).locator('.cover-title')).toHaveText(title)
+      await expect(book(title).locator('.cover-author')).toHaveText('Ada Tester')
+      await expect(book(title).locator('img')).toHaveCount(0)
+      // title, author and leaf fit: the binding is as high as the picture
+      expect((await book(title).locator('.cover').boundingBox())!.height).toBeCloseTo((await picture.boundingBox())!.height, 0)
+    }
+    expect(await noSideScroll(page)).toBe(true)
+  }
+  await check()
+  await page.screenshot({ path: test.info().outputPath('library.png') })
+  // nothing about it is stored: it is found out again
+  await page.reload()
+  await check()
+})
+
 test('without an own DeepL key the popups offer to enter one; with a key DeepL works', async ({ page }) => {
   const sent: (string | undefined)[] = []
   await page.route('**/api/translate', async route => {

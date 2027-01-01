@@ -348,7 +348,8 @@ die Anmeldeseite (`server/auth.ts`) hat eine eigene Kopie der Palette.
 **Wo das Logo steht:**
 
 - Rundes Logo: App-Icon und Browser-Tab, Reader-Leiste links (führt zur Bibliothek), leere Bibliothek,
-  Ladeanzeige beim Öffnen eines Buchs. Bücher ohne Cover bekommen einen Navy-Einband mit dem Blatt.
+  Ladeanzeige beim Öffnen eines Buchs. Bücher ohne Titelbild und PDFs, die mit einer reinen Textseite beginnen,
+  bekommen einen Navy-Einband mit Titel, Autor und dem Blatt.
 - Logo mit Schriftzug: Kopfleiste (am Handy nur das runde Logo), Anmeldeseite, Fuß der Einstellungen, diese README.
 - Wasserzeichen: das Blatt, sehr blass und gekachelt, hinter allen Seiten und der Anmeldeseite. Im Reader
   absichtlich nicht, damit der Buchtext ruhig bleibt.

@@ -66,6 +66,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Ausgaben | `src/edition.ts` (`features`), `server/pagesConfig.ts` (`_routes.json`, `_headers`), `scripts/deploy.mjs` |
 | Daten (Dexie) | `src/db/schema.ts`, Zugriff zentral über `src/db/repo.ts` |
 | Reader, Modi, Auswahl | `src/reader/ReaderView.tsx`, `selection.ts`, `modes.ts`, `highlights.ts`, `pdfLayers.ts`, `foliate.ts` |
+| Bibliothek | `src/library/LibraryView.tsx`, `Cover.tsx` (Titelbild oder Einband, `textPage.ts`), `importBook.ts`, `groups.ts` |
 | Nachschlagen | `src/lookup/LookupSheet.tsx`, `PassageSheet.tsx`, `src/dict/dictionary.ts`, `src/nlp/lemmatize.ts` |
 | DeepL | `server/translate.ts` (Handler) ← `functions/api/translate.ts` (Pages) und `vite.config.ts` (dev/preview); Client `src/translate/deepl.ts`, `pending.ts` |
 | Passwortschutz | `server/auth.ts`, `server/loginLimit.ts` ← `functions/_middleware.ts` und `vite.config.ts` |
@@ -124,6 +125,9 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   (`src/reader/pdfLayers.ts`) serialisiert und leert. Nicht entfernen.
 - **Zeilen in `books` nie neu schreiben** (`update`/`put`), außer um die Datei zu ersetzen: WebKit (iPad, iPhone) verliert
   sonst die Buchdatei, und Chrome legt jedes Mal eine volle Kopie an (Test „book files on disk“). Lesestand nur über `saveReadingState` (Tabelle `readingStates`), lesen mit `getBook`/`allBooks`.
+- **`books` nie über einen Index lesen** (`orderBy`, `where`): WebKit bis iPadOS 18 gibt die Dateien dann so heraus, dass Buch
+  und Titelbild nach dem nächsten Start des Browsers unlesbar sind. Ein Test dafür muss den Browser neu starten (`launch` in
+  `e2e/ipad.spec.ts`), Neuladen zeigt es nicht.
 - **iPad = WebKit der iPadOS-Version**, auch in Chrome. Neueres JavaScript in PDF.js fehlt dort: `public/compat/polyfills.mjs`
   ergänzen (gilt für Seite und Worker). Kein `user-select: none` im Buch, sonst zeichnet Safari keine Markierungen.
   Mit zwei Fingern hineingezoomt zählt `getBoundingClientRect()` dort ab dem sichtbaren Ausschnitt, `position: fixed` ab der

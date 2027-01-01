@@ -2,23 +2,31 @@
 // WebKit versions of older iPads). What only Chromium can do (real touch drags, clipboard) stays in
 // app.spec.ts; here the finger's press-and-drag is sent as TouchEvents to the book document.
 import { readFileSync } from 'node:fs'
-import { expect, test as base, type Frame, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Frame, type Page } from '@playwright/test'
 import { makeEpub } from './epub.mjs'
 import { bookFrame, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
 
+const firstPage = async (context: BrowserContext) => context.pages()[0] ?? (await context.newPage())
+
 // WebKit stores no files in IndexedDB in a private window, which is what Playwright's usual contexts are:
 // every test gets a profile of its own on disk instead.
-const test = base.extend({
-  context: async ({ playwright, baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers }, use, info) => {
-    const context = await playwright.webkit.launchPersistentContext(info.outputPath('profile'), {
-      baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers,
+const test = base.extend<{ launch: () => Promise<BrowserContext> }>({
+  /** Starts the browser with the test's profile; once more after `context.close()`, like an app opened again. */
+  launch: async ({ playwright, baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers }, use, info) => {
+    const started: BrowserContext[] = []
+    await use(async () => {
+      const context = await playwright.webkit.launchPersistentContext(info.outputPath('profile'), {
+        baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, serviceWorkers,
+      })
+      started.push(context)
+      // as on a real iPad; WebKit on Linux says 0 in spite of `hasTouch` (src/util/platform.ts)
+      await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }))
+      return context
     })
-    // as on a real iPad; WebKit on Linux says 0 in spite of `hasTouch` (src/util/platform.ts)
-    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 }))
-    await use(context)
-    await context.close()
+    for (const context of started) await context.close()
   },
-  page: async ({ context }, use) => use(context.pages()[0] ?? (await context.newPage())),
+  context: async ({ launch }, use) => use(await launch()),
+  page: async ({ context }, use) => use(await firstPage(context)),
 })
 
 test.beforeEach(async ({ page }) => {
@@ -61,9 +69,10 @@ test('PDF: opens from a file, a tap looks a word up, a mark comes back after a r
   await page.waitForTimeout(500)
   await page.screenshot({ path: test.info().outputPath('pdf-mark.png') })
 
-  // the library shows the cover drawn from the first page
+  // the first page is only text: the library shows a binding with the title instead
   await page.goto('/#/')
-  await expect(page.locator('.book img.cover')).toBeVisible()
+  await expect(page.locator('.book .cover-title')).toHaveText('A Statistical Paper')
+  await page.screenshot({ path: test.info().outputPath('pdf-library.png') })
 })
 
 test('books survive being opened again and again, with page turns and reloads', async ({ page }) => {
@@ -82,6 +91,25 @@ test('books survive being opened again and again, with page turns and reloads', 
   await bookFrame(page, 'tical model')
   await page.reload()
   await bookFrame(page, 'tical model')
+})
+
+test('the library shows the cover and misses no file after the browser was closed', async ({ page, context, launch }) => {
+  // From memory: a book with a path is found there again by WebKit on Linux, which hides the fault.
+  await openBook(page, { name: 'cover.pdf', mimeType: 'application/pdf', buffer: readFileSync(fixture('cover.pdf')) })
+  await bookFrame(page, '')
+  // Only a new browser has nothing but what is on the disk; after a mere reload the old one still knows the files.
+  await context.close()
+  const library = await firstPage(await launch())
+  await library.goto('/#/')
+  const cover = library.locator('.book img.cover')
+  await expect(cover).toBeVisible()
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+  await library.waitForTimeout(500) // (the files are checked after the list is there)
+  await library.screenshot({ path: test.info().outputPath('library.png') })
+  await expect(library.locator('.book')).not.toContainText('Datei fehlt')
+  await library.locator('.book-open').tap()
+  await expect(library).toHaveURL(/#\/read\//)
+  await bookFrame(library, '')
 })
 
 test('EPUB: a tapped word is found in the dictionary, saved and asked in the quiz', async ({ page }) => {

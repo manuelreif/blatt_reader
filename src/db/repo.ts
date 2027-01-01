@@ -183,19 +183,31 @@ export async function deleteTerm(id: string, now = Date.now()) {
 /** A book with its reading state. */
 export type BookWithState = Book & ReadingState
 
+/** Without file endings: a book without a title of its own goes by its file name, and that can be "Skript.pdf.pdf". */
+export const plainTitle = (title: string) => title.replace(/(\.(epub|pdf|mobi|azw3?|fb2|fbz|cbz))+$/i, '') || title
+
 /** The reading state wins over the fields schema version 3 kept in the book itself (still in older rows). */
-const withState = (book: Book, state?: ReadingState): BookWithState => ({ ...book, ...state })
+const withState = (book: Book, state?: ReadingState): BookWithState => ({ ...book, title: plainTitle(book.title), ...state })
 
 export async function getBook(id: string): Promise<BookWithState | undefined> {
   const [book, state] = await Promise.all([db.books.get(id), db.readingStates.get(id)])
   return book && withState(book, state)
 }
 
-/** All books, the last added one first. */
+/**
+ * All books, the last added one first.
+ *
+ * Sorted here and not with orderBy('addedAt'), because books must never be read through an index: on iPads before
+ * iPadOS 26 WebKit then leaves out where the stored files are, and once the browser was closed neither the cover
+ * nor the book can be read (e2e/ipad.spec.ts). The transaction keeps Dexie from answering a live query out of its
+ * cache, with the file just picked instead of the stored one.
+ */
 export async function allBooks(): Promise<BookWithState[]> {
-  const [books, states] = await Promise.all([db.books.orderBy('addedAt').reverse().toArray(), db.readingStates.toArray()])
+  const [books, states] = await db.transaction('r', db.books, db.readingStates, () =>
+    Promise.all([db.books.toArray(), db.readingStates.toArray()]),
+  )
   const byId = new Map(states.map(s => [s.id, s]))
-  return books.map(b => withState(b, byId.get(b.id)))
+  return books.sort((a, b) => b.addedAt - a.addedAt).map(b => withState(b, byId.get(b.id)))
 }
 
 /** Saves the reading position. Never touches the row in `books`: it holds the file (see ReadingState). */

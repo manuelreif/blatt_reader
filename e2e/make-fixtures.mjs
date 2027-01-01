@@ -25,26 +25,34 @@ const evil = makeEpub(
   chapter.replace('</body>', '<script>parent.parent.document.body.dataset.pwned = "yes"</script></body>'),
 )
 
-/** One page of Helvetica lines; `link` puts a web link (annotation) over that line, `more` adds pages with the same lines. */
-function pdf(lines, link, more = 0) {
+/**
+ * A page of Helvetica lines; `link` puts a web link (annotation) over that line, `more` adds pages with the same
+ * lines, `cover` (PDF drawing commands) is a page of its own before them.
+ */
+function pdf(lines, { link, more = 0, cover, title = 'A Statistical Paper', author = 'Ada Tester' } = {}) {
   const esc = s => s.replace(/[\\()]/g, m => '\\' + m)
+  const stream = s => `<< /Length ${Buffer.byteLength(s)} >>\nstream\n${s}\nendstream`
   const content = ['BT', '/F1 12 Tf', '72 720 Td', '16 TL']
   lines.forEach((l, i) => content.push(i === 0 ? `(${esc(l)}) Tj` : `T* (${esc(l)}) Tj`))
   content.push('ET')
-  const stream = content.join('\n')
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    `<< /Type /Pages /Kids [3 0 R${Array.from({ length: more }, (_, i) => ` ${7 + !!link + i} 0 R`).join('')}] /Count ${1 + more} >>`,
+    '', // the page tree, as soon as all pages are there
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R${link ? ' /Annots [7 0 R]' : ''} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
-    '<< /Title (A Statistical Paper) /Author (Ada Tester) >>',
+    stream(content.join('\n')),
+    `<< /Title (${esc(title)}) /Author (${esc(author)}) >>`,
   ]
+  /** returns the object's number */
+  const add = object => objects.push(object)
   if (link) {
     const y = 720 - 16 * link.line
-    objects.push(`<< /Type /Annot /Subtype /Link /Rect [70 ${y - 4} 400 ${y + 12}] /Border [0 0 0] /A << /S /URI /URI (${link.uri}) >> >>`)
+    add(`<< /Type /Annot /Subtype /Link /Rect [70 ${y - 4} 400 ${y + 12}] /Border [0 0 0] /A << /S /URI /URI (${link.uri}) >> >>`)
   }
-  for (let i = 0; i < more; i++) objects.push(objects[2])
+  const pages = [3]
+  for (let i = 0; i < more; i++) pages.push(add(objects[2]))
+  if (cover) pages.unshift(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents ${add(stream(cover))} 0 R >>`))
+  objects[1] = `<< /Type /Pages /Kids [${pages.map(n => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`
   let out = '%PDF-1.4\n'
   const offsets = []
   objects.forEach((o, i) => {
@@ -63,16 +71,22 @@ const paper = pdf([
   'tical model to the survey data.',
   'The estimator is consistent under mild assumptions.',
   'Heteroscedasticity was tested with a robust procedure.',
-], { line: 3, uri: 'https://example.org/robust' })
+], { link: { line: 3, uri: 'https://example.org/robust' } })
 // a page full of lines: words far down, and something to scroll when the page is as wide as the screen
 const fullPage = pdf(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} tells how the river found its way to the sea.`))
 
-const threePages = pdf(['The story goes on and on.', 'Nobody knows how it ends.'], undefined, 2)
+const threePages = pdf(['The story goes on and on.', 'Nobody knows how it ends.'], { more: 2 })
+// the first page is a picture: an evening sky with a sun over hills
+const pictureBook = pdf(['It was a bright cold day in April.'], {
+  title: 'The Picture Book',
+  cover: ['0.16 0.24 0.45 rg 0 0 612 792 re f', '0.95 0.6 0.25 rg 180 380 250 250 re f', '0.1 0.3 0.2 rg 0 0 m 0 260 l 300 400 l 612 220 l 612 0 l f'].join('\n'),
+})
 
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'sample.epub'), epub)
 writeFileSync(join(outDir, 'sample.pdf'), paper)
 writeFileSync(join(outDir, 'page.pdf'), fullPage)
 writeFileSync(join(outDir, 'pages.pdf'), threePages)
+writeFileSync(join(outDir, 'cover.pdf'), pictureBook)
 writeFileSync(join(outDir, 'scripted.epub'), evil)
 export default () => {}

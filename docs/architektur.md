@@ -13,10 +13,20 @@ nach Änderungen hier nachtragen.
   Komponenten in `src/brand/Logo.tsx` (`Emblem`, `Glyph`, `Lettering`, `Lockup`), Farben über `--logo-disc`/`--logo-ink`.
   Palette: Navy `#141f2d` + Creme `#e6dfca`, hell = Creme-Papier mit Navy-Schrift, dunkel = Navy mit Creme.
   Platzierung: rundes Emblem = Favicon/App-Icon, Reader-Leiste (zurück zur Bibliothek), leere Bibliothek,
-  Ladeanzeige im Reader, Cover-Platzhalter (nur Blatt); Logo mit Schriftzug = Kopfleiste (unter 720 px nur Emblem),
+  Ladeanzeige im Reader, Einband für Bücher ohne Titelbild (nur Blatt); Logo mit Schriftzug = Kopfleiste (unter 720 px nur Emblem),
   Anmeldeseite, Fuß der Einstellungen, README. Wasserzeichen = `.app::before` (CSS-Maske, Farbe `--watermark`),
   bewusst nicht im Reader, damit der Buchtext ruhig bleibt. Die Anmeldeseite (`server/auth.ts`) bringt ihre
   Farben selbst mit; Palette dort mitziehen.
+- **Titelbild oder Einband** (`src/library/Cover.tsx`, seit 01.01.2027): `importBook` speichert das Titelbild des Buchs, bei
+  PDFs die erste Seite. Zeigt die nur Text, sah die Kachel aus wie ein leeres Blatt. Darum bekommt so ein PDF, wie jedes
+  Buch ohne Bild, einen Navy-Einband mit Titel und Autor. `isTextPage` (`textPage.ts`) urteilt aus der Ferne: 40 Felder pro
+  Zeile, helles Papier, weniger als 1 % dunkle und 3 % farbige Felder. Im Zweifel bleibt das Bild, vergilbte Scans auch.
+  Eingestellt an 126 Anleitungen und Papern und 170 Buchcovern. Nur für PDFs, Titelbilder von EPUBs gelten immer. Entschieden
+  wird beim Anzeigen und im Speicher gemerkt, denn Zeilen in `books` werden nie neu geschrieben; so wirkt es auch für
+  alte Bücher. Bis dahin ist das Bild unsichtbar, sonst blitzte die weiße Seite auf. Die Schrift des Titels richtet sich nach
+  Kachelbreite (`cqi`) und längstem Wort. `plainTitle` (`repo.ts`) lässt Dateiendungen im Titel weg („Skript.pdf.pdf“ → „Skript“), beim
+  Import und beim Lesen; der Titel bei schon gespeicherten Wörtern bleibt. Tests: `tests/text-page.test.ts`, „library: a PDF that
+  starts with text …“ in `e2e/public.spec.ts`.
 - **Zwei Ausgaben** (`src/edition.ts`, Anleitung und Begründungen in `docs/veroeffentlichen.md`): `private` (Besitzer,
   Passwort, Server-DeepL-Key, Drive-Ordnerabgleich) und `public` (alle, eigene Domain, eigene Keys pro Gerät,
   Bücher aus Drive nur einzeln über Googles Auswahlfenster, Abgleich optional). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
@@ -76,6 +86,18 @@ nach Änderungen hier nachtragen.
     sich nicht nachstellen, der genaue Mechanismus in WebKit ist also offen. Zugriff: `getBook`, `allBooks`,
     `saveReadingState` (`src/db/repo.ts`); alte Felder in `books` gelten weiter, bis das Buch einmal bewegt wurde.
     Ist eine Datei verloren, siehe nächster Punkt. Test: `tests/books.test.ts`.
+  - **Bücher nie über einen Index lesen** (gefunden 01.01.2027): Bis Safari 18 gibt WebKit bei einem Zugriff über einen Index
+    (`orderBy`, `where`; Cursor, `get` und `getAll` gleichermaßen) gespeicherte Dateien ohne ihren Ort auf der Platte heraus
+    (`SQLiteIDBCursor::internalFetchNextRecord`, im Zweig von Safari 26 behoben). Solange der Browser läuft, der sie gespeichert
+    hat, fällt das nicht auf, nach dem nächsten Start sind sie unlesbar (`NotFoundError`). Die Bibliothek sortierte über
+    `addedAt`: Statt der Titelbilder standen dort Fragezeichen, und die Prüfung auf verlorene Dateien meldete bei jedem Buch
+    „Datei fehlt“. Der Reader liest über die ID und öffnete alles. Jetzt liest `allBooks` mit `toArray()` (`getAll` über die
+    ID) und sortiert selbst. Die eigene Lesetransaktion umgeht Dexies Zwischenspeicher für Live-Abfragen: Der lieferte nach
+    einem Import die eben gewählte Datei statt der gespeicherten, und die Prüfung sah am Speicher vorbei.
+    Nachgemessen in WebKit 18.5 und 26.0 (Playwright 1.53.2 und 1.54.2), mit dem aus 1.58.0 ist es behoben.
+    Tests: `tests/books.test.ts` und „after the browser was closed“ in `e2e/ipad.spec.ts`. Der startet den Browser mit
+    demselben Profil neu (`launch`), Neuladen zeigt den Fehler nicht. Das Buch kommt dort aus dem Speicher: Zu einer Datei mit
+    Pfad findet WebKit unter Linux das Original wieder.
   - **Verlorene Buchdatei** (nicht nur WebKit; seit 01.01.2027 repariert die App sie selbst): Auf einem Android-Tablet
     (Chrome 138) fehlte die Datei eines Buchs samt Cover (`NotFoundError`), der Eintrag war da. Kurz nach dem letzten
     Blättern war das Tablet ohne Herunterfahren neu gestartet; die App schrieb damals das Buch bei jedem Blättern neu. Der

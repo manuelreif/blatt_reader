@@ -1,3 +1,4 @@
+import { plainTitle } from '../db/repo'
 import { db, type Book, type BookFormat } from '../db/schema'
 import { loadFoliate, metaString } from '../reader/foliate'
 import { fileId } from '../util/hash'
@@ -40,7 +41,7 @@ export async function importBook(file: File): Promise<Book> {
   }
   const book: Book = {
     id,
-    title: metaString(parsed.metadata?.title).trim() || file.name.replace(/\.[^.]+$/, ''),
+    title: metaString(parsed.metadata?.title).trim() || plainTitle(file.name.replace(/\.[^.]+$/, '')),
     author: metaString(parsed.metadata?.author).trim(),
     format: formatOf(file.name),
     fileName: file.name,

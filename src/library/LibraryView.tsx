@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Emblem, Glyph } from '../brand/Logo'
+import { Emblem } from '../brand/Logo'
 import { InstallButton } from '../pwa/InstallButton'
 import { allBooks, deleteBook, quizBooks, type QuizBook } from '../db/repo'
 import { db, type Book } from '../db/schema'
@@ -13,27 +13,12 @@ import { features } from '../edition'
 import { href, navigate } from '../router'
 import { setSetting, useSettings } from '../settings/settings'
 import { BackupReminder } from './BackupReminder'
+import { Cover } from './Cover'
 import { HomeScreenHint } from './HomeScreenHint'
 import { libraryGroups, type LibraryGroup } from './groups'
 import { fileReadable, importBook } from './importBook'
 
 const ACCEPT = '.epub,.pdf,.mobi,.azw3,.azw,.fb2,.fbz,.cbz'
-
-function Cover({ book }: { book: Book }) {
-  const url = useMemo(() => (book.cover ? URL.createObjectURL(book.cover) : null), [book.cover])
-  // the browser can lose the cover along with the book's file
-  const [broken, setBroken] = useState('')
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url)
-  }, [url])
-  if (url && broken !== url) return <img src={url} alt="" className="cover" onError={() => setBroken(url)} />
-  return (
-    <div className="cover cover-placeholder">
-      <Glyph />
-      <span>{book.format.toUpperCase()}</span>
-    </div>
-  )
-}
 
 /** Ids of the books whose file the browser lost (fileReadable); checked again whenever the list changes. */
 function useLostBooks(books: Book[] | undefined): Set<string> {

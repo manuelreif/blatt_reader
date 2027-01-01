@@ -237,7 +237,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
     }
 
     async function saveMark(doc: Document, index: number, span: MarkSpan, color?: HighlightColor, note?: string) {
-      const b = await db.books.get(bookId)
+      const b = await getBook(bookId)
       const h = await addHighlight({
         bookId,
         bookTitle: b?.title ?? '',

@@ -5,6 +5,18 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
+**Behoben (01.01.2027, am Gerät noch zu bestätigen):** Titelbilder in der Bibliothek am iPad.
+- Nach dem nächsten Start der App stand dort statt des Bilds ein Fragezeichen, seit der Prüfung auf verlorene Bücher wohl auch
+  bei jedem Buch „Datei fehlt“, obwohl es sich öffnete. WebKit gibt Dateien unlesbar heraus, wenn man sie über einen Index
+  der Datenbank liest (`docs/architektur.md`, „iPad und iPhone“). Es ging nichts verloren, die Bilder kommen ohne neuen Import
+  wieder.
+- Neu auf allen Geräten: Bücher ohne Titelbild und PDFs, die mit einer reinen Textseite beginnen, bekommen einen Einband mit
+  Titel und Autor. Titel ohne Dateiendung („Skript.pdf.pdf“ → „Skript“).
+
+Geprüft: Fehler in WebKit 18.5 und 26.0 nachgestellt, danach `npm run e2e:ipad` dort grün (Dev und fertiger Build); Unit; E2E
+beider Ausgaben, Dev und fertiger Build; die Erkennung an 126 PDFs und 170 Buchcovern, 54 der PDFs in der App selbst;
+Screenshots 400, 810 und 1080 px, hell und dunkel. **Nicht geprüft:** am iPad selbst.
+
 **Behoben (beide Apps deployt 01.01.2027, am Gerät noch zu bestätigen):** zweiter Test am iPad (Chrome, PDF, mit zwei
 Fingern hineingezoomt).
 - Die Griffe saßen weit neben dem gewählten Wort. WebKit zählt Positionen nach dem Zoomen anders als Chrome
@@ -33,6 +45,11 @@ Live-Seite gleich dem Build. Am echten iPad noch nicht geprüft.
 Dort läuft darum bei jeder Anfrage die Middleware (zählt gegen die 100.000 Function-Aufrufe am Tag, die sich alle Projekte
 teilen), und `/api/translate` antwortet (ohne Key, 503). Keine Secrets betroffen. Abhilfe: Website ohne `functions/`
 hochladen (z. B. `wrangler` aus einem anderen Ordner starten) oder ein `_routes.json` mitgeben.
+
+**Gefunden (01.01.2027, offen):** Bilder im Format JPEG 2000 zeichnet die App in PDFs nicht, die Stelle bleibt weiß, auf allen
+Geräten (mit einem Test-PDF nachgestellt; Konsole: „OpenJPEG failed to initialize“). Das trifft vor allem gescannte Bücher.
+PDF.js braucht dafür `openjpeg.wasm` oder dessen JavaScript-Ersatz und die Option `wasmUrl`. foliate-js liefert die Dateien
+nicht mit und setzt die Option nicht.
 
 **Gefunden (01.01.2027, offen):** Der Laufzeit-Test „is fast enough for a long chapter“ (`tests/vocab-marks.test.ts`, Grenze
 150 ms) fällt im vollen Unit-Lauf manchmal durch, einzeln nicht.
@@ -370,6 +387,8 @@ Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand überne
 **Praxistest auf dem iPad** (öffentliche Adresse, nach dem Deploy; iPadOS-Version notieren: Einstellungen → Allgemein → Info):
 - [ ] Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“: erlaubt die Schule das? Start vom Symbol ohne Browserleiste
 - [ ] Das PDF aus „Dateien“, das vorher scheiterte, öffnet sich; nach Schließen und Neustart der App noch einmal
+- [ ] Bibliothek, nachdem die App ganz geschlossen und neu geöffnet wurde: Das PDF hat einen Einband mit Titel, ein Buch mit
+      Titelbild zeigt es; kein Fragezeichen, kein „Datei fehlt“
 - [ ] PDF, hineingezoomt und verschoben, auch quer: Wort antippen, die Griffe sitzen genau daran (Übersetzen und Markieren);
       einen Griff ziehen, die Auswahl geht mit
 - [ ] Das Fenster reicht über die volle Breite; bei einem Wort weit unten geht es oben auf und verdeckt es nicht
