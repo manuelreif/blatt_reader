@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
-**Behoben (Branch `epub-aufraeumen`, 01.01.2027, nicht deployt):** zwei Fehler beim Verlassen eines EPUBs, beide schon länger da.
+**Behoben (beide Apps deployt 01.01.2027):** zwei Fehler beim Verlassen eines EPUBs, beide schon länger da.
 - **Weiße Seite:** Wer ein EPUB verließ, während es noch aufging (vor der ersten Seite), bekam eine leere App, bis er neu lud. foliate
   wirft in diesem Moment beim Schließen einen Fehler, und der riss die ganze Oberfläche mit. Nachgestellt: vorher 68 von 69
   Versuchen weiß, jetzt 0 von 120.
@@ -14,7 +14,8 @@ erledigte Punkte nach oben in den Stand übernehmen.
   nicht neu berechnet, und Speicher ging keiner verloren. PDFs und WebKit 18.5 (iPad) waren nicht betroffen.
 - Ursache und Lösung: `docs/architektur.md`, „Buch schließen“.
 - Geprüft: Typen, Unit, E2E beider Ausgaben (Dev und fertiger Build), `npm run e2e:ipad` gegen den Build in WebKit 18.5 und 26.0. Der
-  neue Test für den Leerlauf ist ohne die Korrektur rot. **Nicht geprüft:** an echten Geräten.
+  neue Test für den Leerlauf ist ohne die Korrektur rot. Beide Fälle auch in der öffentlichen Live-App nachgestellt: behoben.
+  **Nicht geprüft:** an echten Geräten.
 
 **Neu (Apps und Website deployt 01.01.2027):** Gemini ist neben DeepL wählbar. Sind beide eingerichtet, zeigen Wort- und
 Satz-Popup „+ DeepL“ und „+ Gemini“; hat man beide abgerufen, wechselt ein Tippen zwischen ihnen, ohne neue Anfrage. Ein
