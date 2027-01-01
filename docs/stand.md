@@ -5,6 +5,23 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
+**Tests verschlankt (01.01.2027, nur Tests und Doku, kein Deploy nötig):** Ein voller Durchgang sind 79 statt 152 E2E-Läufe
+(rund 3½ statt gut 6 Minuten ohne Bauen), Unit 390 statt 417. Gegen den fertigen Build laufen nur noch die Tests für das,
+was dort anders ist (10 statt 51); am iPad reicht vor einem Commit WebKit 18.5. Was wann läuft, steht in `CLAUDE.md`.
+- Gegenprobe: 89 Fehler eingebaut, vor denen die gestrichenen und zusammengelegten Tests schützten oder schützen sollten. 88 machen
+  einen verbliebenen Test rot, zum letzten siehe „Offen“. Dabei und beim Durchlesen fielen Prüfungen auf, die verloren gegangen
+  wären; sie stehen jetzt wieder in den Tests: Überschrift ohne Punkt am Satzanfang, Finger der Zwei-Finger-Geste auf der
+  Website, Ergänzungen im PDF-Worker, Installationsknopf in Bibliothek und Einstellungen, CSP der privaten Ausgabe, iPad-Reiter.
+- Neu geprüft: jede Ansicht auf 400 px, DeepL „Automatisch, wenn das Wörterbuch nichts findet“, Gemini-Fehler im Satz-Popup,
+  Links im EPUB außerhalb des Lesemodus, die Adresse in der Login-Bremse (Cloudflare).
+- Der wackelige Laufzeit-Test (`tests/vocab-marks.test.ts`) hat jetzt 1000 statt 150 ms Grenze; eine Suche durch alle gespeicherten
+  Wörter (über 2 s) meldet er weiter.
+- **Offen, auch vorher schon ungeprüft:** dass bei einer Geste mit mehreren Fingern keiner davon ein Wort nachschlägt (`gesture.multi` in
+  `src/reader/selection.ts`). Die Erkennung prüft `tests/reader-modes.test.ts`, im Browser ließ sich der Fehler nicht nachstellen.
+
+Geprüft: Unit fünfmal; E2E beider Ausgaben, Dev und fertiger Build (auch einmal alle Tests gegen den Build); Website;
+`npm run e2e:ipad` in WebKit 18.5 und 26.0, Dev und Build.
+
 **Behoben (beide Apps deployt 01.01.2027, am Gerät noch zu bestätigen):** Titelbilder in der Bibliothek am iPad.
 - Nach dem nächsten Start der App stand dort statt des Bilds ein Fragezeichen, seit der Prüfung auf verlorene Bücher wohl auch
   bei jedem Buch „Datei fehlt“, obwohl es sich öffnete. WebKit gibt Dateien unlesbar heraus, wenn man sie über einen Index
@@ -51,9 +68,6 @@ hochladen (z. B. `wrangler` aus einem anderen Ordner starten) oder ein `_routes.
 Geräten (mit einem Test-PDF nachgestellt; Konsole: „OpenJPEG failed to initialize“). Das trifft vor allem gescannte Bücher.
 PDF.js braucht dafür `openjpeg.wasm` oder dessen JavaScript-Ersatz und die Option `wasmUrl`. foliate-js liefert die Dateien
 nicht mit und setzt die Option nicht.
-
-**Gefunden (01.01.2027, offen):** Der Laufzeit-Test „is fast enough for a long chapter“ (`tests/vocab-marks.test.ts`, Grenze
-150 ms) fällt im vollen Unit-Lauf manchmal durch, einzeln nicht.
 
 **Behoben (31.12.2026, am Gerät noch zu bestätigen):** „Aus Google Drive“ endete in Googles Auswahlfenster mit einer Meldung über einen ungültigen
 API-Schlüssel. Ursache laut Googles Anleitung: Bei einem auf Websites eingeschränkten Schlüssel muss neben der App-Adresse auch

@@ -48,25 +48,10 @@ describe('parseGeminiTranslation', () => {
 })
 
 describe('translateWithGemini', () => {
-  it('asks for JSON with the device key and model', async () => {
-    const f = vi.fn(async () => answer('{"translation": "Ufer"}'))
-    expect(await translateWithGemini('bank', 'the bank of the river', { key: 'k', model: 'm', fetchImpl: f })).toBe('Ufer')
-    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toContain('/models/m:generateContent')
-    expect(JSON.parse(init.body as string).generationConfig.responseMimeType).toBe('application/json')
-  })
-
   it('says so when the answer holds no translation', async () => {
     const f = vi.fn(async () => answer('{"oops": 1}'))
     await expect(translateWithGemini('bank', 'x', { key: 'k', fetchImpl: f })).rejects.toThrow(
       new GeminiError('Gemini hat keine brauchbare Übersetzung geliefert'),
     )
-  })
-
-  it('reports a used-up quota without pointing to copy-paste', async () => {
-    const f = vi.fn(async () => Response.json({}, { status: 429 }))
-    const err = (await translateWithGemini('bank', 'x', { key: 'k', fetchImpl: f }).catch(e => e)) as GeminiError
-    expect(err.status).toBe(429)
-    expect(err.message).not.toContain('Copy-Paste')
   })
 })

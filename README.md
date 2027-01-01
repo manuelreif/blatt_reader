@@ -293,12 +293,15 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
 ```bash
 npm test                          # Unit-Tests (Vitest)
 npm run e2e                       # End-to-End gegen den Dev-Server (Playwright, Test-EPUB/-PDF werden erzeugt)
-npm run build && E2E_PREVIEW=1 npm run e2e   # dasselbe gegen den Produktions-Build, inkl. CSP- und Passwort-Test
+npm run build && E2E_PREVIEW=1 npm run e2e   # gegen den Produktions-Build: nur, was dort anders ist (Passwort, offline …)
 E2E_EDITION=public npm run e2e    # öffentliche Ausgabe (e2e/public.spec.ts), Dev-Server auf Port 5180
-npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dasselbe gegen dist-public/ (Port 4180)
+npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # ebenso gegen dist-public/ (Port 4180), inkl. CSP
 E2E_EDITION=website npm run e2e   # Website frisch mit Testadressen bauen und prüfen (Port 4181, braucht Quarto)
 npm run e2e:ipad                  # öffentliche Ausgabe in WebKit 18.5 und 26.0 wie auf dem iPad (braucht podman oder docker)
+npm run e2e:ipad -- 18.5          # nur die ältere Version, reicht vor einem Commit
 ```
+
+`E2E_PREVIEW=all` statt `1` lässt alle Tests gegen den Build laufen, z. B. nach einem Update von Vite.
 
 Einmalig vorher: `npx playwright install chromium`. Die iPad-Tests laden beim ersten Mal ein Container-Image
 (auf der Platte rund 2,5 GB) und ältere WebKit-Versionen nach `.cache/ipad/`.

@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// E2E_PREVIEW=1 runs the tests against the production build (with CSP and service worker).
+// E2E_PREVIEW=1 runs against the production build, and there only the tests for what the build changes: CSP,
+// service worker, password gate, legal pages, and the parts loaded without the bundler. They carry the tag
+// @build (also run against the dev server) or @build-only (pointless there). E2E_PREVIEW=all runs every test
+// against the build, e.g. after an update of Vite or the PWA plugin.
 // E2E_EDITION=public runs e2e/public.spec.ts against the public edition (src/edition.ts) instead of
 // e2e/app.spec.ts against the private one, on its own ports so a running private dev server is never reused.
 // E2E_EDITION=website builds the website (website/, Quarto) with test addresses and runs e2e/website.spec.ts
@@ -14,7 +17,7 @@ const E2E_WEBSITE = process.env.E2E_EDITION === 'website'
 const port = E2E_WEBSITE ? 4181 : (preview ? 4179 : 5179) + (E2E_PUBLIC ? 1 : 0)
 /** the private production build runs behind the password gate (server/auth.ts) */
 export const E2E_PASSWORD = 'e2e-password'
-/** shows the Google Drive features in the dev server; the tests replace Google with a stub (e2e/drive.spec.ts) */
+/** shows the Google Drive features in the dev server; the tests replace Google with a stub */
 const E2E_GOOGLE_CLIENT_ID = 'e2e-client.apps.googleusercontent.com'
 /** what the public dev server hands Google's picker (src/drive/picker.ts); e2e/public.spec.ts checks it arrives */
 export const E2E_PICKER = { VITE_PUBLIC_GOOGLE_API_KEY: 'e2e-picker-key', VITE_PUBLIC_GOOGLE_APP_ID: '123456789' }
@@ -71,6 +74,9 @@ const ipad = {
 export default defineConfig({
   testDir: 'e2e',
   testMatch: E2E_WEBSITE ? 'website.spec.ts' : E2E_IPAD ? 'ipad.spec.ts' : E2E_PUBLIC ? 'public.spec.ts' : 'app.spec.ts',
+  // (the website is always built, and the iPad suite runs completely in both cases)
+  grep: preview && process.env.E2E_PREVIEW !== 'all' && !E2E_IPAD ? /@build/ : undefined,
+  grepInvert: preview ? undefined : /@build-only/,
   globalSetup: E2E_WEBSITE ? undefined : './e2e/make-fixtures.mjs',
   timeout: 60_000,
   // every iPad test has its own browser profile, so they can run side by side

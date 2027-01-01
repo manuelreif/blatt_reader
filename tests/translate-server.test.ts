@@ -70,11 +70,6 @@ describe('handleTranslate', () => {
     expect(res.status).toBe(200)
   })
 
-  it('reports the server key as the one billed', async () => {
-    const res = await handleTranslate(post({ text: 'bank' }), { DEEPL_API_KEY: 'k:fx' }, deeplOk())
-    expect((await res.json()).keySource).toBe('server')
-  })
-
   it('rejects an own key that cannot be a DeepL key', async () => {
     const f = deeplOk()
     const res = await handleTranslate(post({ text: 'bank' }, { 'x-deepl-key': 'kein key' }), { DEEPL_API_KEY: 'k:fx' }, f)

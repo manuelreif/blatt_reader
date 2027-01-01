@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test as base, type BrowserContext, type Frame, type Page } from '@playwright/test'
 import { makeEpub } from './epub.mjs'
-import { bookFrame, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
+import { bookFrame, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, highlightSize, skipSetup, wordPoint } from './helpers'
 
 const firstPage = async (context: BrowserContext) => context.pages()[0] ?? (await context.newPage())
 
@@ -123,6 +123,8 @@ test('EPUB: a tapped word is found in the dictionary, saved and asked in the qui
   await page.getByTestId('save-term').tap()
   await expect(page.getByTestId('saved-state')).toHaveText('✓ Gespeichert')
 
+  await page.goto('/#/vocab')
+  await expect(page.getByTestId('term-list')).toContainText('estimator')
   await page.goto('/#/quiz')
   await page.getByTestId('reveal').tap()
   await expect(page.getByTestId('card-back')).toContainText('Kalkulationsingenieur') // Ding's first sense
@@ -220,25 +222,6 @@ test('EPUB: read mode turns pages with taps on the sides', async ({ page }) => {
   await page.screenshot({ path: test.info().outputPath('epub-page-2.png') })
   await page.touchscreen.tap(host.x + host.width * 0.1, host.y + host.height / 2)
   await expect.poll(async () => Number(await position.inputValue())).toBeLessThan(second)
-})
-
-test('every view fits upright and sideways', async ({ page }) => {
-  await openBook(page, 'sample.pdf')
-  await bookFrame(page, 'tical model')
-  const book = page.url().replace(/^[^#]*/, '/')
-  for (const [name, size] of [
-    ['hoch', { width: 820, height: 1180 }],
-    ['quer', { width: 1180, height: 820 }],
-  ] as const) {
-    await page.setViewportSize(size)
-    for (const path of ['/#/', book, '/#/vocab', '/#/quiz', '/#/enrich', '/#/settings', '/#/setup']) {
-      await page.goto(path)
-      if (path === book) await bookFrame(page, 'tical model')
-      await page.waitForTimeout(300)
-      expect(await noSideScroll(page), `${path} ${name}`).toBe(true)
-      await page.screenshot({ path: test.info().outputPath(`${name}-${path === book ? 'read' : path.slice(3) || 'library'}.png`) })
-    }
-  }
 })
 
 test.describe('Google Drive (Google replaced by stubs)', () => {

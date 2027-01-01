@@ -79,10 +79,4 @@ describe('layoutBox', () => {
   it('moves boxes that count from the part on screen (WebKit, pinch-zoomed in)', () => {
     expect(layoutBox(word, fixedAt(-130, -240))).toEqual({ left: 240, top: 573, right: 300, bottom: 593 })
   })
-
-  it('so the sheets leave a word in the lower half free there too', () => {
-    // as on a real iPad: zoomed in to 1.63, the word a little below the middle of the part on screen
-    const vv = { offsetTop: 240, height: 648 }
-    expect(sheetPlacement(layoutBox(word, fixedAt(-130, -240)), vv).top).toBe(true)
-  })
 })

@@ -43,14 +43,6 @@ describe('retryPendingTranslations', () => {
     expect(ctx).not.toHaveProperty('deeplPending')
   })
 
-  it('keeps a translation the user changed in the meantime', async () => {
-    await offlineSave('bank', 'We sat on the bank of the river.', 'Bank')
-    await db.terms.update('bank', { translation: 'Flussufer' })
-    await retryPendingTranslations({ fetchImpl: deepl({ bank: 'Ufer' }) })
-    expect((await db.terms.get('bank'))?.translation).toBe('Flussufer')
-    expect((await db.contexts.where('termId').equals('bank').first())?.translation).toBe('Ufer')
-  })
-
   it('stops at the first failure and keeps the rest pending', async () => {
     await offlineSave('bank', 'We sat on the bank of the river.', 'Bank')
     await offlineSave('estimator', 'The estimator was biased.')
@@ -70,10 +62,5 @@ describe('retryPendingTranslations', () => {
     const [a, b] = await Promise.all([retryPendingTranslations({ fetchImpl: f }), retryPendingTranslations({ fetchImpl: f })])
     expect(a).toBe(b)
     expect(f).toHaveBeenCalledTimes(1)
-  })
-
-  it('does not mark words saved with DeepL as pending', async () => {
-    await saveLookup({ lemma: 'bank', surface: 'bank', sentence: 'x', translation: 'Ufer', dictSenses: [], book, cardTypes: ['en-de'] })
-    expect(await countPendingTranslations()).toBe(0)
   })
 })

@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', async ({ page }) => {
+test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', { tag: '@build' }, async ({ page }) => {
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
   await expect(page).toHaveURL(/#\/read\//)
   const frame = await bookFrame(page, 'unbiased estimator')
@@ -65,6 +65,7 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
   await page.goto('/#/enrich')
   await page.getByTestId('enrich-copy').click()
   await expect(page.getByTestId('enrich-prompt')).toHaveValue(/"id": "estimator"/)
+  await expect(page.getByTestId('enrich-gemini')).toHaveCount(0) // only with an own key
   const answer =
     'Hier ist das Ergebnis:\n```json\n' +
     JSON.stringify([
@@ -195,7 +196,24 @@ test('quiz: the card types are chosen in the quiz, a type switched on gets cards
   await expect(page.getByText('Gerade gewählt: Deutsch → Englisch.')).toBeVisible()
 })
 
-test('enrich: words enriched with the old prompt come again, the new answer with three examples replaces the old', async ({ page }) => {
+test('enrich with Gemini: words enriched with the old prompt come again, the new answer with three examples replaces the old', { tag: '@build' }, async ({ page }) => {
+  const entry = (id: string, de: string) => ({
+    id,
+    translation_de: de,
+    explanation_de: `Neue Erklärung zu ${id}.`,
+    examples_en: [`The ${id} is one.`, `A second ${id} here.`, `Yet another ${id}.`],
+  })
+  const requests: { key?: string; url: string; prompt: string }[] = []
+  await page.route('https://generativelanguage.googleapis.com/**', async route => {
+    const req = route.request()
+    const prompt = (req.postDataJSON() as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0].text
+    requests.push({ key: req.headers()['x-goog-api-key'], url: req.url(), prompt })
+    const text = JSON.stringify([entry('variance', 'Varianz'), entry('estimator', 'Schätzer')])
+    await route.fulfill({
+      json: { candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] },
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
   await restoreWords(
     page,
     [
@@ -205,25 +223,23 @@ test('enrich: words enriched with the old prompt come again, the new answer with
     ['en-de'],
     { estimator: { explanationDe: 'Alte Erklärung.', exampleEn: 'An old example with the estimator.', enrichedAt: Date.now() - 1000 } },
   )
+  await page.getByTestId('gemini-key').fill('AIza-e2e')
   await page.goto('/#/enrich')
   await expect(page.getByTestId('enrich-open')).toHaveText('1 Wörter ohne Erklärung, 1 mit älterer Anreicherung')
   await expect(page.getByTestId('enrich-redo')).toContainText('Nach den neuen Wörtern gehen sie')
   await expect(page.getByTestId('enrich-next')).toHaveText('Der nächste Durchgang enthält alle 2 Wörter.')
-  await page.getByTestId('enrich-copy').click()
-  const prompt = await page.getByTestId('enrich-prompt').inputValue()
+  await page.getByTestId('enrich-gemini').click()
+  await expect(page.getByTestId('enrich-result')).toContainText('2 gültig')
+  // straight from the browser, the key only as a header
+  expect(requests).toHaveLength(1)
+  const [{ key, url, prompt }] = requests
+  expect(key).toBe('AIza-e2e')
+  expect(url).not.toContain('AIza')
+  expect(url).toContain('/models/gemini-flash-lite-latest:generateContent')
   // the new word first
   expect(prompt.indexOf('"id": "variance"')).toBeLessThan(prompt.indexOf('"id": "estimator"'))
+  expect(prompt).toContain('The estimator was here.')
   expect(prompt).toContain('"examples_en": genau 3')
-
-  const entry = (id: string, de: string) => ({
-    id,
-    translation_de: de,
-    explanation_de: `Neue Erklärung zu ${id}.`,
-    examples_en: [`The ${id} is one.`, `A second ${id} here.`, `Yet another ${id}.`],
-  })
-  await page.getByTestId('enrich-answer').fill(JSON.stringify([entry('variance', 'Varianz'), entry('estimator', 'Schätzer')]))
-  await page.getByTestId('enrich-check').click()
-  await expect(page.getByTestId('enrich-result')).toContainText('2 gültig')
   // a redo replaces the translation too, unless unticked
   await expect(page.getByTestId('enrich-overwrite')).toBeChecked()
   await expect(page.getByTestId('enrich-result')).toContainText('Schätzer (statt „Schätzwert“)')
@@ -338,23 +354,6 @@ test('quiz as tiles: flip, sort with a button, by dragging and with keys, take b
   await expect(page.getByTestId('term-stats')).toContainText('2× gefragt · 1 richtig · 1 falsch')
 })
 
-test('EPUB: selecting a phrase looks up the phrase', async ({ page }) => {
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  const frame = await bookFrame(page, 'gave up')
-  await frame.evaluate(() => {
-    const p = document.getElementById('p3')!.firstChild as Text
-    const i = p.data.indexOf('gave up')
-    const r = document.createRange()
-    r.setStart(p, i)
-    r.setEnd(p, i + 'gave up'.length)
-    document.getSelection()!.removeAllRanges()
-    document.getSelection()!.addRange(r)
-  })
-  const sheet = page.getByTestId('lookup-sheet')
-  await expect(sheet).toContainText('gave up')
-  await expect(sheet).toContainText('Grundform: give up')
-})
-
 /** Selects the whole paragraph `id` in the book frame, as dragging the selection handles would. */
 const selectParagraph = (frame: Frame, id: string) =>
   frame.evaluate(pid => {
@@ -366,13 +365,26 @@ const selectParagraph = (frame: Frame, id: string) =>
 
 const P2 = 'Every estimator has a variance. The unbiased estimator was surprisingly reliable.'
 
-test('EPUB: selecting sentences translates them on request and keeps the translation as a mark note', async ({ page }) => {
+test('EPUB: a selected phrase is looked up, sentences are translated on request, the translation is kept as a mark note', async ({ page }) => {
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
   const frame = await bookFrame(page, 'unbiased estimator')
+  await frame.evaluate(() => {
+    const p = document.getElementById('p3')!.firstChild as Text
+    const i = p.data.indexOf('gave up')
+    const r = document.createRange()
+    r.setStart(p, i)
+    r.setEnd(p, i + 'gave up'.length)
+    document.getSelection()!.removeAllRanges()
+    document.getSelection()!.addRange(r)
+  })
+  const lookup = page.getByTestId('lookup-sheet')
+  await expect(lookup).toContainText('gave up')
+  await expect(lookup).toContainText('Grundform: give up')
+
   await selectParagraph(frame, 'p2')
   const sheet = page.getByTestId('passage-sheet')
   await expect(sheet).toContainText(P2)
-  await expect(page.getByTestId('lookup-sheet')).toHaveCount(0)
+  await expect(lookup).toHaveCount(0)
   await expect(page.getByTestId('passage-deepl')).toBeVisible()
   expect(deeplRequests).toEqual([])
 
@@ -409,57 +421,6 @@ const VOCAB_WORDS: [string, string][] = [
   ['give up', 'aufgeben'],
 ]
 const VOCAB_EXTRA = { river: { status: 4 }, bank: { status: 6 }, 'give up': { forms: ['give up', 'gave up'] } }
-
-test('EPUB: saved words are underlined by learning status, switched with the key w and in the settings', async ({ page }) => {
-  await restoreWords(page, VOCAB_WORDS, ['en-de'], VOCAB_EXTRA)
-  await page.goto('/')
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  await expect(page).toHaveURL(/#\/read\//)
-  const bookUrl = page.url()
-  let frame = await bookFrame(page, 'unbiased estimator')
-
-  // off unless switched on
-  await page.waitForTimeout(300)
-  expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
-
-  await page.keyboard.press('w')
-  await expect(page.getByTestId('reader-toast')).toHaveText('Gespeicherte Wörter unterstrichen')
-  await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['estimator', 'estimator', 'gave up'])
-  expect(await highlightTexts(frame, 'vr-vocab-learning')).toEqual(['river'])
-  // the known word "bank" stays plain, and the key does not touch the mode
-  await expect(page.getByTestId('mode-switch')).toContainText('Übersetzen')
-
-  // a word saved now is underlined at once
-  await clickWord(page, frame, 'splendid')
-  await page.getByTestId('save-term').click()
-  await expect(page.getByTestId('saved-state')).toHaveText('✓ Gespeichert')
-  await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toContain('splendid')
-
-  // a word set to "Bekannt" loses its line
-  await page.goto('/#/vocab/estimator')
-  await page.getByLabel('Status').selectOption({ label: 'Bekannt' })
-  await page.goto(bookUrl)
-  frame = await bookFrame(page, 'unbiased estimator')
-  await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['splendid', 'gave up'])
-
-  // the settings show the switch, and turning it off there clears the lines
-  await page.goto('/#/settings')
-  await expect(page.getByTestId('mark-vocab')).toBeChecked()
-  await page.getByTestId('mark-vocab').click()
-  await expect(page.getByTestId('mark-vocab')).not.toBeChecked()
-  await page.goto(bookUrl)
-  frame = await bookFrame(page, 'unbiased estimator')
-  await page.waitForTimeout(300)
-  expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
-  expect(await highlightSize(frame, 'vr-vocab-learning')).toBe(0)
-
-  // and w switches it on and off again
-  await page.keyboard.press('w')
-  await expect.poll(() => highlightSize(frame, 'vr-vocab-learning')).toBe(1)
-  await page.keyboard.press('w')
-  await expect(page.getByTestId('reader-toast')).toHaveText('Unterstreichung aus')
-  await expect.poll(() => highlightSize(frame, 'vr-vocab-learning')).toBe(0)
-})
 
 test.describe('touch screen', () => {
   test.use({ hasTouch: true })
@@ -566,11 +527,50 @@ test.describe('touch screen', () => {
     expect(await refused('touch')).toEqual([false, false])
   })
 
-  test('EPUB: a three-finger tap underlines the saved words and takes the lines away again', async ({ page }) => {
+  test('EPUB: saved words are underlined by learning status, switched with the key w, in the settings and with three fingers', async ({ page }) => {
     await restoreWords(page, VOCAB_WORDS, ['en-de'], VOCAB_EXTRA)
     await page.goto('/')
     await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-    const frame = await bookFrame(page, 'unbiased estimator')
+    await expect(page).toHaveURL(/#\/read\//)
+    const bookUrl = page.url()
+    let frame = await bookFrame(page, 'unbiased estimator')
+
+    // off unless switched on
+    await page.waitForTimeout(300)
+    expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
+
+    await page.keyboard.press('w')
+    await expect(page.getByTestId('reader-toast')).toHaveText('Gespeicherte Wörter unterstrichen')
+    await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['estimator', 'estimator', 'gave up'])
+    expect(await highlightTexts(frame, 'vr-vocab-learning')).toEqual(['river'])
+    // the known word "bank" stays plain, and the key does not touch the mode
+    await expect(page.getByTestId('mode-switch')).toContainText('Übersetzen')
+
+    // a word saved now is underlined at once
+    await clickWord(page, frame, 'splendid')
+    await page.getByTestId('save-term').click()
+    await expect(page.getByTestId('saved-state')).toHaveText('✓ Gespeichert')
+    await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toContain('splendid')
+
+    // a word set to "Bekannt" loses its line
+    await page.goto('/#/vocab/estimator')
+    await page.getByLabel('Status').selectOption({ label: 'Bekannt' })
+    await page.goto(bookUrl)
+    frame = await bookFrame(page, 'unbiased estimator')
+    await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['splendid', 'gave up'])
+
+    // the settings show the switch, and turning it off there clears the lines
+    await page.goto('/#/settings')
+    await expect(page.getByTestId('mark-vocab')).toBeChecked()
+    await page.getByTestId('mark-vocab').click()
+    await expect(page.getByTestId('mark-vocab')).not.toBeChecked()
+    await page.goto(bookUrl)
+    frame = await bookFrame(page, 'unbiased estimator')
+    await page.waitForTimeout(300)
+    expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
+    expect(await highlightSize(frame, 'vr-vocab-learning')).toBe(0)
+
+    // a three-finger tap switches it on: neither a mode switch nor a lookup of the word under the fingers
     const { x, y } = await wordPoint(frame, 'estimator', 1)
     const cdp = await page.context().newCDPSession(page)
     const tap = async (fingers: number) => {
@@ -578,24 +578,20 @@ test.describe('touch screen', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
-
     await tap(3)
     await expect(page.getByTestId('reader-toast')).toHaveText('Gespeicherte Wörter unterstrichen')
-    await expect.poll(() => highlightTexts(frame, 'vr-vocab-new')).toEqual(['estimator', 'estimator', 'gave up'])
-    // neither a mode switch nor a lookup of the word under the fingers
+    await expect.poll(() => highlightSize(frame, 'vr-vocab-learning')).toBe(1)
     await page.waitForTimeout(500)
     await expect(page.getByTestId('mode-switch')).toContainText('Übersetzen')
     await expect(page.getByTestId('lookup-sheet')).toHaveCount(0)
 
-    await tap(3)
+    // w switches it off again, two fingers still switch the mode
+    await page.keyboard.press('w')
     await expect(page.getByTestId('reader-toast')).toHaveText('Unterstreichung aus')
-    await expect.poll(() => highlightSize(frame, 'vr-vocab-new')).toBe(0)
-
-    // two fingers still switch the mode
-    await page.waitForTimeout(500)
+    await expect.poll(() => highlightSize(frame, 'vr-vocab-learning')).toBe(0)
     await tap(2)
     await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
-    expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
+    expect(await highlightSize(frame, 'vr-vocab-learning')).toBe(0)
     await cdp.detach()
   })
 
@@ -700,151 +696,6 @@ test.describe('touch screen', () => {
   })
 })
 
-test('EPUB: pinch-zoomed in, the lookup sheet shows completely and at normal size', async ({ page }) => {
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  const frame = await bookFrame(page, 'splendid')
-  await clickWord(page, frame, 'splendid')
-  await expect(page.getByTestId('lookup-sheet')).toBeVisible()
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 })
-  await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBe(2)
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const r = document.querySelector('[data-testid=lookup-sheet]')!.getBoundingClientRect()
-        const vv = window.visualViewport!
-        const inside =
-          r.left >= vv.offsetLeft - 1 &&
-          r.top >= vv.offsetTop - 1 &&
-          r.right <= vv.offsetLeft + vv.width + 1 &&
-          r.bottom <= vv.offsetTop + vv.height + 1
-        // on screen as wide as without zoom (380 px next to the book on a wide screen)
-        return { inside, width: Math.round(r.width * vv.scale) }
-      }),
-    )
-    .toEqual({ inside: true, width: 380 })
-  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
-  await cdp.detach()
-})
-
-test('install button: appears when the browser offers installation and replays its dialog', async ({ page }) => {
-  // Chrome's real beforeinstallprompt needs an installable, engaged page; a synthetic one behaves the same for the app
-  const offerInstall = (outcome: 'accepted' | 'dismissed') =>
-    page.evaluate(o => {
-      const e = new Event('beforeinstallprompt', { cancelable: true }) as Event & Record<string, unknown>
-      e.prompt = async () => void ((window as unknown as Record<string, number>).promptCalls = ((window as unknown as Record<string, number>).promptCalls ?? 0) + 1)
-      e.userChoice = Promise.resolve({ outcome: o })
-      window.dispatchEvent(e)
-    }, outcome)
-  const promptCalls = () => page.evaluate(() => (window as unknown as Record<string, number>).promptCalls ?? 0)
-
-  await expect(page.getByText('Noch keine Bücher')).toBeVisible()
-  await expect(page.getByTestId('install-app')).toHaveCount(0)
-  await offerInstall('dismissed')
-  await page.getByTestId('install-app').click()
-  expect(await promptCalls()).toBe(1)
-  await expect(page.getByTestId('install-app')).toHaveCount(0)
-
-  await page.goto('/#/settings')
-  await offerInstall('accepted')
-  await page.getByTestId('install-app').click()
-  expect(await promptCalls()).toBe(2)
-  await expect(page.getByText('Läuft als installierte App')).toBeVisible()
-})
-
-test('settings: an own DeepL key goes along with every request and is kept on the device', async ({ page }) => {
-  const keys: (string | undefined)[] = []
-  await page.route('**/api/translate', async route => {
-    const key = route.request().headers()['x-deepl-key']
-    keys.push(key)
-    await route.fulfill({ json: { translation: 'Ufer', billedCharacters: 4, keySource: key ? 'own' : 'server' } })
-  })
-  await page.goto('/#/settings')
-  await page.getByRole('button', { name: 'DeepL testen' }).click()
-  await expect(page.getByText('(abgerechnet: 4 Zeichen, Key des Servers)')).toBeVisible()
-
-  await page.getByTestId('deepl-key').fill('1234abcd-ef:fx')
-  await page.getByRole('button', { name: 'DeepL testen' }).click()
-  await expect(page.getByText('(abgerechnet: 4 Zeichen, eigener Key)')).toBeVisible()
-  expect(keys).toEqual([undefined, '1234abcd-ef:fx'])
-
-  await page.reload()
-  await expect(page.getByTestId('deepl-key')).toHaveValue('1234abcd-ef:fx')
-})
-
-test('Gemini: with an own key the words are enriched in one step, straight from the browser', async ({ page }) => {
-  const requests: { key?: string; url: string; prompt: string }[] = []
-  await page.route('https://generativelanguage.googleapis.com/**', async route => {
-    const req = route.request()
-    const prompt = (req.postDataJSON() as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0].text
-    requests.push({ key: req.headers()['x-goog-api-key'], url: req.url(), prompt })
-    // "Gemini testen" translates "bank" in its sentence, like a lookup without DeepL
-    const items = prompt.includes('Translate only "bank"')
-      ? { translation: 'Ufer' }
-      : prompt.includes('"id": "estimator"')
-      ? [
-          {
-            id: 'estimator',
-            translation_de: 'Schätzer',
-            explanation_de: 'Eine Funktion der Daten, die einen unbekannten Parameter schätzt.',
-            examples_en: ['The sample mean is an unbiased estimator.'],
-            ipa: '/ˈɛstɪmeɪtə/',
-            mnemonic_de: '',
-            confusables: [],
-          },
-        ]
-      : []
-    await route.fulfill({
-      json: { candidates: [{ content: { parts: [{ text: JSON.stringify(items) }] }, finishReason: 'STOP' }] },
-      headers: { 'access-control-allow-origin': '*' },
-    })
-  })
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  const frame = await bookFrame(page, 'unbiased estimator')
-  await clickWord(page, frame, 'estimator', 1)
-  await page.getByTestId('save-term').click()
-  await expect(page.getByTestId('saved-state')).toBeVisible()
-
-  // without a key there is no Gemini button
-  await page.goto('/#/enrich')
-  await expect(page.getByTestId('enrich-copy')).toBeVisible()
-  await expect(page.getByTestId('enrich-gemini')).toHaveCount(0)
-
-  await page.goto('/#/settings')
-  await page.getByTestId('gemini-key').fill('AIza-e2e')
-  await page.getByRole('button', { name: 'Gemini testen' }).click()
-  await expect(page.getByText(/^OK: „bank“/)).toBeVisible()
-
-  await page.goto('/#/enrich')
-  await page.getByTestId('enrich-gemini').click()
-  await expect(page.getByTestId('enrich-result')).toContainText('1 gültig')
-  await page.getByTestId('enrich-apply').click()
-  await expect(page.getByText('1 Wörter angereichert')).toBeVisible()
-  expect(requests).toHaveLength(2)
-  expect(requests.every(r => r.key === 'AIza-e2e' && !r.url.includes('AIza'))).toBe(true)
-  expect(requests[1].url).toContain('/models/gemini-flash-lite-latest:generateContent')
-  expect(requests[1].prompt).toContain('The unbiased estimator was surprisingly reliable.')
-
-  await page.goto('/#/vocab')
-  await page.getByTestId('term-list').getByText('estimator').click()
-  await expect(page.getByTestId('term-detail')).toContainText('Eine Funktion der Daten')
-})
-
-test('settings: "always" asks DeepL at once, for words and for sentences', async ({ page }) => {
-  await page.goto('/#/settings')
-  await page.getByTestId('deepl-mode').selectOption('always')
-  await page.goto('/#/')
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  const frame = await bookFrame(page, 'unbiased estimator')
-  await clickWord(page, frame, 'estimator', 1)
-  await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
-  await expect(page.getByTestId('deepl-request')).toHaveCount(0)
-
-  await page.keyboard.press('Escape')
-  await selectParagraph(frame, 'p2')
-  await expect(page.getByTestId('passage-translation')).toHaveText(`DE:${P2}`)
-})
-
 test('EPUB: reader modes – read mode looks nothing up, marks are kept with color and note', async ({ page }) => {
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
   let frame = await bookFrame(page, 'splendid')
@@ -919,23 +770,35 @@ test('EPUB: reader modes – read mode looks nothing up, marks are kept with col
   await page.keyboard.press('u')
   await clickWord(page, frame, 'splendid')
   await expect(page.getByTestId('lookup-sheet')).toContainText('splendid')
+  // links count only in read mode: here a tap looks the word up (following an outside link would open a tab)
+  await page.keyboard.press('Escape')
+  await page.context().route('https://example.org/**', r => r.fulfill({ body: 'linked page' }))
+  await frame.evaluate(() => document.querySelector('#p4 a')!.setAttribute('href', 'https://example.org/glossary'))
+  await clickWord(page, frame, 'glossary')
+  await expect(page.getByTestId('lookup-sheet')).toContainText('See the glossary for details.')
+  await page.waitForTimeout(300)
+  expect(page.context().pages()).toHaveLength(1)
 })
 
-test('PDF: a word hyphenated across lines is joined', async ({ page }) => {
+test('PDF text layer: saved words are underlined, a word across a line end is joined, a mark comes back after a reload', async ({ page }) => {
+  await restoreWords(page, [['statistical', 'statistisch'], ['survey', 'Umfrage']], ['en-de'], { survey: { status: 3 } })
+  await page.getByTestId('mark-vocab').click()
+  await expect(page.getByTestId('mark-vocab')).toBeChecked()
+  await page.goto('/')
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
-  await expect(page).toHaveURL(/#\/read\//)
-  const frame = await bookFrame(page, 'tical model')
+  let frame = await bookFrame(page, 'tical model')
+  await expect.poll(() => highlightSize(frame, 'vr-vocab-new')).toBe(1)
+  expect((await highlightTexts(frame, 'vr-vocab-new'))[0].replace(/\s/g, '')).toBe('statis-tical')
+  expect(await highlightTexts(frame, 'vr-vocab-learning')).toEqual(['survey'])
+
   await clickWord(page, frame, 'tical model', 0, 2)
   const sheet = page.getByTestId('lookup-sheet')
   await expect(sheet).toContainText('statistical')
   await expect(sheet).toContainText('We fit a statistical model to the survey data.')
   await page.getByTestId('deepl-request').click()
   await expect(page.getByTestId('translation-input')).toHaveValue('statistisch')
-})
+  await page.keyboard.press('Escape')
 
-test('PDF: a mark is drawn on the text layer and comes back after a reload', async ({ page }) => {
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
-  let frame = await bookFrame(page, 'tical model')
   await page.keyboard.press('m')
   await clickWord(page, frame, 'survey')
   await expect(page.getByTestId('mark-sheet')).toContainText('survey')
@@ -943,18 +806,6 @@ test('PDF: a mark is drawn on the text layer and comes back after a reload', asy
   await page.reload()
   frame = await bookFrame(page, 'tical model')
   await expect.poll(() => highlightSize(frame, 'vr-hl-yellow')).toBe(1)
-})
-
-test('PDF: saved words are underlined on the text layer, also across a line end', async ({ page }) => {
-  await restoreWords(page, [['statistical', 'statistisch'], ['survey', 'Umfrage']], ['en-de'], { survey: { status: 3 } })
-  await page.getByTestId('mark-vocab').click()
-  await expect(page.getByTestId('mark-vocab')).toBeChecked()
-  await page.goto('/')
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
-  const frame = await bookFrame(page, 'tical model')
-  await expect.poll(() => highlightSize(frame, 'vr-vocab-new')).toBe(1)
-  expect((await highlightTexts(frame, 'vr-vocab-new'))[0].replace(/\s/g, '')).toBe('statis-tical')
-  expect(await highlightTexts(frame, 'vr-vocab-learning')).toEqual(['survey'])
 })
 
 test('PDF: links count only in read mode, elsewhere a tap looks up the word under the link', async ({ page }) => {
@@ -982,22 +833,7 @@ test('PDF: links count only in read mode, elsewhere a tap looks up the word unde
   await expect(sheet).toHaveCount(0)
 })
 
-test('EPUB: outside read mode a tap on a link looks the word up', async ({ page }) => {
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  const frame = await bookFrame(page, 'glossary')
-  await clickWord(page, frame, 'glossary')
-  await expect(page.getByTestId('lookup-sheet')).toContainText('See the glossary for details.')
-})
-
-test('production build: scripts inside an EPUB are blocked by the CSP', async ({ page }) => {
-  test.skip(!process.env.E2E_PREVIEW, 'CSP is only set in the production build')
-  await page.setInputFiles('[data-testid=book-input]', fixture('scripted.epub'))
-  await bookFrame(page, 'unbiased estimator')
-  await page.waitForTimeout(500)
-  expect(await page.evaluate(() => document.body.dataset.pwned)).toBeUndefined()
-})
-
-test('dictionary: stored completely for offline use, then found without network', async ({ page }) => {
+test('dictionary: stored completely for offline use, then found without network', { tag: '@build' }, async ({ page }) => {
   await page.goto('/#/settings')
   const section = page.getByTestId('dict-offline')
   await expect(section).toContainText(/Offline gespeichert: \d+ von 558 Teilen/)
@@ -1013,25 +849,26 @@ test('dictionary: stored completely for offline use, then found without network'
   await expect(page.getByTestId('lookup-sheet')).toContainText('Schätzfunktion')
 })
 
-test.describe('offline (no service worker, so page.route sees every request)', () => {
+test.describe('no service worker, so page.route sees every request', () => {
   test.use({ serviceWorkers: 'block' })
 
-  test('dictionary: a part not stored yet shows a hint instead of "no entry"', async ({ page }) => {
-    await page.route(/\/dict\/en-de\/(?!index)[^/]+\.json$/, r => r.abort())
-    await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-    const frame = await bookFrame(page, 'unbiased estimator')
-    await clickWord(page, frame, 'estimator', 1)
-    await expect(page.getByTestId('dict-unavailable')).toBeVisible()
-    await expect(page.getByTestId('lookup-sheet')).not.toContainText('Kein Eintrag')
-  })
-
-  test('DeepL: a word saved offline gets its translation later', async ({ page }) => {
+  test('offline: a dictionary part not stored yet shows a hint, a word saved without DeepL gets its translation later', async ({ page }) => {
     const offline = (route: Route) => route.abort()
+    const parts = /\/dict\/en-de\/(?!index)[^/]+\.json$/
+    await page.route(parts, offline)
     await page.route('**/api/translate', offline)
     await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
     const frame = await bookFrame(page, 'unbiased estimator')
     await clickWord(page, frame, 'estimator', 1)
     const sheet = page.getByTestId('lookup-sheet')
+    await expect(page.getByTestId('dict-unavailable')).toBeVisible()
+    await expect(sheet).not.toContainText('Kein Eintrag')
+    await page.keyboard.press('Escape')
+
+    // the dictionary is there, DeepL is not
+    await page.unroute(parts, offline)
+    await clickWord(page, frame, 'estimator', 1)
+    await expect(sheet).toContainText('Schätzfunktion')
     await page.getByTestId('deepl-request').click()
     await expect(sheet).toContainText('Keine Verbindung')
     await expect(page.getByTestId('translation-input')).not.toHaveValue('') // dictionary fallback
@@ -1053,40 +890,38 @@ test.describe('offline (no service worker, so page.route sees every request)', (
     await expect(detail).toContainText('im Satz: Schätzer')
     await expect(page.getByTestId('term-list')).toContainText('Schätzer')
   })
-})
 
-test("DeepL's quota used up: with a Gemini key, Gemini steps in", async ({ page }) => {
-  await page.route('**/api/translate', route =>
-    route.fulfill({ status: 502, json: { error: 'DeepL-Key des Servers: Kontingent aufgebraucht', quota: true } }),
-  )
-  const prompts: string[] = []
-  await page.route('https://generativelanguage.googleapis.com/**', async route => {
-    prompts.push((route.request().postDataJSON() as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0].text)
-    await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: '{"translation": "Schätzer"}' }] } }] } })
+  test('settings: DeepL asked at once, only without a dictionary entry or always, for words and for sentences', async ({ page }) => {
+    await page.route('**/dict/en-de/es.json', route => route.fulfill({ json: {} })) // no entry for "estimator"
+    await page.goto('/#/settings')
+    await page.getByTestId('deepl-mode').selectOption('fallback')
+    await page.goto('/#/')
+    await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+    let frame = await bookFrame(page, 'unbiased estimator')
+    await clickWord(page, frame, 'splendid')
+    await expect(page.getByTestId('translation-input')).not.toHaveValue('') // the dictionary's
+    await expect(page.getByTestId('deepl-request')).toBeVisible()
+    expect(deeplRequests).toEqual([])
+    await page.keyboard.press('Escape')
+    await clickWord(page, frame, 'estimator', 1)
+    await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
+    expect(deeplRequests.map(r => r.text)).toEqual(['estimator'])
+
+    await page.goto('/#/settings')
+    await page.getByTestId('deepl-mode').selectOption('always')
+    await page.goBack()
+    frame = await bookFrame(page, 'unbiased estimator')
+    await clickWord(page, frame, 'splendid')
+    await expect(page.getByTestId('translation-input')).toHaveValue('DE:splendid')
+    await expect(page.getByTestId('deepl-request')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await selectParagraph(frame, 'p2')
+    await expect(page.getByTestId('passage-translation')).toHaveText(`DE:${P2}`)
   })
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  const frame = await bookFrame(page, 'unbiased estimator')
-
-  // without a Gemini key the quota error stays
-  await clickWord(page, frame, 'estimator', 1)
-  await expect(page.getByTestId('deepl-request')).toHaveText('+ DeepL') // the server lends its DeepL key
-  await page.getByTestId('deepl-request').click()
-  await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent aufgebraucht')
-  expect(prompts).toEqual([])
-
-  await page.goto('/#/settings')
-  await page.getByTestId('gemini-key').fill('AIza-e2e')
-  await page.goBack()
-  const again = await bookFrame(page, 'unbiased estimator')
-  await clickWord(page, again, 'estimator', 1)
-  await page.getByTestId('deepl-request').click()
-  await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
-  await expect(page.getByTestId('lookup-sheet')).toContainText('Übersetzung (Gemini)')
-  expect(prompts).toHaveLength(1)
 })
 
-test('production build: password gate', async ({ browser, request }) => {
-  test.skip(!process.env.E2E_PREVIEW, 'the gate runs in the preview server, started with APP_PASSWORD')
+// (the gate runs in the preview server only, started with APP_PASSWORD)
+test('production build: password gate', { tag: '@build-only' }, async ({ browser, request }) => {
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
   const page = await context.newPage()
   await page.goto('/')
@@ -1097,6 +932,9 @@ test('production build: password gate', async ({ browser, request }) => {
   await page.getByLabel('Passwort').fill(E2E_PASSWORD)
   await page.getByRole('button', { name: 'Anmelden' }).click()
   await expect(page.locator('nav')).toContainText('Bibliothek')
+  // the CSP is there and as strict as it should be (that it blocks scripts inside books: public.spec.ts)
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
+  expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client;")
   const cookie = (await context.cookies()).find(c => c.name === 'vr_session')
   expect(cookie?.httpOnly).toBe(true)
   expect(cookie!.expires * 1000 - Date.now()).toBeGreaterThan(390 * 24 * 60 * 60 * 1000)
@@ -1152,7 +990,7 @@ test.describe('Google Drive (Google replaced by a stub)', () => {
   // page.route does not see requests that a service worker makes
   test.use({ serviceWorkers: 'block' })
 
-  test('books arrive by themselves, a removed one stays away, vocabulary goes both ways', async ({ page }) => {
+  test('books arrive by themselves, a removed one stays away, vocabulary goes both ways', { tag: '@build' }, async ({ page }) => {
     const fake = await mockGoogle(page)
     // "another device" connected before: app folder with a book and the sync file holding one word;
     // it still has the name from before the rename, which stays in use
@@ -1296,7 +1134,7 @@ test.describe('book files on disk', () => {
     return { context, page }
   }
 
-  test('a book whose file the browser lost comes back from Google Drive, by a tap or with the sync', async ({}, info) => {
+  test('reading writes the book only once; a file the browser lost comes back from Google Drive, by a tap or with the sync', async ({}, info) => {
     const profile = info.outputPath('profile')
     let { context, page } = await launch(profile)
     let fake = await mockGoogle(page)
@@ -1326,6 +1164,9 @@ test.describe('book files on disk', () => {
     await page.keyboard.press('ArrowRight')
     await expect(label()).toContainText('Seite 2 /')
     await page.waitForTimeout(1500) // the reader saves the position after a pause
+    // and does not write the book again for it: one copy on the disk (src/db/repo.ts saveReadingState)
+    const size = statSync(fixture('pages.pdf')).size
+    expect(blobFiles(profile).filter(f => statSync(f).size === size)).toHaveLength(1)
     // the login is over: no sync by itself after the restart
     await page.evaluate(() => localStorage.setItem('vr_google_token', JSON.stringify({ accessToken: 'old', expiresAt: 0 })))
 
@@ -1357,8 +1198,8 @@ test.describe('book files on disk', () => {
     await context.close()
   })
 
-  test('production build: a book opens without a network, also after a restart', async ({}, info) => {
-    test.skip(!process.env.E2E_PREVIEW, 'the service worker that keeps the app itself is only in the build')
+  // (the service worker that keeps the app itself is only in the build)
+  test('production build: a book opens without a network, also after a restart', { tag: '@build-only' }, async ({}, info) => {
     const open = () =>
       chromium.launchPersistentContext(info.outputPath('profile'), { baseURL: info.project.use.baseURL, viewport: { width: 400, height: 800 } })
     let context = await open()
@@ -1379,31 +1220,6 @@ test.describe('book files on disk', () => {
     await page.locator('.book-open').click()
     await expect(page.locator('.reader-foot .muted')).toContainText('Seite 1 /')
     await bookFrame(page, 'The story goes on and on.')
-    await context.close()
-  })
-
-  test('reading does not write the book again: it takes the same space after many pages', async ({}, info) => {
-    const profile = info.outputPath('profile')
-    const size = statSync(fixture('pages.pdf')).size
-    /** how many copies of the book are on the disk */
-    const copies = () => blobFiles(profile).filter(f => statSync(f).size === size).length
-    const { context, page } = await launch(profile)
-    await page.goto('/')
-    await page.setInputFiles('[data-testid=book-input]', fixture('pages.pdf'))
-    const label = page.locator('.reader-foot .muted')
-    await expect(label).toContainText('Seite 1 /')
-    await expect.poll(copies).toBe(1)
-    for (let round = 0; round < 3; round++) {
-      await page.keyboard.press('ArrowRight')
-      await expect(label).toContainText('Seite 2 /')
-      await page.waitForTimeout(1200) // the reader saves the position after a pause
-      await page.keyboard.press('ArrowLeft')
-      await expect(label).toContainText('Seite 1 /')
-      await page.waitForTimeout(1200)
-      await page.reload()
-      await expect(label).toContainText('Seite 1 /')
-    }
-    expect(copies()).toBe(1)
     await context.close()
   })
 })

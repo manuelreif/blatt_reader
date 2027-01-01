@@ -210,9 +210,10 @@ kommt ganz aus dem eigenen CSS.
 6. [x] **E2E-Tests** (`E2E_EDITION=website npm run e2e`, `e2e/website.spec.ts`, 12.12.2026): baut die Seite frisch
    mit Testadressen (`E2E_SITE` in `playwright.config.ts`) und liefert sie mit ihren `_headers` aus wie Pages
    (`e2e/serve-website.mjs`, Port 4181, unbekannte Pfade 404). Prüft: QR-Code dekodiert (jsQR) = App-Adresse,
-   am Computer QR statt Knöpfen, am Handy (400 px, Android) Knopf statt QR und der Android-Reiter vorgewählt; alle
-   vier Seiten ohne fremde Anfragen, CSP- oder Skriptfehler; alle Links (Seiten und Dateien 200, Anker vorhanden,
-   fremde nur https, Mail nur die Impressum-Adresse); Impressum mit den Angaben; Demo, Reiter (Pfeile, Pos1, Ende)
+   am Computer QR statt Knöpfen, am Handy (400 px, Android) Knopf statt QR und der Android-Reiter vorgewählt (die
+   anderen Geräte in `tests/website.test.ts`); in einem Durchgang alle vier Seiten ohne fremde Anfragen, CSP- oder
+   Skriptfehler, CSP ohne `unsafe-inline`, E-Mail nie im Klartext im HTML, alle Links (Seiten und Dateien 200, Anker
+   vorhanden, fremde nur https, Mail nur die Impressum-Adresse), Impressum mit den Angaben; Demo, Reiter (Pfeile, Pos1, Ende)
    und Fragen per Tastatur; kein Querscrollen bei 400 px, auch mit offener Karte.
 7. [x] **Doku:** `docs/veroeffentlichen.md` (Adresse `app.<domain>`, drittes Cloudflare-Projekt, Mail-Einträge und
    DNSSEC beim Umzug, Platzhalter-Einträge vor den eigenen Domains löschen, 12.12.2026).
@@ -271,5 +272,5 @@ npm run dev:website      # öffnet http://localhost:5181, lädt nach jedem Speic
 - **Nicht als Klassen verwenden:** `section` (Pandoc verschluckt sie), `aside` und `column-margin` (Quarto macht
   daraus Randnotizen). Neue Klassen brauchen Regeln in `assets/style.css`.
 - **Ehrlichkeit:** Jede Aussage muss die App heute schon erfüllen.
-- Vor dem Commit: `npm test` (prüft u. a. die Variablen und die Demo-Wörter) und ein Blick auf `npm run dev:website`
+- Vor dem Commit: `npm test` (prüft u. a. die Variablen und die Demo-Wörter), `E2E_EDITION=website npm run e2e` und ein Blick auf `npm run dev:website`
   am Handy-Format (Chrome-Entwicklertools, 390 px).

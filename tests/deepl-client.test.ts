@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/db/schema'
 import { setSetting } from '../src/settings/settings'
-import { cachedTranslation, pickTranslator, TranslateError, translateInContext } from '../src/translate/deepl'
+import { cachedTranslation, pickTranslator, translateInContext } from '../src/translate/deepl'
 
 const GEMINI = 'https://generativelanguage.googleapis.com/'
 const geminiAnswer = (text: string) => Response.json({ candidates: [{ content: { parts: [{ text }] } }] })
@@ -32,11 +32,6 @@ describe('translateInContext', () => {
     const r = await translateInContext('bank', 'b', { fetchImpl: f })
     expect((f.mock.calls[1] as unknown as [string, RequestInit])[1].headers).toMatchObject({ 'x-deepl-key': '1234abcd-ef:fx' })
     expect(r.keySource).toBe('own')
-  })
-
-  it('turns server errors into readable messages', async () => {
-    const f = vi.fn(async () => Response.json({ error: 'DeepL-Key ungültig' }, { status: 502 }))
-    await expect(translateInContext('bank', '', { fetchImpl: f })).rejects.toThrow(new TranslateError('DeepL-Key ungültig'))
   })
 })
 

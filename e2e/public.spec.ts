@@ -11,13 +11,6 @@ interface GeminiBody {
   contents: { parts: { text: string }[] }[]
 }
 
-test('opens without a password, in the setup assistant', async ({ page }) => {
-  const response = await page.goto('/')
-  expect(response?.status()).toBe(200)
-  expect(page.url()).not.toContain('/login')
-  await expect(page.getByRole('heading', { name: 'Willkommen beim Blatt-Reader' })).toBeVisible()
-})
-
 test('setup assistant: keys with guides, install help, finish; again from the settings', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 800 })
   const deepl: (string | undefined)[] = []
@@ -31,7 +24,8 @@ test('setup assistant: keys with guides, install help, finish; again from the se
     await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: 'Ufer' }] } }] } })
   })
 
-  await page.goto('/')
+  await page.goto('/') // (no login: this edition has no password)
+  await expect(page.getByRole('heading', { name: 'Willkommen beim Blatt-Reader' })).toBeVisible()
   const steps = page.locator('.setup-steps')
   await expect(steps).toHaveAttribute('aria-label', 'Schritt 1 von 5')
   await expect(page.getByRole('link', { name: 'Datenschutz' })).toHaveAttribute('href', '/datenschutz')
@@ -76,12 +70,14 @@ test('setup assistant: keys with guides, install help, finish; again from the se
   await expect(page.getByTestId('install-hint')).not.toContainText('Anmelden')
   expect(await noSideScroll(page)).toBe(true)
   // the browser offers it after all (Chrome's engagement check passed): the button appears right here
-  await page.evaluate(() => {
-    const e = new Event('beforeinstallprompt', { cancelable: true }) as Event & Record<string, unknown>
-    e.prompt = async () => {}
-    e.userChoice = Promise.resolve({ outcome: 'accepted' })
-    window.dispatchEvent(e)
-  })
+  const offerInstall = (outcome: 'accepted' | 'dismissed') =>
+    page.evaluate(outcome => {
+      const e = new Event('beforeinstallprompt', { cancelable: true }) as Event & Record<string, unknown>
+      e.prompt = async () => {}
+      e.userChoice = Promise.resolve({ outcome })
+      window.dispatchEvent(e)
+    }, outcome)
+  await offerInstall('accepted')
   await page.getByTestId('install-app').click()
   await expect(page.getByTestId('setup-installed')).toBeVisible()
 
@@ -96,19 +92,21 @@ test('setup assistant: keys with guides, install help, finish; again from the se
   await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
+  // the empty library offers the installation too, until it is declined
+  await expect(page.getByTestId('install-app')).toHaveCount(0)
+  await offerInstall('dismissed')
+  await page.getByTestId('install-app').click()
+  await expect(page.getByTestId('install-app')).toHaveCount(0)
 
   await page.goto('/#/settings')
+  await offerInstall('accepted')
+  await page.getByTestId('install-app').click()
+  await expect(page.getByText('Läuft als installierte App')).toBeVisible()
   await page.getByTestId('setup-restart').click()
   await expect(page).toHaveURL(/#\/setup$/)
   await expect(page.getByRole('heading', { name: 'Willkommen beim Blatt-Reader' })).toBeVisible()
   await page.getByTestId('setup-skip').click()
   await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
-})
-
-test('the DeepL proxy never uses a server key: without an own key it asks for one', async ({ request }) => {
-  const res = await request.post('/api/translate', { data: { text: 'bank', context: 'the river bank' } })
-  expect(res.status()).toBe(403)
-  expect(((await res.json()) as { error: string }).error).toContain('eigenen DeepL-Key')
 })
 
 /**
@@ -125,7 +123,7 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
   // page.route does not see requests that a service worker makes
   test.use({ serviceWorkers: 'block' })
 
-  test('picked books land in the library; only drive.file is asked for; sign-out in the settings', async ({ page }) => {
+  test('picked books land in the library; only drive.file is asked for; sign-out in the settings', { tag: '@build' }, async ({ page }) => {
     const epub = readFileSync(fixture('sample.epub'))
     const downloads: string[] = []
     // Google's scripts: requested only once the user chooses Drive (privacy text), counted here
@@ -314,11 +312,12 @@ test.describe('Google Drive through the picker (Google replaced by stubs)', () =
   })
 })
 
-test.describe('a browser as old as many iPads', () => {
-  test.use({ serviceWorkers: 'block' })
+test.describe('Chrome on an iPad', () => {
+  test.use({ serviceWorkers: 'block', isMobile: true, hasTouch: true, viewport: { width: 820, height: 1180 } })
 
-  test('PDFs open without the newer JavaScript PDF.js uses, in the page and in its worker', async ({ page }) => {
-    // public/compat/polyfills.mjs runs first in both: there the built-in versions are taken away before it
+  test('a PDF opens without the newer JavaScript PDF.js uses, and with larger text its text layer stays on the printed words', async ({ page }) => {
+    // public/compat/polyfills.mjs runs first in the page and in PDF.js's worker: there the built-in versions are
+    // taken away before it. That the worker loads it too shows only here (WebKit 18.5 opens the PDF without).
     const without = `for (const [o, ...names] of [
       [Map.prototype, 'getOrInsert', 'getOrInsertComputed'], [WeakMap.prototype, 'getOrInsert', 'getOrInsertComputed'],
       [ReadableStream.prototype, Symbol.asyncIterator], [Iterator.prototype, 'find', 'some'], [Promise, 'try'],
@@ -330,20 +329,6 @@ test.describe('a browser as old as many iPads', () => {
       const response = await route.fetch()
       await route.fulfill({ response, body: without + (await response.text()) })
     })
-    await skipSetup(page)
-    await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
-    const frame = await bookFrame(page, 'tical model')
-    await clickWord(page, frame, 'survey')
-    await expect(page.getByTestId('lookup-sheet')).toContainText('We fit a statistical model to the survey data.')
-    // once for the page, once for the worker of every document opened
-    expect(loads).toBeGreaterThan(1)
-  })
-})
-
-test.describe('Chrome on an iPad', () => {
-  test.use({ serviceWorkers: 'block', isMobile: true, hasTouch: true, viewport: { width: 820, height: 1180 } })
-
-  test('with larger text, the text layer of a PDF stays on the printed words', async ({ page }) => {
     // WebKit only knows the property with its prefix, so what PDF.js writes does not count there
     await page.route('**/text_layer_builder.css', async route => {
       const css = await (await route.fetch()).text()
@@ -353,6 +338,8 @@ test.describe('Chrome on an iPad', () => {
     await skipSetup(page)
     await page.setInputFiles('[data-testid=book-input]', fixture('sample.pdf'))
     const frame = await bookFrame(page, 'tical model')
+    // once for the page, once for the worker of every document opened
+    expect(loads).toBeGreaterThan(1)
     const widthOfLine = () =>
       frame.evaluate(() => [...document.querySelectorAll('.textLayer span')].find(s => s.textContent!.includes('tical model'))!.getBoundingClientRect().width)
     const printed = await widthOfLine()
@@ -402,6 +389,10 @@ test.describe('Chrome on an iPad', () => {
       await page.screenshot({ path: test.info().outputPath(`zoomed-${half}.png`) })
       const sheet = (await lookup.boundingBox())!
       expect([Math.round(sheet.x), Math.round(sheet.width)]).toEqual([0, 410])
+      // all of it on screen, and at normal size: laid out as wide as the screen, not as the zoomed part of it
+      expect(sheet.y).toBeGreaterThan(-1)
+      expect(sheet.y + sheet.height).toBeLessThan(591)
+      expect(await lookup.evaluate((el: HTMLElement) => el.offsetWidth)).toBe(820)
       if (half === 'upper') expect(sheet.y).toBeGreaterThan(word.y)
       else expect(sheet.y + sheet.height).toBeLessThan(word.y)
       await page.keyboard.press('Escape')
@@ -434,6 +425,32 @@ test('library: a PDF that starts with text gets a binding with its title, one wi
   // nothing about it is stored: it is found out again
   await page.reload()
   await check()
+})
+
+test('every view fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 })
+  await skipSetup(page)
+  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
+  const frame = await bookFrame(page, 'unbiased estimator')
+  expect(await noSideScroll(page)).toBe(true)
+  // a saved word fills the vocabulary, the quiz and the page for enriching
+  await clickWord(page, frame, 'estimator', 1)
+  await page.getByTestId('save-term').click()
+  await expect(page.getByTestId('saved-state')).toBeVisible()
+  expect(await noSideScroll(page)).toBe(true)
+  for (const [path, shown] of [
+    ['/#/', page.locator('.book-title')],
+    ['/#/vocab', page.getByTestId('term-list').getByText('estimator')],
+    ['/#/vocab/estimator', page.getByTestId('term-detail')],
+    ['/#/quiz', page.getByTestId('reveal')],
+    ['/#/enrich', page.getByTestId('enrich-copy')],
+    ['/#/settings', page.getByTestId('deepl-key')],
+    ['/#/setup', page.getByRole('heading', { name: 'Willkommen beim Blatt-Reader' })],
+  ] as const) {
+    await page.goto(path)
+    await expect(shown, path).toBeVisible()
+    expect(await noSideScroll(page), path).toBe(true)
+  }
 })
 
 test('without an own DeepL key the popups offer to enter one; with a key DeepL works', async ({ page }) => {
@@ -474,42 +491,16 @@ test('without an own DeepL key the popups offer to enter one; with a key DeepL w
   await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
 })
 
-test('with only a Gemini key, Gemini translates in context, straight from the browser', async ({ page }) => {
+test('with only a Gemini key, Gemini translates words and sentences, straight from the browser, and its errors show', async ({ page }) => {
   const deepl: string[] = []
   await page.route('**/api/translate', async route => {
     deepl.push(route.request().url())
     await route.fulfill({ status: 500, json: { error: 'should not be called' } })
   })
-  const prompts: string[] = []
-  await page.route('https://generativelanguage.googleapis.com/**', async route => {
-    prompts.push((JSON.parse(route.request().postData() ?? '{}') as GeminiBody).contents[0].parts[0].text)
-    await route.fulfill({ json: { candidates: [{ content: { parts: [{ text: '{"translation": "Schätzer"}' }] } }] } })
+  const translation = (text: string) => async () => ({
+    json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ translation: text }) }] } }] },
   })
-  await skipSetup(page)
-  await page.goto('/#/settings/deepl')
-  await page.getByTestId('gemini-key').fill('AIza-test')
-  await page.getByTestId('gemini-test').click()
-  await expect(page.getByTestId('gemini-test-result')).toHaveText('OK: „bank“ → „Schätzer“')
-  await page.goto('/#/')
-
-  await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
-  await expect(page).toHaveURL(/#\/read\//)
-  const frame = await bookFrame(page, 'unbiased estimator')
-  await clickWord(page, frame, 'estimator', 1)
-  await expect(page.getByTestId('deepl-nokey')).toHaveCount(0)
-  const button = page.getByTestId('deepl-request')
-  await expect(button).toHaveText('+ Gemini')
-  await button.click()
-  await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
-  await expect(page.getByTestId('lookup-sheet')).toContainText('Übersetzung (Gemini)')
-  expect(prompts.at(-1)).toContain('Translate only "estimator"')
-  expect(deepl).toEqual([]) // nothing went through the app's server
-})
-
-test('with only a Gemini key, Gemini translates sentences too, and its errors show', async ({ page }) => {
-  let answer: () => Promise<{ status?: number; json: unknown }> = async () => ({
-    json: { candidates: [{ content: { parts: [{ text: '{"translation": "Jeder Schätzer hat eine Varianz."}' }] } }] },
-  })
+  let answer: () => Promise<{ status?: number; json: unknown }> = translation('Schätzer')
   const prompts: string[] = []
   await page.route('https://generativelanguage.googleapis.com/**', async route => {
     prompts.push((JSON.parse(route.request().postData() ?? '{}') as GeminiBody).contents[0].parts[0].text)
@@ -521,6 +512,17 @@ test('with only a Gemini key, Gemini translates sentences too, and its errors sh
   await page.goto('/#/')
   await page.setInputFiles('[data-testid=book-input]', fixture('sample.epub'))
   const frame = await bookFrame(page, 'unbiased estimator')
+  await clickWord(page, frame, 'estimator', 1)
+  await expect(page.getByTestId('deepl-nokey')).toHaveCount(0)
+  await expect(page.getByTestId('deepl-request')).toHaveText('+ Gemini')
+  await page.getByTestId('deepl-request').click()
+  await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Übersetzung (Gemini)')
+  expect(prompts.at(-1)).toContain('Translate only "estimator"')
+  await page.keyboard.press('Escape')
+
+  // sentences, at first with a used-up quota: a message, and the button tries again
+  answer = async () => ({ status: 429, json: {} })
   await frame.evaluate(() => {
     const r = document.createRange()
     r.selectNodeContents(document.getElementById('p2')!)
@@ -533,17 +535,21 @@ test('with only a Gemini key, Gemini translates sentences too, and its errors sh
   const button = page.getByTestId('passage-deepl')
   await expect(button).toHaveText('+ Mit Gemini übersetzen')
   await button.click()
+  await expect(sheet).toContainText('Kontingent von Gemini erreicht')
+  answer = translation('Jeder Schätzer hat eine Varianz.')
+  await button.click()
   await expect(page.getByTestId('passage-translation')).toHaveText('Jeder Schätzer hat eine Varianz.')
   await expect(sheet).toContainText('Übersetzung (Gemini)')
   expect(prompts.at(-1)).toContain('Passage: "Every estimator has a variance.')
   await page.keyboard.press('Escape')
 
-  // a used-up Gemini quota: a message and a retry button
+  // the same for a word
   answer = async () => ({ status: 429, json: {} })
   await clickWord(page, frame, 'variance')
   await page.getByTestId('deepl-request').click()
   await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent von Gemini erreicht')
   await expect(page.getByTestId('deepl-request')).toHaveText('↻ Gemini')
+  expect(deepl).toEqual([]) // nothing went through the app's server
 })
 
 // Inputs bound to a setting used to lose keystrokes and the caret (the value came back from IndexedDB only
@@ -613,8 +619,8 @@ test('settings inputs keep what is typed: fast typing, caret, guide stays open, 
   await expect(guide).not.toHaveAttribute('open', '')
 })
 
-test("Chrome's own check: installable, manifest without errors", async ({ page }) => {
-  test.skip(!process.env.E2E_PREVIEW, 'needs the service worker of the production build')
+// (needs the service worker of the production build)
+test("Chrome's own check: installable, manifest without errors", { tag: '@build-only' }, async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready)
   const cdp = await page.context().newCDPSession(page)
@@ -632,7 +638,7 @@ test("Chrome's own check: installable, manifest without errors", async ({ page }
   expect(installabilityErrors.map(e => e.errorId).filter(id => id !== 'in-incognito')).toEqual([])
 })
 
-test('legal pages: static files, linked from the app, every license text there', async ({ page, request }) => {
+test('legal pages: static files, linked from the app, every license text there', { tag: '@build' }, async ({ page, request }) => {
   await skipSetup(page)
   // production build: the service worker must let the pages through instead of answering with the app
   if (process.env.E2E_PREVIEW) await page.evaluate(() => navigator.serviceWorker.ready)
@@ -672,7 +678,6 @@ test('legal pages: static files, linked from the app, every license text there',
   await expect(page.getByRole('heading', { name: 'Bibliothek' })).toBeVisible()
 })
 
-
 test('backup reminder: after a month without a backup, until one is downloaded', async ({ page }) => {
   await skipSetup(page)
   await expect(page.getByTestId('backup-reminder')).toHaveCount(0)
@@ -706,8 +711,8 @@ test('backup reminder: after a month without a backup, until one is downloaded',
   await expect(page.getByTestId('backup-last')).toContainText('Letzte Sicherung von diesem Gerät:')
 })
 
-test('production build: scripts inside an EPUB are blocked by the CSP', async ({ page }) => {
-  test.skip(!process.env.E2E_PREVIEW, 'CSP is only set in the production build')
+// (only the production build has a CSP; the private edition's is stricter, checked in app.spec.ts, password gate)
+test('production build: scripts inside an EPUB are blocked by the CSP', { tag: '@build-only' }, async ({ page }) => {
   await skipSetup(page)
   await page.setInputFiles('[data-testid=book-input]', fixture('scripted.epub'))
   await expect(page).toHaveURL(/#\/read\//)

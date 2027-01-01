@@ -62,22 +62,19 @@ test.describe('computer', () => {
     await expect(page.locator('.cta-row.for-touch')).toBeHidden()
   })
 
-  test('every page: nothing from other servers, no CSP or script errors, no failed requests', async ({ page, baseURL }) => {
+  test('every page: no errors, nothing from other servers, strict CSP, every link works', async ({ page, request, baseURL }) => {
     const problems = watch(page, baseURL!)
-    for (const path of PAGES) {
-      await page.goto(path)
-      await page.waitForLoadState('networkidle')
-      // the CSP header from _headers is really there
-      const response = await page.request.get(path)
-      expect(response.headers()['content-security-policy'], path).toContain("default-src 'none'")
-    }
-    expect(problems).toEqual([])
-  })
-
-  test('every link works: pages and files answer, anchors exist, outside links are https', async ({ page, request, baseURL }) => {
     const checked = new Set<string>()
     for (const path of PAGES) {
-      await page.goto(path)
+      const response = await page.goto(path)
+      await page.waitForLoadState('networkidle')
+      // the CSP header from _headers is really there
+      const csp = response!.headers()['content-security-policy']
+      expect(csp, path).toContain("default-src 'none'")
+      expect(csp, path).not.toContain('unsafe-inline')
+      // the e-mail address never stands readable in the file (spam), only as entities
+      expect(await response!.text(), path).not.toContain(E2E_IMPRINT.IMPRESSUM_EMAIL)
+
       const links = await page.locator('a[href]').evaluateAll(as => as.map(a => (a as HTMLAnchorElement).href))
       expect(links.length, path).toBeGreaterThan(0)
       for (const href of links) {
@@ -98,13 +95,21 @@ test.describe('computer', () => {
         const target = url.origin + url.pathname
         if (checked.has(target)) continue
         checked.add(target)
-        const response = await request.get(target, { maxRedirects: 0 })
-        expect(response.status(), `${path} → ${target}`).toBe(200)
+        const answer = await request.get(target, { maxRedirects: 0 })
+        expect(answer.status(), `${path} → ${target}`).toBe(200)
+      }
+      // the app is linked where the visitor needs it
+      if (path === '/') expect(links.filter(href => href === APP).length).toBeGreaterThanOrEqual(3)
+      // the operator's details
+      if (path === '/impressum/') {
+        await expect(page.locator('body')).toContainText(E2E_IMPRINT.IMPRESSUM_NAME)
+        await expect(page.locator('body')).toContainText(E2E_IMPRINT.IMPRESSUM_EMAIL)
+        await expect(page.locator('[data-missing]')).toHaveCount(0)
       }
     }
-    // the app is linked where the visitor needs it
-    await page.goto('/')
-    expect(await page.locator(`a[href="${APP}"]`).count()).toBeGreaterThanOrEqual(3)
+    expect(problems).toEqual([])
+    // the legal pages are reached from the start page, and lead back to it
+    for (const path of PAGES) expect(checked, path).toContain(new URL(path, baseURL).href)
   })
 
   test('unknown address: own error page with status 404, without CSP errors, way back to the start', async ({ page, baseURL }) => {
@@ -114,20 +119,14 @@ test.describe('computer', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seite nicht gefunden')
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
     await expect(page.locator(`a[href="${APP}"]`).first()).toBeVisible()
+    // served for any path, e.g. /a/b/c: nothing may be relative
+    const addresses = await page.locator('[href], [src]').evaluateAll(els => els.map(el => el.getAttribute('href') ?? el.getAttribute('src')!))
+    expect(addresses.filter(address => !/^(\/|https:|mailto:|#)/.test(address))).toEqual([])
     // only the expected 404 of the page itself (once as response, once in the console), nothing else broken
     expect(problems.filter(p => !p.includes('/gibt/es/nicht') && !p.includes('status of 404'))).toEqual([])
     expect(problems.filter(p => p.includes('404'))).toHaveLength(2)
     await page.getByRole('link', { name: 'Zur Startseite' }).first().click()
     await expect(page).toHaveURL(`${baseURL}/`)
-  })
-
-  test('legal pages carry the operator details and link back', async ({ page }) => {
-    await page.goto('/impressum/')
-    await expect(page.locator('body')).toContainText(E2E_IMPRINT.IMPRESSUM_NAME)
-    await expect(page.locator('body')).toContainText(E2E_IMPRINT.IMPRESSUM_EMAIL)
-    await expect(page.locator('[data-missing]')).toHaveCount(0)
-    await page.getByRole('link', { name: 'Zur Startseite' }).first().click()
-    await expect(page).toHaveURL(/\/$/)
   })
 
   test('demo, install tabs and questions work with the keyboard', async ({ page }) => {
@@ -179,6 +178,7 @@ test.describe('computer', () => {
     await page.keyboard.press('Enter')
     await expect(question).toHaveAttribute('open')
   })
+
   test('demo: reader modes by button and key, read mode looks nothing up, mark mode marks', async ({ page }) => {
     await page.goto('/')
     const demo = page.locator('.demo')
@@ -222,22 +222,6 @@ test.describe('computer', () => {
   })
 })
 
-test.describe('iPad', () => {
-  // Safari on the iPad asks for the computer version of a page: it calls itself a Mac
-  test.use({
-    viewport: { width: 820, height: 1180 },
-    hasTouch: true,
-    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
-  })
-
-  test('chooses the install tab for iPad and iPhone', async ({ page }) => {
-    await page.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }))
-    await page.goto('/')
-    await expect(page.getByRole('tab', { selected: true })).toHaveText('iPad, iPhone')
-    await expect(page.getByRole('tabpanel')).toContainText('Zum Home-Bildschirm')
-  })
-})
-
 test.describe('phone', () => {
   test.use(PHONE)
 
@@ -247,7 +231,7 @@ test.describe('phone', () => {
     const open = page.locator('.cta-row.for-touch').getByRole('link', { name: /App öffnen/ })
     await expect(open).toBeVisible()
     await expect(open).toHaveAttribute('href', APP)
-    // the install tab for the visitor's device is chosen
+    // the install tab for the visitor's device is chosen (which one: visitorDevice in tests/website.test.ts)
     await expect(page.getByRole('tab', { selected: true })).toHaveText('Android')
   })
 

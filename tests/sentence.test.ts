@@ -16,9 +16,6 @@ describe('normalizeWord', () => {
 })
 
 describe('dehyphenate', () => {
-  it('joins words split at a line end', () => {
-    expect(dehyphenate('a statis-\ntical model')).toBe('a statistical model')
-  })
   it('keeps hyphens next to capitals and turns line breaks into spaces', () => {
     expect(dehyphenate('non-\nGaussian noise\nhere')).toBe('non-Gaussian noise here')
     expect(dehyphenate('a BERT-\nbased model')).toBe('a BERT-based model')
@@ -99,6 +96,9 @@ describe('findSentence', () => {
     const text = `Signed by Dr.${PARAGRAPH_BREAK}The next paragraph.`
     expect(findSentence(text, 0).sentence).toBe('Signed by Dr.')
     expect(findSentence(text, text.length - 1).sentence).toBe('The next paragraph.')
+    // a heading has no full stop, only the break keeps it out of the sentence
+    const heading = `Chapter One${PARAGRAPH_BREAK}It was a dark night.`
+    expect(findSentence(heading, heading.indexOf('dark')).sentence).toBe('It was a dark night.')
   })
 })
 
@@ -123,14 +123,6 @@ describe('wordAt', () => {
   it('keeps hyphenated compounds together', () => {
     const t = 'a well-known result'
     expect(wordAt(t, t.indexOf('known'))?.word).toBe('well-known')
-  })
-})
-
-describe('paragraph breaks', () => {
-  it('keeps a heading out of the following sentence', async () => {
-    const { PARAGRAPH_BREAK } = await import('../src/nlp/sentence')
-    const t = `Chapter One${PARAGRAPH_BREAK}It was a dark night.`
-    expect(findSentence(t, t.indexOf('dark')).sentence).toBe('It was a dark night.')
   })
 })
 

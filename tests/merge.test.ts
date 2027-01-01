@@ -161,6 +161,8 @@ describe('backup files', () => {
       { key: 'drive', value: { connected: true } },
       { key: 'enrichBatch', value: { ids: [] } },
       { key: 'deeplKey', value: 'mine:fx' },
+      { key: 'onboardingDone', value: true },
+      { key: 'onboardingStep', value: 3 },
     ])
     expect((await snapshot()).settings?.map(s => s.key)).toEqual(['autoSave'])
 

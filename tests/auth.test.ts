@@ -158,25 +158,18 @@ describe('login limit', () => {
     expect(await (await attempt('wrong')).text()).toContain(`Noch ${MAX_FAILS - 1} Versuche.`)
   })
 
-  it('counts per IPv4 address and per IPv6 /64', async () => {
-    const { attempt } = setup()
-    for (let i = 0; i < MAX_FAILS; i++) await attempt('wrong', '2001:db8:1:2::1')
-    expect((await attempt('wrong', '2001:db8:1:2:ffff::9')).status).toBe(429)
-    expect((await attempt('wrong', '2001:db8:1:3::1')).status).toBe(401)
-    expect((await attempt('wrong', '203.0.113.8')).status).toBe(401)
-  })
-
   it('takes the address from cf-connecting-ip on Cloudflare', async () => {
     const { clock } = setup()
     const limited = { ...env, LOGIN_ATTEMPTS: memoryAttemptStore(() => clock.t) }
-    const fromCloudflare = () => {
+    const fromCloudflare = (ip = '198.51.100.4') => {
       const req = login('wrong')
-      req.headers.set('cf-connecting-ip', '198.51.100.4')
+      req.headers.set('cf-connecting-ip', ip)
       return authGate(req, limited, { now: clock.t, failDelayMs: 0 })
     }
     for (let i = 0; i < MAX_FAILS; i++) await fromCloudflare()
     expect(response(await fromCloudflare()).status).toBe(429)
-    expect(response(await authGate(login('wrong'), limited, { now: clock.t, failDelayMs: 0, ip: '198.51.100.5' })).status).toBe(401)
+    // another visitor is not locked out with them
+    expect(response(await fromCloudflare('198.51.100.5')).status).toBe(401)
   })
 
   it('logs in as before when the store fails (never locks the owner out)', async () => {

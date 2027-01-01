@@ -40,10 +40,10 @@ npm run dev            # Vite-Dev-Server inkl. /api/translate (Key aus .env)
 npm run typecheck
 npm test               # Vitest
 npm run e2e            # Playwright gegen Dev-Server (Port 5179), erzeugt Fixtures selbst
-npm run build && E2E_PREVIEW=1 npm run e2e   # gegen Produktions-Build (Port 4179), inkl. CSP- und Passwort-Test
+npm run build && E2E_PREVIEW=1 npm run e2e   # gegen Produktions-Build (Port 4179), nur die Tests mit @build/@build-only
 E2E_EDITION=public npm run e2e               # öffentliche Ausgabe: e2e/public.spec.ts, Dev-Server Port 5180
 npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dist-public/, Port 4180
-npm run e2e:ipad       # öffentliche Ausgabe in WebKit 18.5 und 26.0 wie am iPad (podman); -- 26.0 -g PDF; E2E_PREVIEW=1 gegen dist-public/
+npm run e2e:ipad       # öffentliche Ausgabe in WebKit 18.5 und 26.0 wie am iPad (podman); -- 18.5 nur eine, -- 26.0 -g PDF; E2E_PREVIEW=1 gegen dist-public/
 npm run deploy         # beide Ausgaben + Website bauen und hochladen (nur von main, alles committet); deploy:private/public/website
 npm run build:dict     # Ding laden (.cache/) → public/dict/en-de/*.json
 node scripts/make-icons.mjs                 # Logo-Bausteine + PWA-Icons aus images/*.svg neu erzeugen
@@ -52,9 +52,18 @@ npm run dev:website    # Website (Quarto) mit Live-Vorschau, Port 5181; build:we
 E2E_EDITION=website npm run e2e   # Website frisch mit Testadressen bauen und prüfen (Port 4181)
 ```
 
-Vor jedem Commit: `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e`, bei Änderungen
-an `website/` oder `server/pages.ts` zusätzlich `E2E_EDITION=website npm run e2e`, bei Änderungen an Reader, Import, Daten oder
-Drive `npm run e2e:ipad` (nicht gleichzeitig mit den anderen Suiten, sonst Zeitüberschreitungen).
+Was wann laufen muss (Suiten nacheinander, nie gleichzeitig, sonst Zeitüberschreitungen):
+
+| Geändert | Vor dem Commit |
+|---|---|
+| nur Doku | nichts |
+| nur `website/` | `npm run typecheck && npm test && E2E_EDITION=website npm run e2e` |
+| App | `npm run typecheck && npm test && npm run e2e && E2E_EDITION=public npm run e2e` |
+| `server/pages.ts` | wie App, dazu die Website-Suite |
+| Reader, Import, Daten, Drive, `public/compat/`, foliate-js | wie App, dazu `npm run e2e:ipad -- 18.5` |
+
+Vor einem Deploy der Apps zusätzlich gegen den fertigen Build: `npm run build` und `npm run build:public`, dann
+`E2E_PREVIEW=1` privat, öffentlich (`E2E_EDITION=public`) und `E2E_PREVIEW=1 npm run e2e:ipad` (beide WebKit-Versionen).
 
 ## Wo was liegt
 
@@ -156,6 +165,12 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 
 ### Tests
 
+- **Wenige Tests, jeder mit eigenem Grund:** Logik in Unit-Tests, E2E nur für das Zusammenspiel im Browser. Vor einem
+  neuen Test schauen, ob ein vorhandener den Fehler schon meldet oder sich um einen Schritt erweitern lässt (Buch öffnen
+  kostet am meisten). Einen Test erst streichen, wenn der Fehler, vor dem er schützt, einen anderen rot macht.
+- **Tags:** `@build` läuft im Dev-Server und gegen den Build, `@build-only` nur gegen den Build (`playwright.config.ts`). Nur für
+  das, was der Build ändert: CSP, Service Worker, Passwort, rechtliche Seiten, foliate/PDF.js. `E2E_PREVIEW=all` lässt alles
+  gegen den Build laufen (nach Updates von Vite oder dem PWA-Plugin).
 - Unit-Tests laufen in `node`; DOM-Tests brauchen `// @vitest-environment jsdom`, DB-Tests `fake-indexeddb/auto`.
 - Playwright-Browser einmalig: `npx playwright install chromium`.
 - foliate nutzt **geschlossene Shadow Roots**: an den Buchtext nur über `page.frames()` (`blob:`-URLs);
@@ -166,7 +181,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - Headless-Chromium wählt bei CDP-Touch-Gedrückthalten nicht aus; der E2E-Test schickt `selectstart`/`contextmenu`
   direkt und prüft `defaultPrevented`.
 - Drive-E2E-Test (`tests/fake-drive.ts` + GIS-Stub) läuft nur mit `VITE_GOOGLE_CLIENT_ID` im Build:
-  `VITE_GOOGLE_CLIENT_ID=e2e-client.apps.googleusercontent.com npm run build`. `npm run deploy` baut ohnehin frisch
+  `VITE_GOOGLE_CLIENT_ID=e2e-client.apps.googleusercontent.com npm run build` (der Dev-Server setzt sie selbst). `npm run deploy` baut ohnehin frisch
   ohne `VITE_*` aus der Shell und lädt nichts hoch, was die Test-ID enthält.
 - `--mode public` lädt `.env` **mit**: Was dort steht, gilt auch für die öffentliche Ausgabe, außer `.env.public`
   setzt es anders. Darum heißen öffentliche Google-IDs anders (`VITE_PUBLIC_*`).

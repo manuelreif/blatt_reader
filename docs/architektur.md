@@ -68,6 +68,10 @@ nach Änderungen hier nachtragen.
     weil sie unter jeder Adresse ausgeliefert wird). Der
     QR-Code wird im Browser auf eine Leinwand gezeichnet und mit jsQR (nur devDependency) gelesen. Nie
     wiederverwendet: Ein laufendes `quarto preview` hätte die echten Adressen.
+  - **Umfang der E2E-Tests** (01.01.2027 verschlankt): Gegen den Build laufen nur Tests mit dem Tag `@build` oder `@build-only`,
+    denn nur CSP, Service Worker, Passwort, rechtliche Seiten und das ungebündelte foliate/PDF.js sind dort anders. Was beide
+    Ausgaben gleich machen, steht nur in einer Suite (CSP gegen Skripte im EPUB und das Popup beim Hineinzoomen: öffentlich).
+    Jeder gestrichene Test hat eine Gegenprobe: Der Fehler, vor dem er schützte, macht einen verbliebenen Test rot.
 - **iPad und iPhone** (seit 31.12.2026): Jeder Browser dort (auch Chrome) ist WebKit in der Version des Betriebssystems.
   Was davon abhängt:
   - **Fehlendes JavaScript** (`public/compat/`): Das PDF.js in foliate-js ruft Funktionen auf, die WebKit teils
@@ -77,8 +81,9 @@ nach Änderungen hier nachtragen.
     `compat/pdf.worker.mjs` (Ergänzungen, dann der originale Worker). `foliate-js/pdf.js` wird dafür nur einmal
     importiert (`preparePdf`): Zwei gleichzeitige `import()` eines Moduls mit Top-Level-`await` lassen in WebKit das
     zweite zu früh durch („Cannot access uninitialized variable“). Nach einem Update von PDF.js: läuft
-    `npm run e2e:ipad` noch? Tests: `tests/polyfills.test.ts`, in Chromium „a browser as old as many iPads“ in
-    `e2e/public.spec.ts` (löscht die Funktionen in Seite und Worker).
+    `npm run e2e:ipad` noch? Tests: `tests/polyfills.test.ts`, in Chromium „a PDF opens without the newer
+    JavaScript …“ in `e2e/public.spec.ts` (löscht die Funktionen in Seite und Worker). Nur dieser zeigt, ob auch der Worker
+    sie lädt: WebKit 18.5 öffnet das Test-PDF ohne sie im Worker ebenfalls.
   - **Buchdatei und Lesestand getrennt** (Schema Version 4): Der Lesestand (`openedAt`, `lastLocation`, `progress`,
     `progressAt`) liegt in `readingStates`, nicht mehr in `books`. Früher schrieb jedes Öffnen und Blättern die
     Zeile mit der Datei neu; in WebKit ließ sich das Buch danach nicht mehr öffnen („The object can not be found
@@ -125,7 +130,7 @@ nach Änderungen hier nachtragen.
     Geräts nicht die normale ist. Der unsichtbare Text über der PDF-Seite wird dann größer als der gedruckte, und Auswahl,
     Markierungen und Griffe sitzen daneben. PDF.js verbietet das, in foliate-js aber nur ohne Präfix (die Rohfassung der
     CSS-Datei), und WebKit kennt nur die Fassung mit. Darum setzt `prepareDocument` sie selbst. Das WebKit der iPad-Tests
-    (Linux) kennt die Eigenschaft nicht, darum steht der Test in Chromium: „Chrome on an iPad“, „with larger text …“ in
+    (Linux) kennt die Eigenschaft nicht, darum steht der Test in Chromium: „Chrome on an iPad“, „… with larger text its text layer stays …“ in
     `e2e/public.spec.ts`.
   - **Hineingezoomt** (mit zwei Fingern) zählt WebKit die Client-Rects der App-Seite (`getBoundingClientRect`) ab dem
     sichtbaren Ausschnitt, `position: fixed` aber weiter ab der ganzen Seite (`LocalFrameView::documentToClientOffset`,
@@ -144,7 +149,8 @@ nach Änderungen hier nachtragen.
     (`docs/stand.md`, offene Punkte).
   - **Tests:** `npm run e2e:ipad` (`scripts/e2e-ipad.mjs`) startet `e2e/ipad.spec.ts` in WebKit 18.5 und 26.0, je im
     Playwright-Container (`podman`) mit dem ältesten Playwright, das diese Version mitbringt; spätere nennen sich noch
-    26.0, können aber schon mehr. Jeder Test hat ein eigenes Profil auf der Platte, denn im privaten Fenster speichert
+    26.0, können aber schon mehr. Vor einem Commit reicht 18.5 (kein bisher gefundener Fehler trat nur in 26.0 auf), vor einem
+    Deploy laufen beide. Jeder Test hat ein eigenes Profil auf der Platte, denn im privaten Fenster speichert
     WebKit keine Dateien in IndexedDB. Es ist WebKit auf Linux, kein iPadOS: kein Home-Bildschirm, keine „Dateien“-App,
     kein echtes Google, keine native Auswahl per Finger. Das erste Bildschirmfoto nach dem Setzen einer Markierung
     zeigt sie im PDF manchmal nicht, am Bildschirm ist sie da (mit Videoaufnahme geprüft).

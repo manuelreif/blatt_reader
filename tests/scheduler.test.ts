@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { formatInterval, newCard, preview, Rating, review, statusFromStability, type Grade } from '../src/quiz/scheduler'
+import { formatInterval, newCard, preview, Rating, statusFromStability, type Grade } from '../src/quiz/scheduler'
 
 describe('scheduler', () => {
   const now = new Date('2026-01-01T10:00:00Z')
-
-  it('moves the due date forward after a good answer', () => {
-    const { next } = review(newCard(now), Rating.Good as Grade, now)
-    expect(next.due.getTime()).toBeGreaterThan(now.getTime())
-    expect(next.reps).toBe(1)
-  })
 
   it('orders intervals again < hard <= good < easy', () => {
     const p = preview(newCard(now), now)
