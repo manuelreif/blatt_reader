@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
-**Behoben (01.01.2027, am Gerät noch zu bestätigen):** Titelbilder in der Bibliothek am iPad.
+**Behoben (beide Apps deployt 01.01.2027, am Gerät noch zu bestätigen):** Titelbilder in der Bibliothek am iPad.
 - Nach dem nächsten Start der App stand dort statt des Bilds ein Fragezeichen, seit der Prüfung auf verlorene Bücher wohl auch
   bei jedem Buch „Datei fehlt“, obwohl es sich öffnete. WebKit gibt Dateien unlesbar heraus, wenn man sie über einen Index
   der Datenbank liest (`docs/architektur.md`, „iPad und iPhone“). Es ging nichts verloren, die Bilder kommen ohne neuen Import
@@ -15,7 +15,8 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 Geprüft: Fehler in WebKit 18.5 und 26.0 nachgestellt, danach `npm run e2e:ipad` dort grün (Dev und fertiger Build); Unit; E2E
 beider Ausgaben, Dev und fertiger Build; die Erkennung an 126 PDFs und 170 Buchcovern, 54 der PDFs in der App selbst;
-Screenshots 400, 810 und 1080 px, hell und dunkel. **Nicht geprüft:** am iPad selbst.
+Screenshots 400, 810 und 1080 px, hell und dunkel; öffentliche Live-App gleich dem Build, auch dort in WebKit 18.5 mit
+Neustart. **Nicht geprüft:** am iPad selbst.
 
 **Behoben (beide Apps deployt 01.01.2027, am Gerät noch zu bestätigen):** zweiter Test am iPad (Chrome, PDF, mit zwei
 Fingern hineingezoomt).
