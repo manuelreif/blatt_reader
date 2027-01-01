@@ -5,7 +5,8 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
-**Behoben (01.01.2027, am Gerät noch zu bestätigen):** zweiter Test am iPad (Chrome, PDF, mit zwei Fingern hineingezoomt).
+**Behoben (beide Apps deployt 01.01.2027, am Gerät noch zu bestätigen):** zweiter Test am iPad (Chrome, PDF, mit zwei
+Fingern hineingezoomt).
 - Die Griffe saßen weit neben dem gewählten Wort. WebKit zählt Positionen nach dem Zoomen anders als Chrome
   (`docs/architektur.md`, „iPad und iPhone“). Aus demselben Grund konnte das Fenster auf der falschen Seite aufgehen und das
   Wort verdecken.
@@ -17,8 +18,9 @@ erledigte Punkte nach oben in den Stand übernehmen.
 Am iPad bestätigt (01.01.2027): Auswählen per Finger klappt, nur mit der orangen Auswahl; Verschieben nach dem Zoomen auch,
 aber nur senkrecht oder waagrecht (offener Punkt „PDFs frei verschieben“).
 Geprüft: Unit; E2E beider Ausgaben, Dev und fertiger Build; `npm run e2e:ipad` in WebKit 18.5 und 26.0; Satzgrenzen an
-drei gemeinfreien Romanen und drei Papern; Screenshots 400, 810 und 1080 px. **Nicht geprüft:** Zoomen mit zwei Fingern
-in echtem WebKit, das ist nur in Chromium nachgestellt (Checkliste „Praxistest auf dem iPad“).
+drei gemeinfreien Romanen und drei Papern; Screenshots 400, 810 und 1080 px; öffentliche Live-App gleich dem Build, der Fall
+vom iPad auch dort nachgestellt. **Nicht geprüft:** Zoomen mit zwei Fingern in echtem WebKit, das ist nur in Chromium
+nachgestellt (Checkliste „Praxistest auf dem iPad“).
 
 **Website und Doku auf den aktuellen Stand gebracht (Website deployt 01.01.2027):** Die Website nennt jetzt Google
 Drive (Bücher holen, Abgleich, was dabei im eigenen Drive liegt), Gemini als Übersetzer ohne DeepL, das Unterstreichen
