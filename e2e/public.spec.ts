@@ -2,10 +2,10 @@
 // with `npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e`. The private edition's
 // tests (password gate, folder sync …) are in app.spec.ts.
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { E2E_IMPRINT, E2E_PICKER } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture, GAPI_STUB, noSideScroll, skipSetup } from './helpers'
+import { bookFrame, clickWord, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, noSideScroll, skipSetup, wordPoint } from './helpers'
 
 interface GeminiBody {
   contents: { parts: { text: string }[] }[]
@@ -340,10 +340,10 @@ test.describe('a browser as old as many iPads', () => {
   })
 })
 
-test.describe('Chrome on an iPad with larger text', () => {
+test.describe('Chrome on an iPad', () => {
   test.use({ serviceWorkers: 'block', isMobile: true, hasTouch: true, viewport: { width: 820, height: 1180 } })
 
-  test('the text layer of a PDF stays on the printed words', async ({ page }) => {
+  test('with larger text, the text layer of a PDF stays on the printed words', async ({ page }) => {
     // WebKit only knows the property with its prefix, so what PDF.js writes does not count there
     await page.route('**/text_layer_builder.css', async route => {
       const css = await (await route.fetch()).text()
@@ -362,6 +362,51 @@ test.describe('Chrome on an iPad with larger text', () => {
     // the check itself: a layer that allows it does grow
     await frame.evaluate(() => document.querySelector<HTMLElement>('.textLayer')!.style.setProperty('-webkit-text-size-adjust', 'inherit'))
     expect(await widthOfLine()).toBeGreaterThan(printed * 1.2)
+  })
+
+  /**
+   * Zooms in with two fingers around a point, then lets client rects count as in WebKit: from the part on
+   * screen, not from the whole page (LocalFrameView::documentToClientOffset). WebKit itself cannot be
+   * pinched in a test, so `npm run e2e:ipad` never sees this.
+   */
+  async function pinchLikeWebKit(page: Page, x: number, y: number, scaleFactor: number) {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.synthesizePinchGesture', { x, y, scaleFactor })
+    await cdp.detach()
+    await expect.poll(() => page.evaluate(() => Math.round(visualViewport!.scale * 10) / 10)).toBe(scaleFactor)
+    await page.evaluate(() => {
+      const native = Element.prototype.getBoundingClientRect
+      Element.prototype.getBoundingClientRect = function () {
+        const r = native.call(this)
+        return new DOMRect(r.x - visualViewport!.offsetLeft, r.y - visualViewport!.offsetTop, r.width, r.height)
+      }
+    })
+  }
+
+  test('zoomed in, the handles sit at the word, and the sheet takes the whole width on the side that leaves it free', async ({ page }) => {
+    await skipSetup(page)
+    await page.setInputFiles('[data-testid=book-input]', fixture('page.pdf'))
+    const frame = await bookFrame(page, 'Line 40 tells')
+    await pinchLikeWebKit(page, 410, 700, 2)
+    const lookup = page.getByTestId('lookup-sheet')
+    // (Playwright's boxes count from the part on screen too: 410 × 590 of the 820 × 1180 pixels)
+    for (const [line, half] of [
+      [20, 'upper'],
+      [32, 'lower'],
+    ] as const) {
+      const word = await wordPoint(frame, 'river', line - 1)
+      expect(word.y > 295 ? 'lower' : 'upper').toBe(half)
+      await page.touchscreen.tap(word.x, word.y)
+      await expect(lookup).toContainText(`Line ${line} tells how the river found its way to the sea.`)
+      await expect.poll(() => handleOffsets(page, frame)).toEqual(HANDLES_AT_TEXT)
+      await page.screenshot({ path: test.info().outputPath(`zoomed-${half}.png`) })
+      const sheet = (await lookup.boundingBox())!
+      expect([Math.round(sheet.x), Math.round(sheet.width)]).toEqual([0, 410])
+      if (half === 'upper') expect(sheet.y).toBeGreaterThan(word.y)
+      else expect(sheet.y + sheet.height).toBeLessThan(word.y)
+      await page.keyboard.press('Escape')
+      await expect(lookup).toHaveCount(0)
+    }
   })
 })
 

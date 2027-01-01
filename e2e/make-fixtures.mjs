@@ -63,9 +63,12 @@ const paper = pdf([
   'The estimator is consistent under mild assumptions.',
   'Heteroscedasticity was tested with a robust procedure.',
 ], { line: 3, uri: 'https://example.org/robust' })
+// a page full of lines: words far down, and something to scroll when the page is as wide as the screen
+const fullPage = pdf(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} tells how the river found its way to the sea.`))
 
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'sample.epub'), epub)
 writeFileSync(join(outDir, 'sample.pdf'), paper)
+writeFileSync(join(outDir, 'page.pdf'), fullPage)
 writeFileSync(join(outDir, 'scripted.epub'), evil)
 export default () => {}

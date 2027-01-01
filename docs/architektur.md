@@ -90,10 +90,23 @@ nach Änderungen hier nachtragen.
     Geräts nicht die normale ist. Der unsichtbare Text über der PDF-Seite wird dann größer als der gedruckte, und Auswahl,
     Markierungen und Griffe sitzen daneben. PDF.js verbietet das, in foliate-js aber nur ohne Präfix (die Rohfassung der
     CSS-Datei), und WebKit kennt nur die Fassung mit. Darum setzt `prepareDocument` sie selbst. Das WebKit der iPad-Tests
-    (Linux) kennt die Eigenschaft nicht, darum steht der Test in Chromium: „Chrome on an iPad with larger text“ in
+    (Linux) kennt die Eigenschaft nicht, darum steht der Test in Chromium: „Chrome on an iPad“, „with larger text …“ in
     `e2e/public.spec.ts`.
-  - **Hineingezoomt** ist `window.innerWidth`/`innerHeight` auf dem iPad nur der sichtbare Ausschnitt, Positionen zählen
-    weiter von der ganzen Seite. Für „liegt das auf dem Bildschirm?“ `documentElement.clientWidth` nehmen (`SelectionHandles`).
+  - **Hineingezoomt** (mit zwei Fingern) zählt WebKit die Client-Rects der App-Seite (`getBoundingClientRect`) ab dem
+    sichtbaren Ausschnitt, `position: fixed` aber weiter ab der ganzen Seite (`LocalFrameView::documentToClientOffset`,
+    Safari 17 bis heute). Chrome zählt beides ab der ganzen Seite. Bis 01.01.2027 saßen die Griffe darum um den
+    verschobenen Ausschnitt neben dem Wort, und `sheetPlacement` wählte die falsche Seite. Wer etwas nach einem
+    Client-Rect platziert, rechnet mit `layoutBox` um (`src/util/visualViewport.ts`: Abstand zu einem Element mit
+    `position: fixed; inset: 0`, in Chrome 0). Zwei Client-Rects untereinander vergleichen geht ohne Umrechnung
+    (`onTurnTap`, Lesefläche in `SelectionHandles`, Kachel-Quiz). Rects im Buch-Frame sind nicht betroffen.
+    `window.innerWidth`/`innerHeight` sind dort ebenfalls nur der Ausschnitt.
+    Test: „zoomed in, the handles sit at the word …“ in `e2e/public.spec.ts`. WebKit lässt sich im Test nicht mit zwei
+    Fingern zoomen, darum zoomt dort Chromium echt (CDP `Input.synthesizePinchGesture`), und `getBoundingClientRect` der
+    App zählt wie in WebKit.
+  - **Verschieben nach dem Zoomen** geht am iPad nur senkrecht oder waagrecht, außer man zieht gleich zu Beginn deutlich
+    schräg: Die Hauptansicht jedes iPad-Browsers hat diese Sperre (`directionalLockEnabled` in `WKScrollView`), eine
+    Webseite kann sie nicht abschalten. Innere Scrollbereiche haben sie nicht. Ausweg wäre ein eigener PDF-Zoom
+    (`docs/stand.md`, offene Punkte).
   - **Tests:** `npm run e2e:ipad` (`scripts/e2e-ipad.mjs`) startet `e2e/ipad.spec.ts` in WebKit 18.5 und 26.0, je im
     Playwright-Container (`podman`) mit dem ältesten Playwright, das diese Version mitbringt; spätere nennen sich noch
     26.0, können aber schon mehr. Jeder Test hat ein eigenes Profil auf der Platte, denn im privaten Fenster speichert
@@ -126,7 +139,11 @@ nach Änderungen hier nachtragen.
   (`lineStep`: andere Schriftgröße, Leerraum, Sprung gegen die Leserichtung → ` `; ein `<br>` wird dabei
   ersetzt, nicht ergänzt, damit Offsets gespeicherter Markierungen gleich bleiben). Bindestrich am Zeilenende
   bleibt, wenn der Text das Wort (oder eine verwandte Form) sonst mit Bindestrich schreibt
-  (`hyphenatedWords`: „fine-⏎tuned“ → „fine-tuned“, „statis-⏎tical“ → „statistical“). `src/lookup/LookupSheet.tsx` zeigt zuerst das Wörterbuch; DeepL nur aus dem Cache
+  (`hyphenatedWords`: „fine-⏎tuned“ → „fine-tuned“, „statis-⏎tical“ → „statistical“).
+  `Intl.Segmenter` beendet einen Satz auch nach „Mrs.“; `findSentence` verbindet die Teile wieder (`ANNOUNCING`: Titel,
+  „Fig.“, „e.g.“ …, dazu Initialen wie „J. K.“), nie über einen Absatz hinweg. Was auch am Satzende stehen kann („etc.“,
+  „No.“, „U.S.“, „vitamin C.“), beendet ihn weiter. An „Pride and Prejudice“ gemessen waren 1155 von 5438 Satzenden falsch.
+  `src/lookup/LookupSheet.tsx` zeigt zuerst das Wörterbuch; DeepL nur aus dem Cache
   (`cachedTranslation`, kostet nichts) oder je nach Setting `deeplMode`: `manual` (Standard, Knopf „+ DeepL“),
   `fallback` (Wort ohne Wörterbuch-Eintrag), `always`. Das Setting wird im Popup per `getSettings()` gelesen, weil
   `useSettings()` direkt nach dem Mounten noch die Defaults liefert. Kommt DeepL erst nach dem Speichern
@@ -146,6 +163,8 @@ nach Änderungen hier nachtragen.
   (Visual Viewport) abdeckt und mit `scale(1 / --vv-scale)` die Pinch-Zoom-Vergrößerung aufhebt. `.sheet` ist darum
   `position: absolute` (nicht `fixed`) mit Höhen in `%`. Nebeneffekt: Die Android-Tastatur (verkleinert seit
   Chrome 108 nur den Visual Viewport) verdeckt das Popup nicht. Neue Sheets im Reader in diese Ebene legen.
+  Unter 1100 px Breite nehmen Sheets die ganze Breite ein (bis 01.01.2027 höchstens 640 px, am Tablet blieben
+  Streifen daneben frei), darüber stehen sie mit 380 px rechts neben dem Text.
 - **Grundform:** `src/nlp/lemmatize.ts` mit compromise, **asynchron** (compromise wird erst beim ersten
   Nachschlagen geladen, spart ~340 kB beim Start). Kandidaten fürs Wörterbuch in Reihenfolge [Grundform, Wort wie im
   Text, Suffix-Varianten]; `lookupDictionary` nimmt den ersten Treffer, das gespeicherte Wort bleibt die Grundform
@@ -331,14 +350,16 @@ nach Änderungen hier nachtragen.
   `ReaderView` aus dem Zustand, nicht die einzelnen Handler. Während eine Auswahl gezogen wird (`onSelecting`),
   zeichnet `attachReaderHandlers` selbst, und der Effekt hält still.
   **Griffe:** `SelectionHandles.tsx` zeichnet zwei Tropfen an Anfang und Ende dieses Bereichs (nur bei
-  Finger-Eingabe, `onTouchInput`), in einer festen Ebene in Layout-Viewport-Koordinaten (`outerRect` rechnet
-  vom Buch-Frame um). Sie sind **nur Bild** (`pointer-events: none`): Der Finger trifft das Buch, und
+  Finger-Eingabe, `onTouchInput`) in einer festen Ebene: `outerRect` rechnet vom Buch-Frame in Client-Rects der App um,
+  `layoutBox` in den Platz in dieser Ebene (Unterschied nur am iPad, siehe „iPad und iPhone“). Sie folgen dem `scroll`
+  des Renderers, denn ein PDF in Seitenbreite scrollt dort und nicht im Buchdokument, und fehlen, sobald ihr
+  Wort die Lesefläche verlässt. Sie sind **nur Bild** (`pointer-events: none`): Der Finger trifft das Buch, und
   `attachReaderHandlers` erkennt per `edgeAt` an `activeRange()`, dass er auf einem Ende liegt. Dann zieht er
   sofort (`press.grab`), mit dem Wort am anderen Ende als Anker von `extendSelection`. Unverändert losgelassen,
   passiert nichts. So bleibt die ganze Touch-Logik in `selection.ts`.
   **Sheets weichen aus:** `.overlay-layer.selecting` blendet sie beim Ziehen aus (`visibility`, bleiben
-  gemountet). `sheetPlacement` (`src/util/visualViewport.ts`) setzt sie nach oben (`sheets-top`, der Toast dann
-  nach unten), wenn der Bereich in der unteren Hälfte des sichtbaren Teils liegt. `--sheet-room` begrenzt ihre
+  gemountet). `sheetPlacement` (`src/util/visualViewport.ts`, mit `layoutBox`) setzt sie nach oben (`sheets-top`, der
+  Toast dann nach unten), wenn der Bereich in der unteren Hälfte des sichtbaren Teils liegt. `--sheet-room` begrenzt ihre
   Höhe auf den Platz bis zum Text (30–55 %, nur unter 1100 px Breite).
 - **Markierungen** (`src/reader/highlights.ts`, Tabelle `highlights`): verankert über Offsets im Text von
   `buildBlockText(doc.body)` der Sektion (PDF: Seite) plus `text`; passt der Text nicht mehr, gilt das nächste

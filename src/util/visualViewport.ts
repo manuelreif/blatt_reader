@@ -33,9 +33,32 @@ export function trackVisualViewport(
   }
 }
 
+export interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
 /**
- * Where the sheets go for the text they belong to (its box in layout viewport coordinates): on top
- * when it is in the lower half of the part on screen, so they do not cover it, and at most as high
+ * A box from getBoundingClientRect in the coordinates `position: fixed` uses, the layout viewport. Client
+ * rects should count from there too, and do in Chrome; but WebKit (every browser on iPad and iPhone)
+ * counts them from the part on screen once the page is pinch-zoomed. `fixed`, an element with
+ * `position: fixed; inset: 0`, is measured the same way, so the distance to it is right in both.
+ */
+export function layoutBox(box: Box, fixed: Element): Box {
+  const origin = fixed.getBoundingClientRect()
+  return {
+    left: box.left - origin.left,
+    top: box.top - origin.top,
+    right: box.right - origin.left,
+    bottom: box.bottom - origin.top,
+  }
+}
+
+/**
+ * Where the sheets go for the text they belong to (its box in layout viewport coordinates, layoutBox): on
+ * top when it is in the lower half of the part on screen, so they do not cover it, and at most as high
  * as the room left beside it (`room`, a fraction of the screen height: from 0.3 up to 0.55).
  */
 export function sheetPlacement(

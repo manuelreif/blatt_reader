@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sheetPlacement, trackVisualViewport } from '../src/util/visualViewport'
+import { layoutBox, sheetPlacement, trackVisualViewport } from '../src/util/visualViewport'
 
 class FakeViewport extends EventTarget {
   offsetLeft = 0
@@ -64,5 +64,25 @@ describe('sheetPlacement', () => {
     expect(sheetPlacement({ top: 360, bottom: 380 }, vv).room).toBeCloseTo(408 / 800)
     // a tall passage across the middle: 30 % at least
     expect(sheetPlacement({ top: 100, bottom: 760 }, vv).room).toBe(0.3)
+  })
+})
+
+describe('layoutBox', () => {
+  /** an element with position: fixed; inset: 0 whose client rect starts at left/top */
+  const fixedAt = (left: number, top: number) => ({ getBoundingClientRect: () => ({ left, top }) }) as Element
+  const word = { left: 110, top: 333, right: 170, bottom: 353 }
+
+  it('changes nothing where client rects count from the whole page (Chrome, or not zoomed in)', () => {
+    expect(layoutBox(word, fixedAt(0, 0))).toEqual(word)
+  })
+
+  it('moves boxes that count from the part on screen (WebKit, pinch-zoomed in)', () => {
+    expect(layoutBox(word, fixedAt(-130, -240))).toEqual({ left: 240, top: 573, right: 300, bottom: 593 })
+  })
+
+  it('so the sheets leave a word in the lower half free there too', () => {
+    // as on a real iPad: zoomed in to 1.63, the word a little below the middle of the part on screen
+    const vv = { offsetTop: 240, height: 648 }
+    expect(sheetPlacement(layoutBox(word, fixedAt(-130, -240)), vv).top).toBe(true)
   })
 })

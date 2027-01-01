@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test as base, type Frame, type Page } from '@playwright/test'
 import { makeEpub } from './epub.mjs'
-import { bookFrame, fixture, GAPI_STUB, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
+import { bookFrame, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, highlightSize, noSideScroll, skipSetup, wordPoint } from './helpers'
 
 // WebKit stores no files in IndexedDB in a private window, which is what Playwright's usual contexts are:
 // every test gets a profile of its own on disk instead.
@@ -162,13 +162,14 @@ for (const [kind, file, from, to, passage] of [
     await page.getByTestId('mode-switch').tap()
     await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
     await page.waitForTimeout(700)
-    // iPadOS, zoomed in: innerWidth and innerHeight are only the part on screen, positions still count from the whole page
+    // iPadOS, zoomed in: innerWidth and innerHeight are only the part on screen (and client rects count from
+    // there, which public.spec.ts imitates in Chromium, „Chrome on an iPad“)
     await page.evaluate(() => Object.defineProperties(window, { innerWidth: { get: () => 40 }, innerHeight: { get: () => 40 } }))
     expect(await pressAndDrag(frame, from, to)).toEqual({ selectRefused: true, pageHeld: true, native: '' })
     const sheet = page.getByTestId('mark-sheet')
     await expect(sheet).toContainText(passage)
-    // both ends have their handle
-    await expect(page.locator('.selection-handle')).toHaveCount(2)
+    // both ends have their handle, right at the text
+    await expect.poll(() => handleOffsets(page, frame)).toEqual(HANDLES_AT_TEXT)
     await page.screenshot({ path: test.info().outputPath('selection.png') })
     await sheet.getByRole('button', { name: 'Grün' }).tap()
     await expect.poll(() => highlightSize(frame, 'vr-hl-green')).toBe(1)

@@ -800,10 +800,9 @@ h2 {
 
 .sheet {
   position: absolute;
-  left: 50%;
+  left: 0;
   bottom: 0;
-  transform: translateX(-50%);
-  width: min(640px, 100%);
+  width: 100%;
   max-height: 55%;
   display: flex;
   flex-direction: column;
@@ -929,7 +928,6 @@ h2 {
     left: auto;
     right: 1rem;
     bottom: 1rem;
-    transform: none;
     width: 380px;
     max-height: calc(100% - 6rem);
     border-radius: 14px;

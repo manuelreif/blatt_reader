@@ -126,6 +126,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   sonst die Buchdatei. Lesestand nur über `saveReadingState` (Tabelle `readingStates`), lesen mit `getBook`/`allBooks`.
 - **iPad = WebKit der iPadOS-Version**, auch in Chrome. Neueres JavaScript in PDF.js fehlt dort: `public/compat/polyfills.mjs`
   ergänzen (gilt für Seite und Worker). Kein `user-select: none` im Buch, sonst zeichnet Safari keine Markierungen.
+  Mit zwei Fingern hineingezoomt zählt `getBoundingClientRect()` dort ab dem sichtbaren Ausschnitt, `position: fixed` ab der
+  ganzen Seite: zum Platzieren `layoutBox` (`src/util/visualViewport.ts`) nehmen.
 - PDFs absichtlich einseitig (`rendition.spread = 'none'`). `renderer.getContents()` liefert bei PDFs keinen
   Index, `ReaderView` merkt sich Dokument → Sektion selbst.
 - `Intl.Segmenter` beendet Sätze an jedem `\n`; `findSentence` ersetzt Zeilenumbrüche vorher durch Leerzeichen.

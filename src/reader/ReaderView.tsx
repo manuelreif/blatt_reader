@@ -9,7 +9,7 @@ import { PassageSheet } from '../lookup/PassageSheet'
 import type { LookupTarget } from '../lookup/lookupService'
 import { href } from '../router'
 import { getSettings, setSetting, useSettings } from '../settings/settings'
-import { sheetPlacement, trackVisualViewport } from '../util/visualViewport'
+import { layoutBox, sheetPlacement, trackVisualViewport } from '../util/visualViewport'
 import { flattenToc, loadFoliate, type FoliateView, type RelocateDetail } from './foliate'
 import { guardPdfLayers } from './pdfLayers'
 import { HighlightList } from './HighlightList'
@@ -60,6 +60,7 @@ type ActivePassage = PassageHit & { doc: Document; index: number }
 type MarkSheet = { kind: 'pending'; doc: Document; index: number; span: MarkSpan } | { kind: 'saved'; id: string }
 
 export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
+  const root = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<FoliateView | null>(null)
   const [book, setBook] = useState<Book | null>(null)
@@ -168,7 +169,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
     if (selecting) return
     for (const doc of docs.current.keys()) markRange(doc, doc === target?.doc ? target.range : null)
     const box = target?.range.getBoundingClientRect()
-    setPlacement(target && box?.height ? sheetPlacement(outerRect(target.doc, box)) : null)
+    setPlacement(target && box?.height && root.current ? sheetPlacement(layoutBox(outerRect(target.doc, box), root.current)) : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hit, passage, markSheet, selecting])
 
@@ -464,7 +465,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
   }
 
   return (
-    <div className={`reader mode-${mode} ${hit || passage || markSheet || listOpen ? 'with-sheet' : ''}`}>
+    <div ref={root} className={`reader mode-${mode} ${hit || passage || markSheet || listOpen ? 'with-sheet' : ''}`}>
       <header className="reader-bar">
         <a className="reader-home" href={href({ name: 'library' })} title="Zur Bibliothek" aria-label="Zur Bibliothek">
           <span aria-hidden>‹</span>
@@ -574,8 +575,8 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
         <span className="muted">{pageLabel}</span>
       </footer>
 
-      {touchInput && mode !== 'read' && target && !selecting && (
-        <SelectionHandles doc={target.doc} range={target.range} tick={loc} />
+      {touchInput && mode !== 'read' && target && !selecting && view && (
+        <SelectionHandles doc={target.doc} range={target.range} scroller={view.renderer} tick={loc} />
       )}
 
       <div

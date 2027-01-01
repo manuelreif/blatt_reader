@@ -2,6 +2,7 @@
 // (an EPUB section or a PDF.js text layer, both rendered by foliate-js in iframes).
 import type { HighlightColor } from '../db/schema'
 import { cleanText, findSentence, hyphenatedWords, normalizeWord, PARAGRAPH_BREAK, wordAt } from '../nlp/sentence'
+import type { Box } from '../util/visualViewport'
 import { createGestureTracker, createPressTracker, LONG_PRESS_MS, type ReaderMode, type TouchSample } from './modes'
 
 const BLOCK = new Set([
@@ -404,14 +405,7 @@ const touchSample = (e: TouchEvent): TouchSample => ({
   t: e.timeStamp,
 })
 
-export interface Box {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
-
-/** a box in the book frame, in the coordinates of the app window (its layout viewport) */
+/** a box in the book frame as a client rect of the app window (to place something there: layoutBox) */
 export function outerRect(doc: Document, r: Box): Box {
   const win = doc.defaultView
   const frame = win?.frameElement?.getBoundingClientRect()
@@ -425,7 +419,7 @@ export function outerRect(doc: Document, r: Box): Box {
   }
 }
 
-/** x of a point in the book frame, in the coordinates of the app window */
+/** x of a point in the book frame as a client coordinate of the app window */
 const outerX = (doc: Document, x: number) => outerRect(doc, { left: x, top: 0, right: x, bottom: 0 }).left
 
 /** how far from the edge of a selection a finger still takes its handle: on the line, and below it */

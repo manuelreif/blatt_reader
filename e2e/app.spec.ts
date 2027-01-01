@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture, highlightSize, wordPoint } from './helpers'
+import { bookFrame, clickWord, fixture, handleOffsets, HANDLES_AT_TEXT, highlightSize, wordPoint } from './helpers'
 
 const TRANSLATIONS: Record<string, string> = { estimator: 'Schätzer', statistical: 'statistisch', bank: 'Ufer' }
 
@@ -596,6 +596,31 @@ test.describe('touch screen', () => {
     await expect(page.getByTestId('mode-switch')).toContainText('Markieren')
     expect(await highlightSize(frame, 'vr-vocab-new')).toBe(0)
     await cdp.detach()
+  })
+
+  test('PDF: as wide as the screen, the handles scroll along with the word and go away under the bar', async ({ page }) => {
+    await page.setInputFiles('[data-testid=book-input]', fixture('page.pdf'))
+    const frame = await bookFrame(page, 'Line 40 tells')
+    await page.getByTitle('Zoom umschalten').tap()
+    // (the page is drawn again in its new size)
+    await expect.poll(async () => (await (await frame.frameElement()).boundingBox())!.height).toBeGreaterThan(1500)
+    const word = () => wordPoint(frame, 'river', 11)
+    const before = await word()
+    await page.touchscreen.tap(before.x, before.y)
+    await expect(page.getByTestId('lookup-sheet')).toContainText('Line 12 tells')
+    await expect.poll(() => handleOffsets(page, frame)).toEqual(HANDLES_AT_TEXT)
+
+    await page.waitForTimeout(500) // (SelectionHandles looks once more by itself after 350 ms)
+    await page.mouse.move(400, 400)
+    await page.mouse.wheel(0, 200)
+    await expect.poll(async () => Math.round((await word()).y - before.y)).toBe(-200)
+    await expect.poll(() => handleOffsets(page, frame)).toEqual(HANDLES_AT_TEXT)
+
+    await page.mouse.wheel(0, before.y - 200)
+    await expect.poll(async () => (await word()).y).toBeLessThan(10)
+    await expect(page.locator('.selection-handle')).toHaveCount(0)
+    await page.mouse.wheel(0, -400)
+    await expect.poll(() => handleOffsets(page, frame)).toEqual(HANDLES_AT_TEXT)
   })
 
   test.describe('phone', () => {

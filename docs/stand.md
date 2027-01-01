@@ -5,6 +5,21 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
+**Behoben (01.01.2027, am Gerät noch zu bestätigen):** zweiter Test am iPad (Chrome, PDF, mit zwei Fingern hineingezoomt).
+- Die Griffe saßen weit neben dem gewählten Wort. WebKit zählt Positionen nach dem Zoomen anders als Chrome
+  (`docs/architektur.md`, „iPad und iPhone“). Aus demselben Grund konnte das Fenster auf der falschen Seite aufgehen und das
+  Wort verdecken.
+- Das Übersetzungsfenster (und jedes andere dieser Art) nimmt unter 1100 px die ganze Breite ein statt höchstens 640 px.
+- Beim Prüfen gefunden, auf allen Touch-Geräten: In „Seitenbreite“ (⇔) blieben die Griffe beim Scrollen stehen.
+- Auf allen Geräten: „Mrs.“, „Dr.“, „Fig.“, „e.g.“ und ähnliche Abkürzungen beenden keinen Satz mehr. DeepL und die
+  Vokabelkarte bekamen bisher nur den Rest des Satzes. Schon gespeicherte Sätze bleiben, wie sie sind.
+
+Am iPad bestätigt (01.01.2027): Auswählen per Finger klappt, nur mit der orangen Auswahl; Verschieben nach dem Zoomen auch,
+aber nur senkrecht oder waagrecht (offener Punkt „PDFs frei verschieben“).
+Geprüft: Unit; E2E beider Ausgaben, Dev und fertiger Build; `npm run e2e:ipad` in WebKit 18.5 und 26.0; Satzgrenzen an
+drei gemeinfreien Romanen und drei Papern; Screenshots 400, 810 und 1080 px. **Nicht geprüft:** Zoomen mit zwei Fingern
+in echtem WebKit, das ist nur in Chromium nachgestellt (Checkliste „Praxistest auf dem iPad“).
+
 **Website und Doku auf den aktuellen Stand gebracht (Website deployt 01.01.2027):** Die Website nennt jetzt Google
 Drive (Bücher holen, Abgleich, was dabei im eigenen Drive liegt), Gemini als Übersetzer ohne DeepL, das Unterstreichen
 gespeicherter Wörter sowie iPad und iPhone mit dem Weg über den Home-Bildschirm. Behoben: Ein iPad, das sich als Mac
@@ -347,11 +362,13 @@ Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand überne
 **Praxistest auf dem iPad** (öffentliche Adresse, nach dem Deploy; iPadOS-Version notieren: Einstellungen → Allgemein → Info):
 - [ ] Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“: erlaubt die Schule das? Start vom Symbol ohne Browserleiste
 - [ ] Das PDF aus „Dateien“, das vorher scheiterte, öffnet sich; nach Schließen und Neustart der App noch einmal
-- [ ] PDF, Modus „Markieren“: Die Griffe sitzen genau am ersten und letzten Wort, auch hineingezoomt und quer
-- [ ] Wort antippen: Popup, Wörterbuch, speichern; im Quiz erscheint es
-- [ ] Wort gedrückt halten und ziehen (EPUB und PDF): nur die orange Auswahl, kein blaues Feld, keine Lupe, kein
-      Menü „Kopieren“
-- [ ] Markieren: Farbe bleibt nach Neustart sichtbar; Zwei-Finger-Tipp wechselt den Modus; Zoomen mit zwei Fingern
+- [ ] PDF, hineingezoomt und verschoben, auch quer: Wort antippen, die Griffe sitzen genau daran (Übersetzen und Markieren);
+      einen Griff ziehen, die Auswahl geht mit
+- [ ] Das Fenster reicht über die volle Breite; bei einem Wort weit unten geht es oben auf und verdeckt es nicht
+- [ ] PDF in „⇔“: Wort wählen, dann scrollen, die Griffe wandern mit
+- [ ] Wort antippen: speichern, im Quiz erscheint es (Popup und Wörterbuch klappen, 01.01.2027)
+- [x] Wort gedrückt halten und ziehen: nur die orange Auswahl, kein blaues Feld, keine Lupe, kein Menü „Kopieren“ (01.01.2027)
+- [ ] Markieren: Farbe bleibt nach Neustart sichtbar; Zwei-Finger-Tipp wechselt den Modus (Zoomen klappt, 01.01.2027)
 - [ ] „Aus Google Drive“: Seite wechselt zu Google und zurück, das Auswahlfenster öffnet sich, das Buch kommt.
       Hängt es, `accounts.google.com` direkt öffnen: Geht auch das nicht, sperrt die Schule Google
 - [ ] Flugmodus: App startet vom Home-Bildschirm, Buch lesbar
@@ -376,6 +393,18 @@ Danach „noch nicht (gründlich) getestet“ streichen: `src/pwa/InstallButton.
 - Copy-Paste über die Oberfläche von claude.ai (Kopieren/Einfügen am Handy); Prompt und Import sind mit einer
   echten Claude-Antwort geprüft
 - Installation als PWA auf Android
+
+**Offen: PDFs frei verschieben am iPad** (Wunsch vom 01.01.2027, bewusst ein eigener Schritt). Nach dem Zoomen mit zwei
+Fingern lässt sich die Seite dort nur senkrecht oder waagrecht verschieben; die Sperre kommt vom Browser und gilt auf jeder
+Webseite (`docs/architektur.md`, „iPad und iPhone“). In alle Richtungen ginge es, wenn die App PDFs selbst vergrößert: foliates
+`fixed-layout.js` nimmt als `zoom` auch eine Zahl, scrollt dann selbst (ohne diese Sperre) und zeichnet die Seite scharf nach.
+Zu lösen:
+- Zwei-Finger-Geste auf der Seite abfangen (nur iPad und iPhone), Vorschau beim Ziehen, danach neu zeichnen und die Stelle
+  unter den Fingern halten
+- Ist die Seite breiter als der Schirm, schneidet `justify-content: center` im Renderer den linken Rand ab
+- Auswahl, Griffe und Fenster nach dem Neuzeichnen behalten: Der Textlayer wird dabei geleert, also über Offsets neu verankern
+- Zeichenfläche höchstens 8192 × 8192 Pixel (Safari 17: 4096 × 4096), also den Zoom begrenzen
+- Die Geste lässt sich nur am Gerät wirklich prüfen
 
 **Phase 2 (offen):**
 - Quiz-Typ Eintippen mit Levenshtein-Toleranz (kein Multiple Choice: falsche Antworten sind nicht gewollt,
