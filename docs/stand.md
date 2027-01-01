@@ -42,6 +42,12 @@ API-Schlüssel. Ursache laut Googles Anleitung: Bei einem auf Websites eingeschr
 `https://docs.google.com/*` erlaubt sein, weil das Fenster dort läuft. Der Eintrag fehlte und ist jetzt gesetzt (Google
 Cloud Console, kein Fehler im Code).
 
+**Neu (Branch `buchdatei-reparieren`, 01.01.2027, nicht deployt):** Verliert der Browser die Datei eines Buchs, holt die App
+sie aus Google Drive zurück: beim Abgleich von selbst oder im Reader mit „Aus Google Drive neu laden“. Die Bibliothek zeigt
+„Datei fehlt“. Anlass: Am Android-Tablet war ein Buch nach einem Absturz nicht mehr lesbar (`docs/architektur.md`, „Verlorene
+Buchdatei“). Geprüft: Unit; E2E Dev beider Ausgaben, privater Build (auch ohne Netz nach Neustart); `npm run e2e:ipad` in WebKit 18.5 und 26.0.
+Am Tablet noch zu prüfen: Buch öffnen → Knopf → gleiche Stelle → Flugmodus → Buch noch einmal öffnen.
+
 **Behoben (deployt 31.12.2026):** Markieren in PDFs am iPad. Erster Test am Gerät (31.12.2026, Chrome):
 PDFs öffnen sich, aber Anfang und Ende der Auswahl saßen teils weit neben dem Wort. Vermutliche Ursache: Chrome passt die
 Schriftgröße an die des Geräts an, auch im unsichtbaren Text über der PDF-Seite. Dazu verschwanden die Griffe beim

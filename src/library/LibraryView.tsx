@@ -15,22 +15,40 @@ import { setSetting, useSettings } from '../settings/settings'
 import { BackupReminder } from './BackupReminder'
 import { HomeScreenHint } from './HomeScreenHint'
 import { libraryGroups, type LibraryGroup } from './groups'
-import { importBook } from './importBook'
+import { fileReadable, importBook } from './importBook'
 
 const ACCEPT = '.epub,.pdf,.mobi,.azw3,.azw,.fb2,.fbz,.cbz'
 
 function Cover({ book }: { book: Book }) {
   const url = useMemo(() => (book.cover ? URL.createObjectURL(book.cover) : null), [book.cover])
+  // the browser can lose the cover along with the book's file
+  const [broken, setBroken] = useState('')
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url)
   }, [url])
-  if (url) return <img src={url} alt="" className="cover" />
+  if (url && broken !== url) return <img src={url} alt="" className="cover" onError={() => setBroken(url)} />
   return (
     <div className="cover cover-placeholder">
       <Glyph />
       <span>{book.format.toUpperCase()}</span>
     </div>
   )
+}
+
+/** Ids of the books whose file the browser lost (fileReadable); checked again whenever the list changes. */
+function useLostBooks(books: Book[] | undefined): Set<string> {
+  const [lost, setLost] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    if (!books) return
+    let current = true
+    void Promise.all(books.map(async b => ((await fileReadable(b.file)) ? null : b.id))).then(ids => {
+      if (current) setLost(new Set(ids.filter(id => id !== null)))
+    })
+    return () => {
+      current = false
+    }
+  }, [books])
+  return lost
 }
 
 /** The book's own quiz: only words saved while reading it. */
@@ -60,6 +78,7 @@ function GroupFilter({ total, groups, active }: { total: number; groups: Library
 
 export function LibraryView() {
   const books = useLiveQuery(allBooks, [])
+  const lost = useLostBooks(books)
   const quiz = useLiveQuery(async () => new Map((await quizBooks()).map(q => [q.bookId, q])), [])
   const drive = useDriveState()
   const bySource = useLiveQuery(booksBySource, [])
@@ -186,6 +205,7 @@ export function LibraryView() {
               <Cover book={book} />
               <span className="book-title">{book.title}</span>
               {book.author && <span className="book-author">{book.author}</span>}
+              {lost.has(book.id) && <span className="book-lost warn">Datei fehlt – antippen</span>}
               <span className="progress-bar">
                 <span style={{ width: `${Math.round((book.progress ?? 0) * 100)}%` }} />
               </span>

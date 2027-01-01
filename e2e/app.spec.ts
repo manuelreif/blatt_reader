@@ -1,5 +1,6 @@
-import { expect, test, type Frame, type Page, type Route } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { chromium, expect, test, type Frame, type Page, type Route } from '@playwright/test'
+import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
@@ -1270,5 +1271,139 @@ test.describe('Google Drive (Google replaced by a stub)', () => {
     // the chosen folder is gone: all books again
     await expect(filter.getByRole('button', { name: /Alle/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.book-title')).toHaveCount(2)
+  })
+})
+
+test.describe('book files on disk', () => {
+  /** The files Chromium stores for the books: IndexedDB keeps big values next to its database, not in it. */
+  const blobFiles = (profile: string) =>
+    (readdirSync(profile, { recursive: true }) as string[])
+      .filter(f => f.includes('.indexeddb.blob'))
+      .map(f => join(profile, f))
+      .filter(f => statSync(f).isFile())
+
+  /** A browser with a profile on disk, so that it can be closed and started again. */
+  async function launch(profile: string, prepare?: (page: Page) => Promise<unknown>) {
+    const context = await chromium.launchPersistentContext(profile, {
+      baseURL: test.info().project.use.baseURL,
+      viewport: { width: 400, height: 800 },
+      // page.route does not see requests that a service worker makes
+      serviceWorkers: 'block',
+    })
+    const page = context.pages()[0]
+    if (process.env.E2E_PREVIEW) await page.request.post('/login', { form: { password: E2E_PASSWORD } })
+    await prepare?.(page)
+    return { context, page }
+  }
+
+  test('a book whose file the browser lost comes back from Google Drive, by a tap or with the sync', async ({}, info) => {
+    const profile = info.outputPath('profile')
+    let { context, page } = await launch(profile)
+    let fake = await mockGoogle(page)
+    const app = fake.folder('Blatt-Reader', 'root', { vokabelReader: 'root' })
+    fake.add({ name: 'paper.pdf', parents: [app.id], mimeType: 'application/pdf', content: readFileSync(fixture('pages.pdf')) })
+    const restart = async () => {
+      await context.close()
+      const files = fake.files
+      for (const f of blobFiles(profile)) rmSync(f)
+      ;({ context, page } = await launch(profile))
+      fake = await mockGoogle(page)
+      fake.files = files
+    }
+    await page.goto('/#/settings')
+    const section = page.getByTestId('drive-settings')
+    await expect(section).toBeVisible()
+    if ((await section.textContent())!.includes('Nicht eingerichtet')) {
+      await context.close()
+      test.skip(true, 'built without VITE_GOOGLE_CLIENT_ID')
+    }
+    await section.getByRole('button', { name: 'Mit Google verbinden' }).click()
+    await expect(page.getByTestId('drive-sync-status')).toContainText('1 neues Buch')
+    await page.goto('/')
+    await page.locator('.book-open').click()
+    const label = () => page.locator('.reader-foot .muted') // (`page` changes with a restart)
+    await expect(label()).toContainText('Seite 1 /')
+    await page.keyboard.press('ArrowRight')
+    await expect(label()).toContainText('Seite 2 /')
+    await page.waitForTimeout(1500) // the reader saves the position after a pause
+    // the login is over: no sync by itself after the restart
+    await page.evaluate(() => localStorage.setItem('vr_google_token', JSON.stringify({ accessToken: 'old', expiresAt: 0 })))
+
+    await restart()
+    await page.goto('/')
+    await expect(page.locator('.book')).toContainText('Datei fehlt')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
+    await page.locator('.book-open').click()
+    await expect(page.getByTestId('book-lost')).toContainText('dein Lesestand und deine Markierungen bleiben')
+    await page.getByTestId('book-restore').click()
+    await expect(label()).toContainText('Seite 2 /')
+    await expect(page.getByTestId('book-lost')).toHaveCount(0)
+
+    // from then on it opens from this device, without asking Drive
+    const asked = fake.log.length
+    await page.getByRole('link', { name: 'Zur Bibliothek' }).click()
+    await expect(page.locator('.book-title')).toHaveCount(1)
+    await expect(page.locator('.book')).not.toContainText('Datei fehlt')
+    await page.locator('.book-open').click()
+    await expect(label()).toContainText('Seite 2 /')
+    expect(fake.log).toHaveLength(asked)
+
+    // lost again, this time with a valid login: the sync at the start repairs it
+    await restart()
+    await page.goto('/#/settings')
+    await expect(page.getByTestId('drive-sync-status')).toContainText('1 Buch repariert')
+    await page.goto('/')
+    await expect(page.locator('.book')).not.toContainText('Datei fehlt')
+    await context.close()
+  })
+
+  test('production build: a book opens without a network, also after a restart', async ({}, info) => {
+    test.skip(!process.env.E2E_PREVIEW, 'the service worker that keeps the app itself is only in the build')
+    const open = () =>
+      chromium.launchPersistentContext(info.outputPath('profile'), { baseURL: info.project.use.baseURL, viewport: { width: 400, height: 800 } })
+    let context = await open()
+    let page = context.pages()[0]
+    await page.request.post('/login', { form: { password: E2E_PASSWORD } })
+    await page.goto('/')
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.setInputFiles('[data-testid=book-input]', fixture('pages.pdf'))
+    await expect(page.locator('.reader-foot .muted')).toContainText('Seite 1 /')
+    await context.close()
+
+    context = await open()
+    page = context.pages()[0]
+    await context.setOffline(true)
+    await page.goto('/')
+    await expect(page.locator('.book-title')).toHaveCount(1)
+    await expect(page.locator('.book')).not.toContainText('Datei fehlt')
+    await page.locator('.book-open').click()
+    await expect(page.locator('.reader-foot .muted')).toContainText('Seite 1 /')
+    await bookFrame(page, 'The story goes on and on.')
+    await context.close()
+  })
+
+  test('reading does not write the book again: it takes the same space after many pages', async ({}, info) => {
+    const profile = info.outputPath('profile')
+    const size = statSync(fixture('pages.pdf')).size
+    /** how many copies of the book are on the disk */
+    const copies = () => blobFiles(profile).filter(f => statSync(f).size === size).length
+    const { context, page } = await launch(profile)
+    await page.goto('/')
+    await page.setInputFiles('[data-testid=book-input]', fixture('pages.pdf'))
+    const label = page.locator('.reader-foot .muted')
+    await expect(label).toContainText('Seite 1 /')
+    await expect.poll(copies).toBe(1)
+    for (let round = 0; round < 3; round++) {
+      await page.keyboard.press('ArrowRight')
+      await expect(label).toContainText('Seite 2 /')
+      await page.waitForTimeout(1200) // the reader saves the position after a pause
+      await page.keyboard.press('ArrowLeft')
+      await expect(label).toContainText('Seite 1 /')
+      await page.waitForTimeout(1200)
+      await page.reload()
+      await expect(label).toContainText('Seite 1 /')
+    }
+    expect(copies()).toBe(1)
+    await context.close()
   })
 })

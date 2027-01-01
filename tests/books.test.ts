@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { allBooks, deleteBook, getBook, saveReadingState } from '../src/db/repo'
 import { db, type Book, type ReadingState } from '../src/db/schema'
-import { importBook } from '../src/library/importBook'
+import { fileReadable, importBook } from '../src/library/importBook'
 import { fileId } from '../src/util/hash'
 
 vi.mock('../src/reader/foliate', () => ({
@@ -53,6 +53,22 @@ describe('reading state', () => {
     await deleteBook('a')
     await saveReadingState('a', { progress: 0.6 })
     expect(await db.readingStates.count()).toBe(0)
+  })
+})
+
+describe('fileReadable', () => {
+  /** a stored file whose bytes from `end` on are gone */
+  const cut = (end: number) =>
+    ({
+      slice: (from: number) => ({
+        arrayBuffer: () => (from >= 0 && from < end ? Promise.resolve(new ArrayBuffer(1)) : Promise.reject(new DOMException('gone', 'NotFoundError'))),
+      }),
+    }) as unknown as Blob
+
+  it('notices a file that is gone and one without its end', async () => {
+    expect(await fileReadable(new Blob(['inhalt']))).toBe(true)
+    expect(await fileReadable(cut(0))).toBe(false)
+    expect(await fileReadable(cut(5))).toBe(false)
   })
 })
 

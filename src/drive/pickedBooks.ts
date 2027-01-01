@@ -5,9 +5,9 @@
 //
 // Removing a book from the library on one device takes it off the list: other devices keep their
 // copy, new devices do not download it any more. Picking it again puts it back.
-import { db, type Book } from '../db/schema'
+import { db, type Book, type DriveFileRow } from '../db/schema'
 import type { DriveClient } from './driveApi'
-import { downloadBook, type BookSyncProgress, type BookSyncResult } from './syncBooks'
+import { bookLost, countDownload, downloadBook, isLost, type BookSyncProgress, type BookSyncResult } from './syncBooks'
 
 /** driveFiles.sourceId of a picked book (the private edition stores a books folder id there) */
 export const PICKED_SOURCE = 'picker'
@@ -83,8 +83,9 @@ export async function localDriveBooks(): Promise<DriveBookEntry[]> {
 }
 
 /**
- * Downloads the picked books this device has not dealt with yet. A book already in the library (same
- * content, e.g. opened from the device) is only noted. One failure does not stop the others.
+ * Downloads the picked books this device has not dealt with yet, and again those whose file the browser lost.
+ * A book already in the library (same content, e.g. opened from the device) is only noted. One failure does
+ * not stop the others.
  */
 export async function syncPickedBooks(opts: {
   drive: DriveClient
@@ -97,10 +98,14 @@ export async function syncPickedBooks(opts: {
   const result: BookSyncResult = { imported: 0, failed: 0 }
   const active = opts.entries.filter(isActive)
   const rows = await db.driveFiles.bulkGet(active.map(e => e.id))
-  const todo: DriveBookEntry[] = []
+  const todo: { e: DriveBookEntry; lost?: DriveFileRow }[] = []
   for (const [i, e] of active.entries()) {
-    if (rows[i]) continue
-    if (e.bookId && (await db.books.where('id').equals(e.bookId).count())) {
+    const row = rows[i]
+    if (row) {
+      if (await isLost(row)) todo.push({ e, lost: row })
+      continue
+    }
+    if (e.bookId && !(await bookLost(e.bookId))) {
       await db.driveFiles.put({
         id: e.id,
         name: e.name,
@@ -113,19 +118,16 @@ export async function syncPickedBooks(opts: {
       })
       continue
     }
-    todo.push(e)
+    todo.push({ e })
   }
-  for (const [i, e] of todo.entries()) {
+  for (const [i, { e, lost }] of todo.entries()) {
     onProgress?.({ done: i, total: todo.length, name: e.name })
     const error = await downloadBook(
       drive,
-      { id: e.id, name: e.name, mimeType: e.mimeType, size: e.size, sourceId: PICKED_SOURCE, pickedAt: e.addedAt },
-      { importFn, hasSpace, rememberMissing: true },
+      { id: e.id, name: e.name, mimeType: e.mimeType, size: e.size, sourceId: PICKED_SOURCE, pickedAt: lost?.pickedAt ?? e.addedAt },
+      { importFn, hasSpace, rememberMissing: true, repair: !!lost },
     )
-    if (error) {
-      result.failed++
-      result.lastError = error
-    } else result.imported++
+    await countDownload(result, error, lost)
   }
   onProgress?.({ done: todo.length, total: todo.length })
   return result

@@ -25,8 +25,8 @@ const evil = makeEpub(
   chapter.replace('</body>', '<script>parent.parent.document.body.dataset.pwned = "yes"</script></body>'),
 )
 
-/** One page of Helvetica lines; `link` puts a web link (annotation) over that line. */
-function pdf(lines, link) {
+/** One page of Helvetica lines; `link` puts a web link (annotation) over that line, `more` adds pages with the same lines. */
+function pdf(lines, link, more = 0) {
   const esc = s => s.replace(/[\\()]/g, m => '\\' + m)
   const content = ['BT', '/F1 12 Tf', '72 720 Td', '16 TL']
   lines.forEach((l, i) => content.push(i === 0 ? `(${esc(l)}) Tj` : `T* (${esc(l)}) Tj`))
@@ -34,7 +34,7 @@ function pdf(lines, link) {
   const stream = content.join('\n')
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Pages /Kids [3 0 R${Array.from({ length: more }, (_, i) => ` ${7 + !!link + i} 0 R`).join('')}] /Count ${1 + more} >>`,
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R${link ? ' /Annots [7 0 R]' : ''} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
@@ -44,6 +44,7 @@ function pdf(lines, link) {
     const y = 720 - 16 * link.line
     objects.push(`<< /Type /Annot /Subtype /Link /Rect [70 ${y - 4} 400 ${y + 12}] /Border [0 0 0] /A << /S /URI /URI (${link.uri}) >> >>`)
   }
+  for (let i = 0; i < more; i++) objects.push(objects[2])
   let out = '%PDF-1.4\n'
   const offsets = []
   objects.forEach((o, i) => {
@@ -66,9 +67,12 @@ const paper = pdf([
 // a page full of lines: words far down, and something to scroll when the page is as wide as the screen
 const fullPage = pdf(Array.from({ length: 40 }, (_, i) => `Line ${i + 1} tells how the river found its way to the sea.`))
 
+const threePages = pdf(['The story goes on and on.', 'Nobody knows how it ends.'], undefined, 2)
+
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'sample.epub'), epub)
 writeFileSync(join(outDir, 'sample.pdf'), paper)
 writeFileSync(join(outDir, 'page.pdf'), fullPage)
+writeFileSync(join(outDir, 'pages.pdf'), threePages)
 writeFileSync(join(outDir, 'scripted.epub'), evil)
 export default () => {}

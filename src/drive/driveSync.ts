@@ -13,7 +13,7 @@ import { driveClient, DriveError, folderIdFromLink, FOLDER_MIME, type DriveClien
 import { forgetToken, requestToken, revokeToken, storedToken, syncConfigured, takeLogin } from './googleAuth'
 import type { Resume } from './redirectLogin'
 import { syncPickedBooks } from './pickedBooks'
-import { forgetSkippedDriveFiles, syncDriveBooks, type BookSyncProgress, type BookSyncResult } from './syncBooks'
+import { forgetSkippedDriveFiles, restoreBook, syncDriveBooks, type BookSyncProgress, type BookSyncResult } from './syncBooks'
 import { syncVocabulary } from './syncVocab'
 
 /** created by the app in "My Drive": holds the sync file and is always one of the books folders */
@@ -182,6 +182,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function summarize(books: BookSyncResult, merged: MergeStats | null): string {
   const parts = [
     books.imported && plural(books.imported, 'neues Buch', 'neue Bücher'),
+    books.repaired && plural(books.repaired, 'Buch repariert', 'Bücher repariert'),
     merged?.added && plural(merged.added, 'neues Wort', 'neue Wörter'),
     merged?.updated && plural(merged.updated, 'Wort aktualisiert', 'Wörter aktualisiert'),
     merged?.removed && plural(merged.removed, 'Wort gelöscht', 'Wörter gelöscht'),
@@ -357,6 +358,21 @@ export async function removeBookSource(id: string, opts: SyncOptions = {}): Prom
 export async function reloadSkippedBooks(opts: SyncOptions = {}) {
   await forgetSkippedDriveFiles()
   return syncAgain({ ...opts, interactive: true })
+}
+
+/**
+ * Downloads a book again whose file the browser lost (the reader's button); works in both editions and without
+ * the sync being connected. Must run right after a tap. Returns the book's id, see restoreBook.
+ */
+export async function restoreFromDrive(bookId: string, opts: SyncOptions = {}): Promise<string> {
+  const drive = await browseClient(opts)
+  try {
+    return await restoreBook(drive, bookId, { importFn: opts.importFn })
+  } catch (e) {
+    if (!(e instanceof DriveError && e.reconnect)) throw e
+    forgetToken()
+    throw new DriveError('Die Google-Anmeldung ist abgelaufen. Bitte noch einmal tippen.')
+  }
 }
 
 /** Forgets the connection on this device. Books and vocabulary stay. */

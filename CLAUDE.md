@@ -123,7 +123,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 - **foliate stapelt PDF-Textlayer** (`render()` leert die Layer nie und läuft parallel): `guardPdfLayers`
   (`src/reader/pdfLayers.ts`) serialisiert und leert. Nicht entfernen.
 - **Zeilen in `books` nie neu schreiben** (`update`/`put`), außer um die Datei zu ersetzen: WebKit (iPad, iPhone) verliert
-  sonst die Buchdatei. Lesestand nur über `saveReadingState` (Tabelle `readingStates`), lesen mit `getBook`/`allBooks`.
+  sonst die Buchdatei, und Chrome legt jedes Mal eine volle Kopie an (Test „book files on disk“). Lesestand nur über `saveReadingState` (Tabelle `readingStates`), lesen mit `getBook`/`allBooks`.
 - **iPad = WebKit der iPadOS-Version**, auch in Chrome. Neueres JavaScript in PDF.js fehlt dort: `public/compat/polyfills.mjs`
   ergänzen (gilt für Seite und Worker). Kein `user-select: none` im Buch, sonst zeichnet Safari keine Markierungen.
   Mit zwei Fingern hineingezoomt zählt `getBoundingClientRect()` dort ab dem sichtbaren Ausschnitt, `position: fixed` ab der

@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Emblem } from '../brand/Logo'
 import { db, STATUS_KNOWN, type Book, type Highlight, type HighlightColor } from '../db/schema'
 import { getBook, saveReadingState } from '../db/repo'
+import { restoreFromDrive } from '../drive/driveSync'
+import { preloadGis, syncConfigured } from '../drive/googleAuth'
+import { driveSources } from '../drive/syncBooks'
 import { fileReadable } from '../library/importBook'
 import { LookupSheet } from '../lookup/LookupSheet'
 import { PassageSheet } from '../lookup/PassageSheet'
@@ -66,6 +69,10 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
   const [book, setBook] = useState<Book | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [error, setError] = useState('')
+  /** the browser lost the book's file; `fromDrive`: it can be downloaded again right here */
+  const [lost, setLost] = useState<{ fromDrive: boolean; loading?: boolean; otherId?: string } | null>(null)
+  /** counts up to open the book again after its file came back */
+  const [attempt, setAttempt] = useState(0)
   const [loc, setLoc] = useState<RelocateDetail | null>(null)
   const [toc, setToc] = useState<{ label: string; href: string; depth: number }[]>([])
   const [fixed, setFixed] = useState(false)
@@ -290,10 +297,15 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
         const b = await getBook(bookId)
         if (!b) throw new Error('Das Buch ist nicht (mehr) in der Bibliothek.')
         setBook(b)
-        if (!(await fileReadable(b.file)))
-          throw new Error(
-            'Der Browser hat die Datei dieses Buchs verloren. Öffne sie in der Bibliothek noch einmal mit „+ Buch öffnen“, dein Lesestand bleibt.',
-          )
+        if (!(await fileReadable(b.file))) {
+          const fromDrive = syncConfigured() && (await driveSources(bookId)).length > 0
+          if (cancelled) return
+          // (only where Google is in use on this device, so that the tap opens the login without delay)
+          if (fromDrive) preloadGis()
+          setLost({ fromDrive })
+          setState('error')
+          return
+        }
         void saveReadingState(bookId, { openedAt: Date.now() })
         const { makeBook } = await loadFoliate()
         const parsed = await makeBook(new File([b.file], b.fileName, { type: b.file.type }))
@@ -407,7 +419,23 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
       docs.current.clear()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookId])
+  }, [bookId, attempt])
+
+  /** "Aus Google Drive neu laden"; must start right in the tap (it may need Google's login popup). */
+  async function restore() {
+    setError('')
+    setLost({ fromDrive: true, loading: true })
+    try {
+      const id = await restoreFromDrive(bookId)
+      if (id !== bookId) return setLost({ fromDrive: false, otherId: id })
+      setLost(null)
+      setState('loading')
+      setAttempt(n => n + 1)
+    } catch (e) {
+      setError((e as Error).message)
+      setLost({ fromDrive: true })
+    }
+  }
 
   // font size for reflowable books
   useEffect(() => {
@@ -556,7 +584,31 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
             <span>Öffne Buch …</span>
           </div>
         )}
-        {state === 'error' && (
+        {state === 'error' && lost && (
+          <div className="reader-msg reader-lost" data-testid="book-lost">
+            {lost.otherId ? (
+              <p>
+                In Google Drive liegt inzwischen eine geänderte Fassung dieser Datei. Sie steht jetzt als eigenes Buch in der
+                Bibliothek, die alte Fassung ist nicht mehr lesbar. <a href={href({ name: 'read', bookId: lost.otherId })}>Neue Fassung öffnen</a>
+              </p>
+            ) : (
+              <p>
+                Der Browser hat die Datei dieses Buchs verloren.{' '}
+                {lost.fromDrive
+                  ? 'Lade sie neu, dein Lesestand und deine Markierungen bleiben.'
+                  : 'Öffne sie in der Bibliothek noch einmal mit „+ Buch öffnen“, dein Lesestand bleibt.'}
+              </p>
+            )}
+            {lost.fromDrive && (
+              <button className="primary" disabled={lost.loading} onClick={() => void restore()} data-testid="book-restore">
+                {lost.loading ? 'Lade aus Google Drive …' : 'Aus Google Drive neu laden'}
+              </button>
+            )}
+            {error && <p className="error">{error}</p>}
+            <a href={href({ name: 'library' })}>Zur Bibliothek</a>
+          </div>
+        )}
+        {state === 'error' && !lost && (
           <p className="reader-msg error">
             {error} <a href={href({ name: 'library' })}>Zur Bibliothek</a>
           </p>

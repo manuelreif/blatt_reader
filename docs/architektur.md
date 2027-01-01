@@ -75,8 +75,21 @@ nach Änderungen hier nachtragen.
     here“, nach zwei Neuladen dauerhaft). Ohne dieses Schreiben trat es nicht mehr auf. Mit nacktem IndexedDB ließ es
     sich nicht nachstellen, der genaue Mechanismus in WebKit ist also offen. Zugriff: `getBook`, `allBooks`,
     `saveReadingState` (`src/db/repo.ts`); alte Felder in `books` gelten weiter, bis das Buch einmal bewegt wurde.
-    Ist eine Datei verloren, sagt es der Reader, und `importBook` setzt sie beim erneuten Öffnen wieder ein
-    (`fileReadable`), der Lesestand bleibt. Test: `tests/books.test.ts`.
+    Ist eine Datei verloren, siehe nächster Punkt. Test: `tests/books.test.ts`.
+  - **Verlorene Buchdatei** (nicht nur WebKit; seit 01.01.2027 repariert die App sie selbst): Auf einem Android-Tablet
+    (Chrome 138) fehlte die Datei eines Buchs samt Cover (`NotFoundError`), der Eintrag war da. Kurz nach dem letzten
+    Blättern war das Tablet ohne Herunterfahren neu gestartet; die App schrieb damals das Buch bei jedem Blättern neu. Der
+    Zusammenhang ist aus den Zeiten geschlossen. Nachgemessen in Chromium 159: Jedes Neuschreiben legt eine volle Kopie an
+    (12 MB → zeitweise 744 MB), Buchdateien werden auch ohne `durability: 'strict'` sofort auf die Platte gebracht, `strict`
+    kostet nur etwa 10 ms pro Schreibvorgang. Darum ist es nicht gesetzt.
+    `fileReadable` (`importBook.ts`) liest erstes und letztes Byte. Die Bibliothek zeigt „Datei fehlt“ (`useLostBooks`), der
+    Reader „Aus Google Drive neu laden“ (`restoreFromDrive`, auch ohne eingeschalteten Abgleich), und jeder Abgleich lädt
+    solche Bücher neu (`isLost` in `syncBooks.ts`, beide Ausgaben; `BookSyncResult.repaired`). Mit ✕ entfernte Bücher bleiben
+    weg. Schlägt es fehl, bleibt die Zeile in `driveFiles`, der nächste Abgleich versucht es wieder. Wurde die Datei in Drive
+    geändert, hat sie eine andere `fileId` und kommt als eigenes Buch; die Zeile zeigt dann auf dieses, der alte Eintrag
+    bleibt. Bücher, die nicht aus Drive kamen: „+ Buch öffnen“ mit derselben Datei, `importBook` setzt sie wieder ein.
+    Tests: `tests/drive-sync.test.ts`; „book files on disk“ in `e2e/app.spec.ts` löscht die Dateien wirklich aus dem
+    Browserprofil, zählt beim Blättern die Kopien auf der Platte und öffnet (nur Preview) ein Buch ohne Netz.
   - **Google-Anmeldung ohne Popup** (`src/drive/redirectLogin.ts`): siehe Google Drive.
   - **Home-Bildschirm:** WebKit löscht nach 7 Tagen ohne Besuch alles, was eine Website gespeichert hat, außer bei Apps
     am Home-Bildschirm. Die haben einen eigenen, anfangs leeren Speicher. Darum weist `HomeScreenHint` in der

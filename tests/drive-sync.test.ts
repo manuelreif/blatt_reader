@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { deleteBook, saveLookup } from '../src/db/repo'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { deleteBook, getBook, saveLookup, saveReadingState } from '../src/db/repo'
 import { db, type Book } from '../src/db/schema'
 import { driveClient, FOLDER_MIME } from '../src/drive/driveApi'
 import {
@@ -10,15 +10,26 @@ import {
   getDriveState,
   getDriveStatus,
   removeBookSource,
+  restoreFromDrive,
   summarize,
   syncDrive,
   type SyncOptions,
 } from '../src/drive/driveSync'
 import { PICKED_SOURCE } from '../src/drive/pickedBooks'
 import { importPicked } from '../src/drive/picker'
-import { booksBySource, countSkippedDriveFiles, forgetSkippedDriveFiles, syncDriveBooks } from '../src/drive/syncBooks'
+import { booksBySource, countSkippedDriveFiles, driveSources, forgetSkippedDriveFiles, syncDriveBooks } from '../src/drive/syncBooks'
 import { SYNC_FILE } from '../src/drive/syncVocab'
 import { FakeDrive } from './fake-drive'
+
+// a stored file with this content counts as lost by the browser
+const LOST = 'LOST'
+vi.mock('../src/library/importBook', async original => ({
+  ...(await original<typeof import('../src/library/importBook')>()),
+  fileReadable: async (file: Blob) => (await file.text()) !== LOST,
+}))
+const lose = (id: string) => db.books.update(id, { file: new File([LOST], 'x') })
+const content = async (id: string) => (await db.books.get(id))?.file.text()
+const downloads = (fake: FakeDrive) => fake.log.filter(l => l.startsWith('GET /drive/v3/files/')).length
 
 const reset = () => Promise.all(db.tables.map(t => t.clear()))
 beforeEach(reset)
@@ -104,6 +115,89 @@ describe('syncDriveBooks', () => {
     fake.add({ name: 'neu.epub', parents: [folder.id], content: 'N' })
     fake.token = 'rotated'
     await expect(syncDriveBooks(opts)).rejects.toMatchObject({ reconnect: true })
+  })
+
+  it('downloads only the book whose file the browser lost; the reading position stays', async () => {
+    const { fake, opts } = setup()
+    await syncDriveBooks(opts)
+    await saveReadingState('book:a.epub', { lastLocation: 'cfi', progress: 0.4 })
+    await lose('book:a.epub')
+    fake.log = []
+    expect(await syncDriveBooks(opts)).toEqual({ imported: 0, failed: 0, repaired: 1 })
+    expect(downloads(fake)).toBe(1)
+    expect(await content('book:a.epub')).toBe('A')
+    expect(await getBook('book:a.epub')).toMatchObject({ lastLocation: 'cfi', progress: 0.4 })
+    expect(await ids()).toEqual(['book:a.epub', 'book:b.pdf'])
+    expect(await syncDriveBooks(opts)).toEqual({ imported: 0, failed: 0 })
+  })
+
+  it('a book removed from the library stays away, also if its file was lost', async () => {
+    const { opts } = setup()
+    await syncDriveBooks(opts)
+    await lose('book:a.epub')
+    await deleteBook('book:a.epub')
+    expect(await syncDriveBooks(opts)).toEqual({ imported: 0, failed: 0 })
+    expect(await ids()).toEqual(['book:b.pdf'])
+  })
+
+  it('tries a failed repair again with the next sync', async () => {
+    const { fake, opts } = setup()
+    await syncDriveBooks(opts)
+    await lose('book:a.epub')
+    const row = await db.driveFiles.get(fake.find('a.epub')!.id)
+    expect(await syncDriveBooks({ ...opts, hasSpace: async () => false })).toMatchObject({ failed: 1, lastError: expect.stringContaining('Speicherplatz') })
+    const importFn = async () => Promise.reject(new Error('kaputt'))
+    expect(await syncDriveBooks({ ...opts, importFn })).toMatchObject({ failed: 1, lastError: expect.stringContaining('kaputt') })
+    expect(await db.driveFiles.get(row!.id)).toEqual(row)
+    expect(await syncDriveBooks(opts)).toMatchObject({ repaired: 1 })
+  })
+
+  it('the same book from two folders is downloaded once', async () => {
+    const { fake, folder, opts } = setup()
+    const other = fake.folder('Zweiter')
+    fake.add({ name: 'a.epub', parents: [other.id], content: 'A' })
+    const two = { ...opts, folders: [{ id: folder.id, name: 'Bücher' }, { id: other.id, name: 'Zweiter' }] }
+    await syncDriveBooks(two)
+    await lose('book:a.epub')
+    fake.log = []
+    expect(await syncDriveBooks(two)).toEqual({ imported: 0, failed: 0, repaired: 1 })
+    expect(downloads(fake)).toBe(1)
+  })
+})
+
+describe('restoreFromDrive (the button in the reader)', () => {
+  async function lostBook() {
+    const fake = new FakeDrive()
+    const file = fake.add({ name: 'a.epub', content: 'A' })
+    await db.driveFiles.put({ id: file.id, name: 'a.epub', bookId: 'book:a.epub', sourceId: PICKED_SOURCE, pickedAt: 7, state: 'imported', updatedAt: 1 })
+    await fakeImport(new File(['A'], 'a.epub'))
+    await lose('book:a.epub')
+    return { fake, file, opts: { getToken: async () => fake.token, fetchImpl: fake.fetch, importFn: fakeImport } satisfies SyncOptions }
+  }
+
+  it('brings the file back without connecting the sync', async () => {
+    const { file, opts } = await lostBook()
+    expect(await restoreFromDrive('book:a.epub', opts)).toBe('book:a.epub')
+    expect(await content('book:a.epub')).toBe('A')
+    expect(await db.driveFiles.get(file.id)).toMatchObject({ state: 'imported', sourceId: PICKED_SOURCE, pickedAt: 7 })
+    expect((await getDriveState()).connected).toBeUndefined()
+  })
+
+  it('says why it failed and can be tried again', async () => {
+    const { fake, file, opts } = await lostBook()
+    fake.files.delete(file.id)
+    await expect(restoreFromDrive('book:a.epub', opts)).rejects.toThrow('nicht gefunden')
+    expect(await driveSources('book:a.epub')).toHaveLength(1)
+    await expect(restoreFromDrive('book:a.epub', { ...opts, getToken: async () => 'stale' })).rejects.toThrow('noch einmal tippen')
+    await expect(restoreFromDrive('book:other', opts)).rejects.toThrow('nicht aus Google Drive')
+  })
+
+  it('a file changed in Drive comes as a book of its own, the old entry stays', async () => {
+    const { opts } = await lostBook()
+    const importFn = async (f: File) => fakeImport(new File([f], 'changed.epub'))
+    expect(await restoreFromDrive('book:a.epub', { ...opts, importFn })).toBe('book:changed.epub')
+    expect(await ids()).toEqual(['book:a.epub', 'book:changed.epub'])
+    expect(await driveSources('book:a.epub')).toEqual([]) // nothing left to try: no endless downloads
   })
 })
 
@@ -374,6 +468,20 @@ describe('syncDrive (public edition: picker mode, two devices)', () => {
     // the missing one is remembered and not asked for again
     expect((await db.driveFiles.get(gone.id))?.state).toBe('error')
     expect(await syncDrive(device(fake))).toMatchObject({ books: { imported: 0, failed: 0 } })
+  })
+
+  it('downloads a picked book again whose file the browser lost; the time it was picked stays', async () => {
+    const fake = new FakeDrive()
+    fake.add({ name: 'a.epub', parents: ['root'], content: 'A' })
+    await pick(fake, 'a.epub')
+    await syncDrive(device(fake))
+    const before = syncFile(fake).driveBooks
+    await lose('book:a.epub')
+    expect(await syncDrive(device(fake))).toMatchObject({ books: { imported: 0, failed: 0, repaired: 1 } })
+    expect((await getDriveState()).lastResult).toBe('1 Buch repariert')
+    expect(await content('book:a.epub')).toBe('A')
+    await syncDrive(device(fake))
+    expect(syncFile(fake).driveBooks).toEqual(before)
   })
 
   it('reads a sync file without driveBooks (private edition, older versions)', async () => {

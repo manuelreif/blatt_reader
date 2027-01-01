@@ -12,9 +12,12 @@ export function formatOf(name: string): BookFormat {
   return 'other'
 }
 
-/** false: the browser lost the stored file (WebKit did when its row was rewritten, see ReadingState in schema.ts) */
+/**
+ * false: the browser lost the stored file, or its end (WebKit did when its row was rewritten, see ReadingState
+ * in schema.ts; Chrome on Android after the tablet restarted while reading).
+ */
 export const fileReadable = (file: Blob): Promise<boolean> =>
-  file.slice(0, 1).arrayBuffer().then(
+  Promise.all([file.slice(0, 1).arrayBuffer(), file.slice(-1).arrayBuffer()]).then(
     () => true,
     () => false,
   )
