@@ -5,7 +5,7 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
-**Neu (Branch `gemini-auswahl`, 01.01.2027, nicht deployt):** Gemini ist neben DeepL wählbar. Sind beide eingerichtet, zeigen Wort- und
+**Neu (Apps und Website deployt 01.01.2027):** Gemini ist neben DeepL wählbar. Sind beide eingerichtet, zeigen Wort- und
 Satz-Popup „+ DeepL“ und „+ Gemini“; hat man beide abgerufen, wechselt ein Tippen zwischen ihnen, ohne neue Anfrage. Ein
 gespeichertes Wort zieht mit. Neue Einstellung „Bevorzugter Übersetzer“ (Standard DeepL) für alles, was die App von selbst
 übersetzt; ist dessen Kontingent leer, springt der andere ein, jetzt in beide Richtungen. Datenschutztexte ergänzt.
@@ -13,6 +13,7 @@ gespeichertes Wort zieht mit. Neue Einstellung „Bevorzugter Übersetzer“ (St
 - Geprüft: Typen, Unit, E2E Dev beider Ausgaben, Website-E2E, `npm run e2e:ipad -- 18.5`; Screenshots 400 px hell und dunkel (beide Popups
   vor, während und nach dem Umschalten und mit leerem Kontingent, Einstellungen). Gegen den fertigen Build: beide
   Ausgaben, dazu der neue Gemini-Test, `npm run e2e:ipad` in WebKit 18.5 und 26.0. DeepL und Gemini waren überall nachgestellt.
+  Öffentliche App, Website und Datenschutzseiten live gleich dem Build.
 - **Noch offen:** mit echtem Gemini-Key: „bank“ am Fluss → „Ufer“, „grabbed“ → Vergangenheit, Antwortzeit am Handy.
 - **Dabei gefunden, auch vorher schon so, offen:** Öffnet man ein EPUB ein zweites Mal, ohne die App neu zu laden (Buch → Einstellungen →
   zurück), meldet der Browser danach dauernd „ResizeObserver loop“, 60-mal pro Sekunde. Das Layout rechnet dann wohl in jedem
