@@ -54,18 +54,50 @@ export interface Span {
   end: number
 }
 
+/**
+ * Abbreviations that never end a sentence: the name, number or example they announce still follows. Those
+ * that can end one ("etc.", "No.", "Jr.", "Inc.") are not here; after them a new sentence starts.
+ */
+const ANNOUNCING = new Set(
+  (
+    'Mr Mrs Ms Mx Messrs Mme Mlle Dr Drs Prof St Rev Hon Gen Col Maj Capt Lt Sgt Cpl Pvt Adm Cmdr Det Insp Supt ' +
+    'Gov Sen Rep Pres Mt Fig Figs Eq Eqs Sec Vol Ch vs viz cf Cf e.g E.g i.e I.e'
+  ).split(' '),
+)
+
+/** whether the sentence goes on from one piece of Intl.Segmenter to the next ("… was Mrs. " | "Carter's sister …") */
+function goesOn(piece: string, next: string): boolean {
+  if (piece.endsWith(PARAGRAPH_BREAK)) return false
+  const word = /(?:^|[^\p{L}.])(\p{L}+(?:\.\p{L}+)*)\.\s*$/u.exec(piece)?.[1]
+  if (!word) return false
+  // the initials of a name, "J. | K. | Rowling"; a single one may as well end a sentence ("vitamin C.")
+  const initial = /^\P{L}*\p{Lu}\.\s*$/u
+  if (/^\p{Lu}$/u.test(word)) return initial.test(piece) || initial.test(next)
+  if (ANNOUNCING.has(word)) return true
+  // a chapter that starts in capitals ("MR. AND MRS. CARTER were"), but not an acronym ("with MS. The drug")
+  return ANNOUNCING.has(word[0] + word.slice(1).toLowerCase()) && /^\P{L}*\p{Lu}{2}/u.test(next)
+}
+
 /** The sentence around `offset` in `text`. */
 export function findSentence(text: string, offset: number): Span & { sentence: string } {
+  const found = (start: number, end: number) => ({
+    start,
+    end,
+    sentence: cleanText(text.slice(start, end), hyphenatedWords(text)),
+  })
   // Intl.Segmenter ends a sentence at every "\n"; PDF lines are not sentences.
   // Same length, so offsets stay valid.
   const flat = text.replace(/\n/g, ' ')
-  for (const seg of sentenceSegmenter.segment(flat)) {
-    const end = seg.index + seg.segment.length
-    if (offset >= seg.index && offset < end) {
-      return { start: seg.index, end, sentence: cleanText(text.slice(seg.index, end), hyphenatedWords(text)) }
+  let start = 0
+  let piece = ''
+  for (const { index, segment } of sentenceSegmenter.segment(flat)) {
+    if (piece && !goesOn(piece, segment)) {
+      if (offset >= start && offset < index) return found(start, index)
+      start = index
     }
+    piece = segment
   }
-  return { start: 0, end: text.length, sentence: cleanText(text, hyphenatedWords(text)) }
+  return offset >= start && offset < text.length ? found(start, text.length) : found(0, text.length)
 }
 
 /** A hyphen or soft hyphen, maybe followed by a line end: the two words around it are one ("statis-\ntical"). */
