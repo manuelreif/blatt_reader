@@ -57,6 +57,15 @@ export async function clickWord(page: Page, frame: Frame, word: string, occurren
   await page.mouse.click(x, y)
 }
 
+/** Selects the whole paragraph `id` in the book frame, as dragging the selection handles would. */
+export const selectParagraph = (frame: Frame, id: string) =>
+  frame.evaluate(pid => {
+    const r = document.createRange()
+    r.selectNodeContents(document.getElementById(pid)!)
+    document.getSelection()!.removeAllRanges()
+    document.getSelection()!.addRange(r)
+  }, id)
+
 /** How many ranges the CSS highlight `name` has in the book frame (0 if none). */
 export const highlightSize = (frame: Frame, name: string) =>
   frame.evaluate(n => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get(n)?.size ?? 0, name)

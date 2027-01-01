@@ -185,7 +185,7 @@ nach Änderungen hier nachtragen.
   „Fig.“, „e.g.“ …, dazu Initialen wie „J. K.“), nie über einen Absatz hinweg. Was auch am Satzende stehen kann („etc.“,
   „No.“, „U.S.“, „vitamin C.“), beendet ihn weiter. An „Pride and Prejudice“ gemessen waren 1155 von 5438 Satzenden falsch.
   `src/lookup/LookupSheet.tsx` zeigt zuerst das Wörterbuch; DeepL nur aus dem Cache
-  (`cachedTranslation`, kostet nichts) oder je nach Setting `deeplMode`: `manual` (Standard, Knopf „+ DeepL“),
+  (`cachedTranslations`, kostet nichts) oder je nach Setting `deeplMode`: `manual` (Standard, Knopf „+ DeepL“),
   `fallback` (Wort ohne Wörterbuch-Eintrag), `always`. Das Setting wird im Popup per `getSettings()` gelesen, weil
   `useSettings()` direkt nach dem Mounten noch die Defaults liefert. Kommt DeepL erst nach dem Speichern
   (Auto-Speichern), zieht `applyContextTranslation` (`src/db/repo.ts`, auch von `pending.ts` genutzt) Kontext und
@@ -227,15 +227,25 @@ nach Änderungen hier nachtragen.
   Header `x-deepl-key` mit und ersetzt auf dem Server `DEEPL_API_KEY` (Formatprüfung, sonst 400). Antwort sagt
   `keySource: 'own' | 'server'`. `DEEPL_REQUIRE_OWN_KEY=1` → ohne eigenen Key 403, der Server-Key wird nie benutzt.
   Der Übersetzungs-Cache ist davon unabhängig.
-  **Gemini als zweite Quelle** (`src/translate/geminiTranslate.ts`, seit 13.12.2026): `pickTranslator({ deeplKey,
-  geminiKey })` in `deepl.ts` wählt DeepL, solange `deeplUsable`, sonst Gemini mit Key, sonst niemanden (`noKey`, keine
-  Anfrage). Meldet der Server bei DeepL 456 `quota: true`, springt `requestTranslation` mit Gemini-Key auf Gemini um;
-  andere DeepL-Fehler bleiben Fehler. Gemini läuft direkt aus dem Browser über `askGemini` (`json: true`), der Prompt
+  **DeepL und Gemini zur Wahl** (Gemini seit 13.12.2026 als Ersatz, wählbar seit 01.01.2027): `usableTranslators(settings)`
+  in `deepl.ts` nennt, wer auf diesem Gerät übersetzen kann, den bevorzugten (Setting `translator`, Standard DeepL)
+  zuerst; leer = niemand (`noKey`, keine Anfrage). `translateInContext` kennt zwei Fälle: **mit `by`** (angetippt) fragt es
+  genau diesen Dienst und meldet dessen Fehler, der andere Knopf steht ja daneben. **Ohne `by`** (Automatik laut `deeplMode`,
+  `pending.ts`) reicht jede Übersetzung im Cache, sonst fragt es den bevorzugten; ist dessen Kontingent leer (DeepL 456 →
+  `quota: true`, Gemini 429), springt der andere ein. Andere Fehler bleiben Fehler; `TranslateError.by` sagt, wer scheiterte.
+  Die Cache-Zeile hält beide Fassungen: `translation`/`source` die zuletzt gezeigte, `other` die des anderen Dienstes (nicht
+  indiziert, darum keine Schema-Version; ältere Zeilen ohne `source` zählen als DeepL).
+  Beide Popups teilen sich `src/lookup/useContextTranslation.ts` (Cache, Dienste, Laden, Fehler, `choose`). Kann nur
+  ein Dienst, zeigen sie den einen Knopf („+ DeepL“ oder „+ Gemini“, Test-IDs `deepl-request`, `passage-deepl`), sonst
+  `TranslatorSwitch` (`translate-deepl`, `translate-gemini`): erst abrufen, dann ohne Anfrage umschalten. Ein angetippter Dienst
+  ersetzt auch Getipptes im Feld, sobald er geantwortet hat, außer man tippt währenddessen weiter. Nach dem Speichern
+  zieht das Wort beim Umschalten mit (`applyContextTranslation`).
+  „DeepL testen“ und „Gemini testen“ rufen ihren Dienst direkt auf (`translateWithDeepl`, `translateWithGemini`), nie über
+  `translateInContext`: Sonst könnte der andere antworten und der Test trotzdem „OK“ melden.
+  Gemini (`src/translate/geminiTranslate.ts`) läuft direkt aus dem Browser über `askGemini` (`json: true`), der Prompt
   verlangt nur das Wort in seiner Form aus dem Satz („grabbed“ bleibt Vergangenheit, wie bei DeepL), Passagen (>6
   Wörter oder >80 Zeichen, Grenzen wie `wordAt`) als Ganzes; `parseGeminiTranslation` nimmt JSON, Code-Fence oder eine
-  nackte Antwort. Ergebnis und Cache-Zeile tragen `source: 'deepl' | 'gemini'` (nicht indiziert, darum keine
-  Schema-Version; ältere Zeilen ohne Feld zählen als DeepL). Popups zeigen „+ DeepL“ bzw. „+ Gemini“ (State `by`) und
-  die Quelle am Ergebnis; Cache, `inFlight`, `pending.ts` und „Gemini testen“ laufen über denselben Weg.
+  nackte Antwort.
   **Google Cloud Translation geprüft und verworfen** (13.12.2026): Abrechnungskonto mit Karte Pflicht, Tageskontingent
   standardmäßig unbegrenzt (Kosten über 500.000 Zeichen/Monat), kein Kontext-Parameter (der ganze Satz würde
   mitgeschickt und voll berechnet), Einrichtung pro Person viel schwerer als DeepL Free.
@@ -243,7 +253,7 @@ nach Änderungen hier nachtragen.
   `deeplUsable(deeplKey)` in `deepl.ts` sagt, ob eine Anfrage überhaupt Sinn hat. Ohne Key wirft
   `requestTranslation` sofort `TranslateError` mit `noKey` (`NO_KEY_MESSAGE`), **ohne** Anfrage: Jede vergebliche
   Anfrage wäre ein Function-Aufruf aus dem Gratis-Kontingent. Davon profitieren alle Aufrufer (Popup, Satz-Popup,
-  `pending.ts`, „DeepL testen“). `LookupSheet`/`PassageSheet` kennen dafür den Zustand `nokey`: statt „+ DeepL“
+  `pending.ts`). `LookupSheet`/`PassageSheet` kennen dafür den Zustand `noKey`: statt „+ DeepL“
   ein Link „DeepL-Key eintragen“ auf `#/settings/deepl` (Route `settings` mit `section`, `SettingsView` scrollt per
   `scrollIntoView` zur Überschrift mit dieser `id`). Ein ohne Key gespeichertes Wort bekommt kein `deeplPending`
   (sonst liefe beim Start jedes Mal ein Nachholversuch). In den Einstellungen fehlen öffentlich App-Token und der

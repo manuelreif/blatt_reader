@@ -14,6 +14,7 @@ import {
 } from '../dict/dictionary'
 import { DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
 import { features } from '../edition'
+import { TRANSLATOR_NAME, usableTranslators, type Translator } from '../translate/deepl'
 import { DeeplKeyHelp, GeminiKeyHelp } from '../onboarding/KeyHelp'
 import { LegalLinks } from '../legal/LegalLinks'
 import { restartOnboarding } from '../onboarding/Onboarding'
@@ -224,7 +225,7 @@ export function SettingsView({ section }: { section?: string } = {}) {
       <h2 id="deepl">Übersetzung</h2>
       <DeeplKeyHelp />
       <label className="field">
-        <span className="label">Im Satz übersetzen (DeepL, sonst Gemini)</span>
+        <span className="label">Im Satz übersetzen</span>
         <select
           value={s.deeplMode}
           onChange={e => void setSetting('deeplMode', e.target.value as DeeplMode)}
@@ -235,10 +236,29 @@ export function SettingsView({ section }: { section?: string } = {}) {
           <option value="always">Immer automatisch (Wörter und Sätze)</option>
         </select>
       </label>
+      {usableTranslators(s).length > 1 && (
+        <>
+          <label className="field">
+            <span className="label">Bevorzugter Übersetzer</span>
+            <select
+              value={s.translator}
+              onChange={e => void setSetting('translator', e.target.value as Translator)}
+              data-testid="translator"
+            >
+              <option value="deepl">{TRANSLATOR_NAME.deepl}</option>
+              <option value="gemini">{TRANSLATOR_NAME.gemini}</option>
+            </select>
+          </label>
+          <p className="muted">
+            Beim Nachschlagen stehen beide zur Wahl. Der bevorzugte übersetzt, wenn die App von selbst fragt; ist sein
+            Kontingent aufgebraucht, springt der andere ein.
+          </p>
+        </>
+      )}
       <p className="muted">
-        Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, geht der ganze Text an DeepL und zählt voll. Ohne
-        DeepL-Key (oder wenn dessen Kontingent aufgebraucht ist) übersetzt Gemini, falls du dafür einen Key
-        eingetragen hast; jede Übersetzung ist dann eine Anfrage aus dem Gratis-Kontingent von Gemini.
+        Markierst du im Übersetzen-Modus einen ganzen Satz oder mehr, geht der ganze Text an den Übersetzer. Bei DeepL
+        zählt er voll zum Kontingent. Bei Gemini ist jede Übersetzung eine Anfrage, „Immer automatisch“ braucht das
+        Tageskontingent also schnell auf.
       </p>
       {features.appTokenField && (
         <label className="field">

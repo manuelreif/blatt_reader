@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture, handleOffsets, HANDLES_AT_TEXT, highlightSize, wordPoint } from './helpers'
+import { bookFrame, clickWord, fixture, handleOffsets, HANDLES_AT_TEXT, highlightSize, selectParagraph, wordPoint } from './helpers'
 
 const TRANSLATIONS: Record<string, string> = { estimator: 'Schätzer', statistical: 'statistisch', bank: 'Ufer' }
 
@@ -353,15 +353,6 @@ test('quiz as tiles: flip, sort with a button, by dragging and with keys, take b
   await page.goto('/#/vocab/variance')
   await expect(page.getByTestId('term-stats')).toContainText('2× gefragt · 1 richtig · 1 falsch')
 })
-
-/** Selects the whole paragraph `id` in the book frame, as dragging the selection handles would. */
-const selectParagraph = (frame: Frame, id: string) =>
-  frame.evaluate(pid => {
-    const r = document.createRange()
-    r.selectNodeContents(document.getElementById(pid)!)
-    document.getSelection()!.removeAllRanges()
-    document.getSelection()!.addRange(r)
-  }, id)
 
 const P2 = 'Every estimator has a variance. The unbiased estimator was surprisingly reliable.'
 

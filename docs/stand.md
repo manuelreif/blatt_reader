@@ -5,6 +5,19 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
+**Neu (Branch `gemini-auswahl`, 01.01.2027, nicht deployt):** Gemini ist neben DeepL wählbar. Sind beide eingerichtet, zeigen Wort- und
+Satz-Popup „+ DeepL“ und „+ Gemini“; hat man beide abgerufen, wechselt ein Tippen zwischen ihnen, ohne neue Anfrage. Ein
+gespeichertes Wort zieht mit. Neue Einstellung „Bevorzugter Übersetzer“ (Standard DeepL) für alles, was die App von selbst
+übersetzt; ist dessen Kontingent leer, springt der andere ein, jetzt in beide Richtungen. Datenschutztexte ergänzt.
+- Behoben: „DeepL testen“ meldete bei leerem DeepL-Kontingent „OK“, wenn Gemini eingesprungen war.
+- Geprüft: Typen, Unit, E2E Dev beider Ausgaben, Website-E2E, `npm run e2e:ipad -- 18.5`; Screenshots 400 px hell und dunkel (beide Popups
+  vor, während und nach dem Umschalten und mit leerem Kontingent, Einstellungen). DeepL und Gemini waren dabei nachgestellt. Vor
+  dem Deploy fehlt noch der Lauf gegen den fertigen Build.
+- **Noch offen:** mit echtem Gemini-Key: „bank“ am Fluss → „Ufer“, „grabbed“ → Vergangenheit, Antwortzeit am Handy.
+- **Dabei gefunden, auch vorher schon so, offen:** Öffnet man ein EPUB ein zweites Mal, ohne die App neu zu laden (Buch → Einstellungen →
+  zurück), meldet der Browser danach dauernd „ResizeObserver loop“, 60-mal pro Sekunde. Das Layout rechnet dann wohl in jedem
+  Bild neu (Akku?). Gemessen im Dev-Server in Chromium bei 400 und 1280 px; Ursache nicht gesucht.
+
 **Tests verschlankt (01.01.2027, nur Tests und Doku, kein Deploy nötig):** Ein voller Durchgang sind 79 statt 152 E2E-Läufe
 (rund 3½ statt gut 6 Minuten ohne Bauen), Unit 390 statt 417. Gegen den fertigen Build laufen nur noch die Tests für das,
 was dort anders ist (10 statt 51); am iPad reicht vor einem Commit WebKit 18.5. Was wann läuft, steht in `CLAUDE.md`.

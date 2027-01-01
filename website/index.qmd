@@ -171,8 +171,8 @@ Deine eigenen Bücher, vom Gerät geöffnet oder aus deinem Google Drive geholt.
 
 ::: {.tile icon="lines"}
 ### DeepL im Satz
-Übersetzt das Wort so, wie es im Satz gemeint ist. Freiwillig, mit deinem eigenen kostenlosen Key. Ohne DeepL-Key
-kann das auch Gemini.
+Übersetzt das Wort so, wie es im Satz gemeint ist. Freiwillig, mit deinem eigenen kostenlosen Key. Mit einem
+Gemini-Key kann das auch Gemini, du wählst beim Nachschlagen.
 :::
 
 ::: {.tile icon="pen"}

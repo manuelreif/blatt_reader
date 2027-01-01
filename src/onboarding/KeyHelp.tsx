@@ -11,7 +11,7 @@ import { useState, type ReactNode } from 'react'
 import { features } from '../edition'
 import { SettingText } from '../settings/fields'
 import { useSettings, useStoredSettings } from '../settings/settings'
-import { deeplUsable, translateInContext, TranslateError } from '../translate/deepl'
+import { deeplUsable, translateWithDeepl, TranslateError } from '../translate/deepl'
 import { translateWithGemini } from '../translate/geminiTranslate'
 
 export const DEEPL_SIGNUP_URL = 'https://www.deepl.com/de/pro-api'
@@ -51,7 +51,8 @@ export function DeeplKeyHelp({ openWithoutKey }: { openWithoutKey?: boolean }) {
   async function testDeepl() {
     setTest({ text: 'Teste …' })
     try {
-      const r = await translateInContext('bank', 'We had a picnic on the bank of the river.', { useCache: false })
+      // DeepL itself, never from the cache and without Gemini stepping in
+      const r = await translateWithDeepl('bank', 'We had a picnic on the bank of the river.', s)
       const notes = [
         r.billedCharacters !== undefined ? `abgerechnet: ${r.billedCharacters} Zeichen` : '',
         r.keySource === 'own' ? 'eigener Key' : r.keySource === 'server' ? 'Key des Servers' : '',
@@ -135,7 +136,7 @@ export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boo
   async function testGemini() {
     setTest({ text: '…' })
     try {
-      // the same request as a lookup without DeepL, but never from the cache
+      // the same request as a lookup with Gemini, but never from the cache
       const answer = await translateWithGemini('bank', 'We had a picnic on the bank of the river.', {
         key: s.geminiKey,
         model: s.geminiModel,
@@ -151,8 +152,8 @@ export function GeminiKeyHelp({ openWithoutKey = false }: { openWithoutKey?: boo
       <p>
         Optional: Gemini (Google) reichert deine Wörter unter „Anreichern“ in einem Schritt an, mit Erklärung,
         Beispielsätzen und Aussprache. Ohne Key geht das genauso gut per Copy-Paste mit claude.ai oder ChatGPT. Außerdem
-        übersetzt Gemini Wörter und Sätze passend zum Satz, wenn kein DeepL-Key da ist oder dessen Kontingent
-        aufgebraucht ist.
+        übersetzt Gemini Wörter und Sätze passend zum Satz, als Alternative zu DeepL: Sind beide eingerichtet, wählst du
+        beim Nachschlagen zwischen „+ DeepL“ und „+ Gemini“.
       </p>
       <Guide title="So bekommst du deinen kostenlosen Gemini-Key" open={loaded && openWithoutKey && !loaded.geminiKey.trim()}>
         <li>

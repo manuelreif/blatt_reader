@@ -4,30 +4,13 @@ import { applyContextTranslation, saveLookup, termKey } from '../db/repo'
 import { db, STATUS_IGNORED } from '../db/schema'
 import { normalizeWord } from '../nlp/sentence'
 import { href } from '../router'
-import { getSettings, useSettings } from '../settings/settings'
-import {
-  cachedTranslation,
-  pickTranslator,
-  translateInContext,
-  TRANSLATOR_NAME,
-  type TranslateError,
-  type Translator,
-} from '../translate/deepl'
-import { retryPendingTranslations } from '../translate/pending'
+import { useSettings } from '../settings/settings'
+import { TRANSLATOR_NAME, type Translator } from '../translate/deepl'
 import { Highlighted } from '../util/Highlighted'
 import { canSpeak, speak } from '../util/speech'
 import { lookupDictionary, plainSense, type DictResult, type LookupTarget } from './lookupService'
-
-type DeeplState =
-  /** looking into the translation cache and the setting */
-  | { state: 'checking' }
-  /** `by`: who would translate (DeepL, or Gemini without a usable DeepL key) */
-  | { state: 'idle'; by: Translator }
-  | { state: 'loading'; by: Translator }
-  | { state: 'ok'; text: string; source: Translator; cached?: boolean }
-  | { state: 'error'; message: string; by: Translator; login?: boolean }
-  /** neither a usable DeepL key nor a Gemini key on this device: link to the settings */
-  | { state: 'nokey' }
+import { TranslatorSwitch } from './TranslatorSwitch'
+import { useContextTranslation } from './useContextTranslation'
 
 type SavedState = null | 'new' | 'context' | 'exists' | 'ignored'
 
@@ -55,92 +38,79 @@ export function LookupSheet({
 }) {
   const settings = useSettings()
   const [dict, setDict] = useState<DictResult | null>(null)
-  const [deepl, setDeepl] = useState<DeeplState>({ state: 'checking' })
   const [translation, setTranslation] = useState('')
   const [edited, setEdited] = useState(false)
   const [saved, setSaved] = useState<SavedState>(null)
   const [saveError, setSaveError] = useState('')
   const autoSaved = useRef(false)
-  /** what was saved for this lookup, so a DeepL answer arriving later can follow */
+  /** counts changes of the field by hand: one made while a translation loads wins over it */
+  const edits = useRef(0)
+  /** what was saved for this lookup, so a translation arriving or chosen later can follow */
   const savedWith = useRef<{ termId: string; sentence: string; translation: string } | null>(null)
-  /** the current lookup; answers for an earlier one are dropped */
-  const generation = useRef(0)
+  const dictDone = useRef<Promise<DictResult> | null>(null)
   const termId = dict ? termKey(dict.lemma) : ''
   const existing = useLiveQuery(() => (termId ? db.terms.get(termId) : undefined), [termId])
 
-  function requestDeepl(by: Translator) {
-    const gen = generation.current
-    setDeepl({ state: 'loading', by })
-    translateInContext(target.surface, target.sentence)
-      .then(r => {
-        if (gen === generation.current) setDeepl({ state: 'ok', text: r.translation, source: r.source, cached: r.cached })
-        // translating works again: catch up on words saved while it did not
-        if (!r.cached) void retryPendingTranslations()
-      })
-      .catch((e: TranslateError) => {
-        if (gen !== generation.current) return
-        setDeepl(e.noKey ? { state: 'nokey' } : { state: 'error', message: e.message, by, login: e.login })
-      })
-  }
-
   useEffect(() => {
-    const gen = ++generation.current
-    const current = () => gen === generation.current
+    let current = true
     setDict(null)
-    setDeepl({ state: 'checking' })
     setSaved(null)
     setSaveError('')
     setEdited(false)
     autoSaved.current = false
     savedWith.current = null
-    const dictDone = lookupDictionary(target)
+    dictDone.current = lookupDictionary(target)
       .catch((): DictResult => ({ lemma: normalizeWord(target.surface).toLowerCase(), senses: [] }))
       .then(r => {
-        if (current()) setDict(r)
+        if (current) setDict(r)
         return r
       })
-    // a translation paid for before shows at once; otherwise DeepL only as the setting says
-    // (read here, useSettings() may still hold the defaults right after mounting)
-    void (async () => {
-      const [cached, stored] = await Promise.all([
-        cachedTranslation(target.surface, target.sentence).catch(() => null),
-        getSettings(),
-      ])
-      if (!current()) return
-      if (cached !== null) return setDeepl({ state: 'ok', text: cached.translation, source: cached.source, cached: true })
-      const by = pickTranslator(stored)
-      if (!by) return setDeepl({ state: 'nokey' })
-      const { deeplMode } = stored
-      const ask = deeplMode === 'always' || (deeplMode === 'fallback' && (await dictDone).senses.length === 0)
-      if (!current()) return
-      if (ask) requestDeepl(by)
-      else setDeepl({ state: 'idle', by })
-    })()
     return () => {
-      generation.current++
+      current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.surface, target.sentence])
 
+  // after the effect above: `auto` waits for the dictionary lookup it starts
+  const context = useContextTranslation(
+    target.surface,
+    target.sentence,
+    async mode => mode === 'always' || (mode === 'fallback' && (await dictDone.current)?.senses.length === 0),
+  )
+  /** DeepL and Gemini both there: a switch instead of the one button */
+  const both = context.services.length > 1
+
+  function edit(text: string) {
+    edits.current++
+    setEdited(true)
+    setTranslation(text)
+  }
+
+  /** a tapped service's translation goes into the field, even over what was typed there before the tap */
+  async function choose(by: Translator) {
+    const before = edits.current
+    if ((await context.choose(by)) && edits.current === before) setEdited(false)
+  }
+
   useEffect(() => {
     if (edited) return
-    if (deepl.state === 'ok') setTranslation(deepl.text)
+    if (context.text) setTranslation(context.text)
     else if (dict?.senses[0]) setTranslation(plainSense(dict.senses[0].de))
     else setTranslation('')
-  }, [deepl, dict, edited])
+  }, [context.text, dict, edited])
 
-  const ready = dict !== null && deepl.state !== 'checking' && deepl.state !== 'loading'
+  const ready = dict !== null && !context.checking && !context.loading
 
-  // DeepL was asked, failed, and the user kept the dictionary fallback: fetch DeepL later
-  const deeplPending = deepl.state === 'error' && !edited
+  // a service was asked, failed, and the user kept the dictionary fallback: fetch the translation later
+  const deeplPending = context.error !== null && !context.shown && !edited
 
-  // a DeepL answer after saving (auto-save, then "+ DeepL"): the saved word follows
+  // a translation after saving (auto-save, then "+ DeepL", or switched to the other one): the saved word follows
   useEffect(() => {
     const where = savedWith.current
-    if (deepl.state !== 'ok' || edited || !where || !where.sentence || where.translation === deepl.text) return
-    where.translation = deepl.text
-    void applyContextTranslation(where, deepl.text)
-  }, [deepl, edited, saved])
+    if (!context.text || edited || !where || !where.sentence || where.translation === context.text) return
+    where.translation = context.text
+    void applyContextTranslation(where, context.text)
+  }, [context.text, edited, saved])
 
   /** saves the word (or marks it ignored); false if that failed */
   async function save(status?: number): Promise<boolean> {
@@ -219,27 +189,34 @@ export function LookupSheet({
           <div className="translation-head">
             <label className="label" htmlFor="lookup-translation">
               Übersetzung
-              {deepl.state === 'ok' ? (
-                <span className="muted">
-                  {' '}
-                  ({TRANSLATOR_NAME[deepl.source]}
-                  {deepl.cached ? ', aus dem Cache' : ''})
-                </span>
+              {context.shown && !edited ? (
+                !both && (
+                  <span className="muted">
+                    {' '}
+                    ({TRANSLATOR_NAME[context.shown]}
+                    {context.cached ? ', aus dem Cache' : ''})
+                  </span>
+                )
               ) : (
                 !edited && translation && <span className="muted"> (Wörterbuch)</span>
               )}
             </label>
-            {(deepl.state === 'idle' || deepl.state === 'error') && (
-              <button
-                className="deepl-button"
-                onClick={() => requestDeepl(deepl.by)}
-                title={`Im Satzkontext mit ${TRANSLATOR_NAME[deepl.by]} übersetzen`}
-                data-testid="deepl-request"
-              >
-                {deepl.state === 'error' ? '↻' : '+'} {TRANSLATOR_NAME[deepl.by]}
-              </button>
+            {both && (
+              <TranslatorSwitch translation={context} active={edited ? null : context.shown} onChoose={by => void choose(by)} />
             )}
-            {deepl.state === 'nokey' && (
+            {!both && !context.shown && !context.loading &&
+              context.services.map(by => (
+                <button
+                  key={by}
+                  className="deepl-button"
+                  onClick={() => void choose(by)}
+                  title={`Im Satzkontext mit ${TRANSLATOR_NAME[by]} übersetzen`}
+                  data-testid="deepl-request"
+                >
+                  {context.error ? '↻' : '+'} {TRANSLATOR_NAME[by]}
+                </button>
+              ))}
+            {context.noKey && (
               <a
                 className="button deepl-button"
                 href={href({ name: 'settings', section: 'deepl' })}
@@ -249,22 +226,19 @@ export function LookupSheet({
                 DeepL-Key eintragen
               </a>
             )}
-            {deepl.state === 'loading' && <span className="muted">{TRANSLATOR_NAME[deepl.by]} übersetzt …</span>}
+            {!both && context.loading && <span className="muted">{TRANSLATOR_NAME[context.loading]} übersetzt …</span>}
           </div>
           <input
             id="lookup-translation"
             value={translation}
             data-testid="translation-input"
-            onChange={e => {
-              setEdited(true)
-              setTranslation(e.target.value)
-            }}
+            onChange={e => edit(e.target.value)}
             placeholder="Übersetzung"
           />
-          {deepl.state === 'error' && (
+          {context.error && (
             <span className="warn">
-              {deepl.message}
-              {deepl.login && (
+              {context.error.message}
+              {context.error.login && (
                 <>
                   {' '}
                   · <a href="/login">Anmelden</a>
@@ -296,10 +270,7 @@ export function LookupSheet({
                   <button
                     className="link"
                     title="Als Übersetzung übernehmen"
-                    onClick={() => {
-                      setEdited(true)
-                      setTranslation(plainSense(s.de))
-                    }}
+                    onClick={() => edit(plainSense(s.de))}
                   >
                     {s.de}
                   </button>
@@ -334,8 +305,7 @@ export function LookupSheet({
               {deeplPending && saved !== 'ignored' && saved !== 'exists' && (
                 <span className="muted" data-testid="deepl-pending">
                   {' '}
-                  · {deepl.state === 'error' ? TRANSLATOR_NAME[deepl.by] : 'DeepL'} wird nachgeholt, sobald es wieder
-                  erreichbar ist
+                  · Übersetzung im Satz wird nachgeholt, sobald es wieder geht
                 </span>
               )}
             </span>

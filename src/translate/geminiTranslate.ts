@@ -1,7 +1,7 @@
-// Translation in context with Gemini: the second source next to DeepL, for devices without a usable
-// DeepL key or with DeepL's monthly quota used up. Same idea as DeepL's `context`: the word is
-// translated as it is meant in its sentence ("bank" by the river → "Ufer"). Gemini is called straight
-// from the browser with this device's key (src/enrich/gemini.ts); on the free tier nothing can cost money.
+// Translation in context with Gemini, the alternative to DeepL (who is asked: src/translate/deepl.ts).
+// Same idea as DeepL's `context`: the word is translated as it is meant in its sentence ("bank" by the
+// river → "Ufer"). Gemini is called straight from the browser with this device's key
+// (src/enrich/gemini.ts); on the free tier nothing can cost money.
 //
 // Google Cloud Translation was considered instead and dropped (13.12.2026): it needs a billing account,
 // has no context parameter and would bill every sentence in full (docs/architektur.md, "Übersetzung im Kontext").

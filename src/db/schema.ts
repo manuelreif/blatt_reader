@@ -124,10 +124,13 @@ export interface ReviewLogRow {
 
 export interface TranslationCacheRow {
   key: string
+  /** the translation shown last */
   translation: string
   createdAt: number
   /** who translated it; missing in rows from before Gemini could translate (= DeepL). Not indexed: no new version */
   source?: 'deepl' | 'gemini'
+  /** the other service's translation of the same text, fetched earlier (not indexed either) */
+  other?: string
 }
 
 export interface Setting {

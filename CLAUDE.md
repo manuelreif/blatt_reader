@@ -76,7 +76,7 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
 | Daten (Dexie) | `src/db/schema.ts`, Zugriff zentral über `src/db/repo.ts` |
 | Reader, Modi, Auswahl | `src/reader/ReaderView.tsx`, `selection.ts`, `modes.ts`, `highlights.ts`, `pdfLayers.ts`, `foliate.ts` |
 | Bibliothek | `src/library/LibraryView.tsx`, `Cover.tsx` (Titelbild oder Einband, `textPage.ts`), `importBook.ts`, `groups.ts` |
-| Nachschlagen | `src/lookup/LookupSheet.tsx`, `PassageSheet.tsx`, `src/dict/dictionary.ts`, `src/nlp/lemmatize.ts` |
+| Nachschlagen | `src/lookup/LookupSheet.tsx`, `PassageSheet.tsx`, `useContextTranslation.ts` (DeepL/Gemini, beide Popups), `src/dict/dictionary.ts`, `src/nlp/lemmatize.ts` |
 | DeepL | `server/translate.ts` (Handler) ← `functions/api/translate.ts` (Pages) und `vite.config.ts` (dev/preview); Client `src/translate/deepl.ts`, `pending.ts` |
 | Passwortschutz | `server/auth.ts`, `server/loginLimit.ts` ← `functions/_middleware.ts` und `vite.config.ts` |
 | Rechtliche Seiten | `server/pages.ts` (Datenschutz, Impressum, Lizenzen), `server/licenses.ts`, `server/pageShell.ts`, `public/licenses/`, `src/legal/LegalLinks.tsx` |

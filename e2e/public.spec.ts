@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { E2E_IMPRINT, E2E_PICKER } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, noSideScroll, skipSetup, wordPoint } from './helpers'
+import { bookFrame, clickWord, fixture, GAPI_STUB, handleOffsets, HANDLES_AT_TEXT, noSideScroll, selectParagraph, skipSetup, wordPoint } from './helpers'
 
 interface GeminiBody {
   contents: { parts: { text: string }[] }[]
@@ -491,11 +491,12 @@ test('without an own DeepL key the popups offer to enter one; with a key DeepL w
   await expect(page.getByTestId('translation-input')).toHaveValue('Schätzer')
 })
 
-test('with only a Gemini key, Gemini translates words and sentences, straight from the browser, and its errors show', async ({ page }) => {
+test('Gemini translates words and sentences straight from the browser; with a DeepL key next to it, both can be chosen', async ({ page }) => {
   const deepl: string[] = []
   await page.route('**/api/translate', async route => {
-    deepl.push(route.request().url())
-    await route.fulfill({ status: 500, json: { error: 'should not be called' } })
+    const { text } = route.request().postDataJSON() as { text: string }
+    deepl.push(text)
+    await route.fulfill({ json: { translation: `DeepL:${text}` } })
   })
   const translation = (text: string) => async () => ({
     json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ translation: text }) }] } }] },
@@ -523,12 +524,7 @@ test('with only a Gemini key, Gemini translates words and sentences, straight fr
 
   // sentences, at first with a used-up quota: a message, and the button tries again
   answer = async () => ({ status: 429, json: {} })
-  await frame.evaluate(() => {
-    const r = document.createRange()
-    r.selectNodeContents(document.getElementById('p2')!)
-    document.getSelection()!.removeAllRanges()
-    document.getSelection()!.addRange(r)
-  })
+  await selectParagraph(frame, 'p2')
   const sheet = page.getByTestId('passage-sheet')
   await expect(sheet).toContainText('an Gemini geschickt')
   await expect(page.getByTestId('passage-nokey')).toHaveCount(0)
@@ -550,6 +546,68 @@ test('with only a Gemini key, Gemini translates words and sentences, straight fr
   await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent von Gemini erreicht')
   await expect(page.getByTestId('deepl-request')).toHaveText('↻ Gemini')
   expect(deepl).toEqual([]) // nothing went through the app's server
+
+  // with a DeepL key, too: both buttons, each fetches its own translation, then they switch without a request
+  await page.goto('/#/settings')
+  await expect(page.getByTestId('translator')).toHaveCount(0) // nothing to prefer yet
+  await page.getByTestId('deepl-key').fill('1234abcd:fx')
+  await expect(page.getByTestId('translator')).toHaveValue('deepl')
+  await page.goBack()
+  const reopened = await bookFrame(page, 'unbiased estimator')
+  await clickWord(page, reopened, 'variance')
+  const word = page.getByTestId('translation-input')
+  const byDeepl = page.getByTestId('translate-deepl')
+  const byGemini = page.getByTestId('translate-gemini')
+  await expect(byDeepl).toHaveText('+ DeepL')
+  await expect(byGemini).toHaveText('+ Gemini')
+  await byDeepl.click()
+  await expect(word).toHaveValue('DeepL:variance')
+  await expect(byDeepl).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('save-term').click()
+  await expect(page.getByTestId('saved-state')).toBeVisible()
+  // Gemini's quota is still used up: DeepL's translation stays
+  await byGemini.click()
+  await expect(page.getByTestId('lookup-sheet')).toContainText('Kontingent von Gemini erreicht')
+  await expect(byGemini).toHaveText('↻ Gemini')
+  await expect(word).toHaveValue('DeepL:variance')
+  // over a text typed by hand, and the saved word follows
+  answer = translation('Varianz')
+  await word.fill('Streuung')
+  await expect(byDeepl).toHaveAttribute('aria-pressed', 'false')
+  await byGemini.click()
+  await expect(word).toHaveValue('Varianz')
+  await expect(byGemini).toHaveAttribute('aria-pressed', 'true')
+  const asked = prompts.length
+  await byDeepl.click()
+  await expect(word).toHaveValue('DeepL:variance')
+  await byGemini.click()
+  await expect(word).toHaveValue('Varianz')
+  expect(deepl).toEqual(['variance'])
+  expect(prompts).toHaveLength(asked)
+  await page.keyboard.press('Escape')
+
+  // a sentence Gemini translated before: DeepL is one tap away, and a mark takes the one shown
+  await selectParagraph(reopened, 'p2')
+  const passage = page.getByTestId('passage-translation')
+  await expect(passage).toHaveText('Jeder Schätzer hat eine Varianz.')
+  await byDeepl.click()
+  await expect(passage).toContainText('DeepL:Every estimator')
+  await byGemini.click()
+  await expect(passage).toHaveText('Jeder Schätzer hat eine Varianz.')
+  await page.keyboard.press('Escape')
+
+  // the preferred one translates when the app asks by itself
+  await page.goto('/#/vocab/variance')
+  await expect(page.getByTestId('term-detail')).toContainText('im Satz: Varianz')
+  await page.goto('/#/settings')
+  await page.getByTestId('translator').selectOption('gemini')
+  await page.getByTestId('deepl-mode').selectOption('always')
+  answer = translation('prächtig')
+  await page.goto('/')
+  await page.locator('.book-open').click()
+  await clickWord(page, await bookFrame(page, 'splendid'), 'splendid')
+  await expect(word).toHaveValue('prächtig')
+  expect(deepl).toHaveLength(2)
 })
 
 // Inputs bound to a setting used to lose keystrokes and the caret (the value came back from IndexedDB only

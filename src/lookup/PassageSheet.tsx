@@ -1,31 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { getSettings } from '../settings/settings'
+import { useEffect, useState } from 'react'
 import { href } from '../router'
-import {
-  cachedTranslation,
-  pickTranslator,
-  translateInContext,
-  TRANSLATOR_NAME,
-  type TranslateError,
-  type Translator,
-} from '../translate/deepl'
+import { TRANSLATOR_NAME } from '../translate/deepl'
 import { canSpeak, speak } from '../util/speech'
+import { TranslatorSwitch } from './TranslatorSwitch'
+import { useContextTranslation, type ContextTranslation } from './useContextTranslation'
 
 /** the limit of /api/translate (server/translate.ts, MAX_TEXT); Gemini keeps it too */
 const MAX_TEXT = 1500
 
-type State =
-  | { state: 'checking' }
-  /** `by`: who would translate (DeepL, or Gemini without a usable DeepL key) */
-  | { state: 'idle'; by: Translator }
-  | { state: 'loading'; by: Translator }
-  | { state: 'ok'; text: string; source: Translator; cached?: boolean }
-  | { state: 'error'; message: string; by: Translator; login?: boolean }
-  /** neither a usable DeepL key nor a Gemini key on this device */
-  | { state: 'nokey' }
-
 /**
- * Translate mode, a selection too long to look up (a sentence or more): DeepL (or Gemini)
+ * Translate mode, a selection too long to look up (a sentence or more): DeepL or Gemini
  * translates it as a whole. Nothing goes into the vocabulary; "Markieren" keeps the translation as
  * the note of a mark.
  */
@@ -41,47 +25,13 @@ export function PassageSheet({
   onMark: (note?: string) => void
   onClose: () => void
 }) {
-  const [deepl, setDeepl] = useState<State>({ state: 'checking' })
   const [copied, setCopied] = useState(false)
-  const generation = useRef(0)
   const tooLong = text.length > MAX_TEXT
+  const t = useContextTranslation(text, context, mode => mode === 'always' && !tooLong)
+  const translation = t.text
 
-  function request(by: Translator) {
-    const gen = generation.current
-    setDeepl({ state: 'loading', by })
-    translateInContext(text, context)
-      .then(
-        r =>
-          gen === generation.current &&
-          setDeepl({ state: 'ok', text: r.translation, source: r.source, cached: r.cached }),
-      )
-      .catch(
-        (e: TranslateError) =>
-          gen === generation.current &&
-          setDeepl(e.noKey ? { state: 'nokey' } : { state: 'error', message: e.message, by, login: e.login }),
-      )
-  }
-
-  useEffect(() => {
-    const gen = ++generation.current
-    setDeepl({ state: 'checking' })
-    setCopied(false)
-    void (async () => {
-      const [cached, stored] = await Promise.all([cachedTranslation(text, context).catch(() => null), getSettings()])
-      if (gen !== generation.current) return
-      const by = pickTranslator(stored)
-      if (cached !== null) setDeepl({ state: 'ok', text: cached.translation, source: cached.source, cached: true })
-      else if (!by) setDeepl({ state: 'nokey' })
-      else if (stored.deeplMode === 'always' && !tooLong) request(by)
-      else setDeepl({ state: 'idle', by })
-    })()
-    return () => {
-      generation.current++
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, context])
-
-  const translation = deepl.state === 'ok' ? deepl.text : ''
+  // also after switching: "✓ Kopiert" belongs to the text that was copied
+  useEffect(() => setCopied(false), [translation])
 
   return (
     <aside className="sheet passage-sheet" role="dialog" aria-label="Satz übersetzen" data-testid="passage-sheet">
@@ -100,50 +50,17 @@ export function PassageSheet({
       </div>
 
       <div className="sheet-body">
-        {tooLong && deepl.state !== 'ok' ? (
+        {tooLong && !translation ? (
           <p className="warn">
             Auswahl zu lang zum Übersetzen ({text.length} Zeichen, höchstens {MAX_TEXT}). Bitte weniger markieren.
           </p>
-        ) : deepl.state === 'ok' ? (
-          <>
-            <span className="label">
-              Übersetzung ({TRANSLATOR_NAME[deepl.source]}
-              {deepl.cached ? ', aus dem Cache' : ''})
-            </span>
-            <p className="passage-translation" data-testid="passage-translation">
-              {deepl.text}
-            </p>
-          </>
-        ) : deepl.state === 'loading' ? (
-          <p className="muted">{TRANSLATOR_NAME[deepl.by]} übersetzt …</p>
-        ) : deepl.state === 'checking' ? null : deepl.state === 'nokey' ? (
+        ) : t.noKey ? (
           <p className="muted" data-testid="passage-nokey">
             Ganze Sätze übersetzt DeepL (oder Gemini) mit deinem eigenen kostenlosen Key.{' '}
             <a href={href({ name: 'settings', section: 'deepl' })}>DeepL-Key eintragen</a>
           </p>
         ) : (
-          <>
-            <button className="primary passage-deepl" onClick={() => request(deepl.by)} data-testid="passage-deepl">
-              {deepl.state === 'error' ? '↻ Nochmal mit' : '+ Mit'} {TRANSLATOR_NAME[deepl.by]} übersetzen
-            </button>
-            {deepl.state === 'error' ? (
-              <p className="warn">
-                {deepl.message}
-                {deepl.login && (
-                  <>
-                    {' '}
-                    · <a href="/login">Anmelden</a>
-                  </>
-                )}
-              </p>
-            ) : (
-              <p className="muted">
-                {deepl.by === 'deepl'
-                  ? 'Der ganze Text wird an DeepL geschickt und zählt voll zum Kontingent.'
-                  : 'Der ganze Text wird an Gemini geschickt (eine Anfrage aus dem Gratis-Kontingent).'}
-              </p>
-            )}
-          </>
+          <PassageTranslation t={t} />
         )}
       </div>
 
@@ -165,5 +82,61 @@ export function PassageSheet({
         )}
       </div>
     </aside>
+  )
+}
+
+function PassageTranslation({ t }: { t: ContextTranslation }) {
+  const both = t.services.length > 1
+  const only = t.services[0]
+  return (
+    <>
+      {both ? (
+        <div className="translation-head">
+          <span className="label">Übersetzung</span>
+          <TranslatorSwitch translation={t} />
+        </div>
+      ) : (
+        t.shown && (
+          <span className="label">
+            Übersetzung ({TRANSLATOR_NAME[t.shown]}
+            {t.cached ? ', aus dem Cache' : ''})
+          </span>
+        )
+      )}
+      {t.text && (
+        <p className="passage-translation" data-testid="passage-translation">
+          {t.text}
+        </p>
+      )}
+      {t.loading && <p className="muted">{TRANSLATOR_NAME[t.loading]} übersetzt …</p>}
+      {!both && only && !t.shown && !t.loading && (
+        <button className="primary passage-deepl" onClick={() => void t.choose(only)} data-testid="passage-deepl">
+          {t.error ? '↻ Nochmal mit' : '+ Mit'} {TRANSLATOR_NAME[only]} übersetzen
+        </button>
+      )}
+      {t.error ? (
+        <p className="warn">
+          {t.error.message}
+          {t.error.login && (
+            <>
+              {' '}
+              · <a href="/login">Anmelden</a>
+            </>
+          )}
+        </p>
+      ) : (
+        only &&
+        !t.shown &&
+        !t.loading && (
+          <p className="muted">
+            {both
+              ? 'Der ganze Text geht an den Dienst, den du antippst: Bei DeepL zählt er voll zum Kontingent, bei Gemini ist es eine Anfrage.'
+              : only === 'deepl'
+                ? 'Der ganze Text wird an DeepL geschickt und zählt voll zum Kontingent.'
+                : 'Der ganze Text wird an Gemini geschickt (eine Anfrage aus dem Gratis-Kontingent).'}
+          </p>
+        )
+      )}
+    </>
   )
 }

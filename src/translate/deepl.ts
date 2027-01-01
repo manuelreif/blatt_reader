@@ -1,10 +1,11 @@
-// Translation in context: a word with its sentence (or a passage with the text around it). DeepL first,
-// Gemini (src/translate/geminiTranslate.ts) when this device has no usable DeepL key or DeepL's monthly
-// quota is used up. Both share the cache, the merging of equal requests and the catching up (pending.ts).
+// Translation in context: a word with its sentence (or a passage with the text around it), by DeepL or
+// Gemini (src/translate/geminiTranslate.ts). Where both can, the reader offers both; unasked requests go
+// to the preferred one (setting `translator`), and the other steps in when its quota is used up. Both
+// share the cache, the merging of equal requests and the catching up (pending.ts).
 import { db } from '../db/schema'
 import { features } from '../edition'
 import { GeminiError } from '../enrich/gemini'
-import { getSettings } from '../settings/settings'
+import { getSettings, type AppSettings } from '../settings/settings'
 import { hashString } from '../util/hash'
 import { translateWithGemini } from './geminiTranslate'
 
@@ -23,13 +24,15 @@ export interface DeeplResult {
 }
 
 export class TranslateError extends Error {
+  /** which service failed */
+  by?: Translator
   constructor(
     message: string,
     /** the password gate rejected the request: the user has to log in again */
     readonly login = false,
     /** this device has neither a usable DeepL key nor a Gemini key: nothing was sent */
     readonly noKey = false,
-    /** DeepL's monthly quota is used up (the server answered `quota: true`) */
+    /** quota used up: DeepL's for the month (the server answered `quota: true`) or Gemini's (429) */
     readonly quota = false,
   ) {
     super(message)
@@ -46,61 +49,103 @@ export const NO_KEY_MESSAGE =
  */
 export const deeplUsable = (deeplKey: string): boolean => features.serverDeeplKey || deeplKey.trim() !== ''
 
-/** Who translates on this device: DeepL when it can, else Gemini with a key, else nobody (no request at all). */
-export function pickTranslator(keys: { deeplKey: string; geminiKey: string }): Translator | null {
-  if (deeplUsable(keys.deeplKey)) return 'deepl'
-  if (keys.geminiKey.trim()) return 'gemini'
-  return null
+type TranslatorSettings = Pick<AppSettings, 'deeplKey' | 'geminiKey' | 'translator'>
+
+/** Who can translate on this device, the preferred one first; empty = nobody (no request at all). */
+export function usableTranslators({ deeplKey, geminiKey, translator }: TranslatorSettings): Translator[] {
+  const usable: Translator[] = []
+  if (deeplUsable(deeplKey)) usable.push('deepl')
+  if (geminiKey.trim()) usable.push('gemini')
+  return translator === 'gemini' ? usable.reverse() : usable
+}
+
+const cacheKey = (text: string, context: string) => hashString(`${text}\u0000${context}`)
+
+export type Translations = Partial<Record<Translator, string>>
+
+const otherTranslator = (t: Translator): Translator => (t === 'deepl' ? 'gemini' : 'deepl')
+
+/** The translations fetched (and paid for) before and which one was shown last; never sends a request. */
+export async function cachedTranslations(
+  text: string,
+  context: string,
+): Promise<{ texts: Translations; shown: Translator } | null> {
+  const hit = await db.translationCache.get(cacheKey(text, context))
+  if (!hit) return null
+  const shown = hit.source ?? 'deepl'
+  return { texts: { [shown]: hit.translation, ...(hit.other ? { [otherTranslator(shown)]: hit.other } : {}) }, shown }
+}
+
+/** Keeps a translation as the one shown last, next to the other service's. */
+async function rememberTranslation(text: string, context: string, source: Translator, translation: string): Promise<void> {
+  await db.transaction('rw', db.translationCache, async () => {
+    const other = (await cachedTranslations(text, context))?.texts[otherTranslator(source)]
+    await db.translationCache.put({
+      key: cacheKey(text, context),
+      translation,
+      createdAt: Date.now(),
+      source,
+      ...(other ? { other } : {}),
+    })
+  })
+}
+
+/**
+ * Translates `text` (a word or phrase) as it is meant in the sentence `context`. With `by` exactly that
+ * service is asked (the user tapped it). Without, any earlier translation will do, else the preferred
+ * service translates, and the other one when that quota is used up.
+ */
+export async function translateInContext(
+  text: string,
+  context: string,
+  opts: { by?: Translator; fetchImpl?: typeof fetch } = {},
+): Promise<DeeplResult> {
+  const { by, fetchImpl = fetch } = opts
+  const cached = await cachedTranslations(text, context)
+  const source = by ?? cached?.shown
+  const translation = source && cached?.texts[source]
+  if (translation) {
+    if (source !== cached.shown) await rememberTranslation(text, context, source, translation)
+    return { translation, source, cached: true }
+  }
+  const settings = await getSettings()
+  const usable = usableTranslators(settings)
+  const first = by ?? usable[0]
+  if (!first || !usable.includes(first)) throw new TranslateError(NO_KEY_MESSAGE, false, true)
+  try {
+    return await request(first, text, context, settings, fetchImpl)
+  } catch (e) {
+    const next = by ? undefined : usable[1]
+    if (!next || !(e instanceof TranslateError && e.quota)) throw e
+    return request(next, text, context, settings, fetchImpl)
+  }
 }
 
 const inFlight = new Map<string, Promise<DeeplResult>>()
 
-const cacheKey = (text: string, context: string) => hashString(`${text}\u0000${context}`)
-
-/** A translation fetched (and paid for) before; never sends a request. */
-export async function cachedTranslation(
+/** Asks one service and caches its answer; equal requests at the same time share one. */
+function request(
+  by: Translator,
   text: string,
   context: string,
-): Promise<{ translation: string; source: Translator } | null> {
-  const hit = await db.translationCache.get(cacheKey(text, context))
-  return hit ? { translation: hit.translation, source: hit.source ?? 'deepl' } : null
-}
-
-/** Translates `text` (a word or phrase) with the sentence as DeepL `context`. */
-export async function translateInContext(
-  text: string,
-  context: string,
-  opts: { fetchImpl?: typeof fetch; useCache?: boolean } = {},
+  settings: AppSettings,
+  fetchImpl: typeof fetch,
 ): Promise<DeeplResult> {
-  const { fetchImpl = fetch, useCache = true } = opts
-  const key = cacheKey(text, context)
-  if (useCache) {
-    const hit = await db.translationCache.get(key)
-    if (hit) return { translation: hit.translation, source: hit.source ?? 'deepl', cached: true }
-  }
+  const key = `${by}|${cacheKey(text, context)}`
   const pending = inFlight.get(key)
   if (pending) return pending
-  const request = requestTranslation(key, text, context, fetchImpl).finally(() => inFlight.delete(key))
-  inFlight.set(key, request)
-  return request
-}
-
-async function requestTranslation(key: string, text: string, context: string, fetchImpl: typeof fetch): Promise<DeeplResult> {
-  const settings = await getSettings()
-  const translator = pickTranslator(settings)
-  if (!translator) throw new TranslateError(NO_KEY_MESSAGE, false, true)
-  let result: DeeplResult
-  if (translator === 'deepl') {
+  const fresh = (async () => {
     try {
-      result = await requestDeepl(text, context, settings, fetchImpl)
+      const result = await (by === 'deepl' ? translateWithDeepl : requestGemini)(text, context, settings, fetchImpl)
+      await rememberTranslation(text, context, by, result.translation)
+      return result
     } catch (e) {
-      // the month's DeepL quota is gone: Gemini steps in where there is a key
-      if (!(e instanceof TranslateError && e.quota && settings.geminiKey.trim())) throw e
-      result = await requestGemini(text, context, settings, fetchImpl)
+      if (e instanceof TranslateError) e.by = by
+      throw e
     }
-  } else result = await requestGemini(text, context, settings, fetchImpl)
-  await db.translationCache.put({ key, translation: result.translation, createdAt: Date.now(), source: result.source })
-  return result
+  })().finally(() => inFlight.delete(key))
+  inFlight.set(key, fresh)
+  return fresh
 }
 
 async function requestGemini(
@@ -113,15 +158,17 @@ async function requestGemini(
     const translation = await translateWithGemini(text, context, { key: geminiKey, model: geminiModel, fetchImpl })
     return { translation, source: 'gemini' }
   } catch (e) {
-    throw new TranslateError(e instanceof GeminiError ? e.message : 'Gemini-Übersetzung fehlgeschlagen')
+    if (!(e instanceof GeminiError)) throw new TranslateError('Gemini-Übersetzung fehlgeschlagen')
+    throw new TranslateError(e.message, false, false, e.status === 429)
   }
 }
 
-async function requestDeepl(
+/** One DeepL request through the app's server, past the cache (also "DeepL testen"). */
+export async function translateWithDeepl(
   text: string,
   context: string,
   { appToken, deeplKey }: { appToken: string; deeplKey: string },
-  fetchImpl: typeof fetch,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<DeeplResult> {
   const ownKey = deeplKey.trim()
   let res: Response

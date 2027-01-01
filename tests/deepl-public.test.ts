@@ -9,7 +9,7 @@ vi.mock('../src/edition', async importOriginal => {
 
 const { db } = await import('../src/db/schema')
 const { setSetting } = await import('../src/settings/settings')
-const { pickTranslator, translateInContext, TranslateError } = await import('../src/translate/deepl')
+const { translateInContext, usableTranslators, TranslateError } = await import('../src/translate/deepl')
 const { retryPendingTranslations } = await import('../src/translate/pending')
 
 beforeEach(async () => {
@@ -37,10 +37,12 @@ describe('DeepL in the public edition', () => {
 describe('Gemini without a DeepL key (public edition)', () => {
   const answer = (text: string) => Response.json({ candidates: [{ content: { parts: [{ text }] } }] })
 
-  it('picks DeepL with its key, else Gemini with its key, else nobody', () => {
-    expect(pickTranslator({ deeplKey: 'k:fx', geminiKey: 'AIza' })).toBe('deepl')
-    expect(pickTranslator({ deeplKey: ' ', geminiKey: 'AIza' })).toBe('gemini')
-    expect(pickTranslator({ deeplKey: '', geminiKey: '  ' })).toBeNull()
+  it('offers only services with a key, the preferred one first', () => {
+    expect(usableTranslators({ deeplKey: 'k:fx', geminiKey: 'AIza', translator: 'deepl' })).toEqual(['deepl', 'gemini'])
+    expect(usableTranslators({ deeplKey: 'k:fx', geminiKey: 'AIza', translator: 'gemini' })).toEqual(['gemini', 'deepl'])
+    expect(usableTranslators({ deeplKey: ' ', geminiKey: 'AIza', translator: 'deepl' })).toEqual(['gemini'])
+    expect(usableTranslators({ deeplKey: 'k:fx', geminiKey: '', translator: 'gemini' })).toEqual(['deepl'])
+    expect(usableTranslators({ deeplKey: '', geminiKey: '  ', translator: 'gemini' })).toEqual([])
   })
 
   it('translates with Gemini straight from the browser, never through /api/translate', async () => {

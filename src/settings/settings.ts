@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CardType, type HighlightColor } from '../db/schema'
 import type { ReaderMode } from '../reader/modes'
 import { DEFAULT_GEMINI_MODEL } from '../enrich/gemini'
+import type { Translator } from '../translate/deepl'
 
-/** when DeepL is asked without a tap on "+ DeepL" (cached translations always show) */
+/** when a translation is fetched without a tap on "+ DeepL" / "+ Gemini" (cached translations always show) */
 export type DeeplMode = 'manual' | 'fallback' | 'always'
 
 export type QuizStyle = 'cards' | 'tiles'
@@ -15,9 +16,11 @@ export interface AppSettings {
   deeplKey: string
   /** this device's own Gemini API key (free tier); empty = no live AI */
   geminiKey: string
-  /** Gemini model for "Mit Gemini anreichern" */
+  /** Gemini model for "Mit Gemini anreichern" and for translating */
   geminiModel: string
-  /** manual: only on "+ DeepL"; fallback: words without a dictionary entry; always: words and passages */
+  /** who translates first where both DeepL and Gemini can (`usableTranslators`); otherwise the one that can */
+  translator: Translator
+  /** manual: only on a tap; fallback: words without a dictionary entry; always: words and passages */
   deeplMode: DeeplMode
   /** save every lookup to the vocabulary without asking */
   autoSave: boolean
@@ -54,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   deeplKey: '',
   geminiKey: '',
   geminiModel: DEFAULT_GEMINI_MODEL,
+  translator: 'deepl',
   deeplMode: 'manual',
   autoSave: false,
   markVocab: false,

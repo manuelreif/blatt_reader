@@ -888,6 +888,7 @@ h2 {
 
 .translation-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -902,6 +903,17 @@ h2 {
   flex: none;
   font-size: 0.85rem;
   padding: 0.2rem 0.65rem;
+}
+
+/* DeepL and Gemini side by side (src/lookup/TranslatorSwitch.tsx) */
+.translator-switch {
+  display: flex;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.translator-switch .chip {
+  font-size: inherit;
 }
 
 .passage-translation {
