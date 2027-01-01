@@ -1,8 +1,7 @@
 # Website für den Blatt-Reader
 
-Stand: 12.12.2026. Die Seite ist gebaut (`website/`, Abschnitt 3), mit Impressum, Datenschutz, Lizenzen, Headern und
-den Dateien für Suchmaschinen, und läuft lokal mit `npm run dev:website`. Noch nicht online: Es fehlen das Deploy-Ziel
-und die E2E-Tests (Reihenfolge in Abschnitt 7). Die Domain liegt seit 11.12.2026 bei Cloudflare.
+Stand: 01.01.2027. Die Seite ist seit 12.12.2026 online. Hochgeladen wird sie mit `npm run deploy:website` (auch Teil von
+`npm run deploy`), lokal läuft sie mit `npm run dev:website`. Pflege: Abschnitt 9.
 
 ## 1. Ziel
 
@@ -41,7 +40,7 @@ kommt ganz aus dem eigenen CSS.
 | `website/index.qmd` | alle Texte und der Aufbau der Seite (Markdown mit `:::`-Blöcken) |
 | `website/assets/style.css` | das Aussehen; jede Block-Klasse aus `index.qmd` hat hier ihre Regeln |
 | `website/assets/site.js` | Demo, Installations-Reiter, aufklappbare Fragen (reines JavaScript, ohne Build) |
-| `website/assets/demo-lib.js` | reine Hilfsfunktionen der Demo (Satz finden, Wort trennen), getestet |
+| `website/assets/demo-lib.js` | reine Hilfsfunktionen (Satz finden, Wort trennen, Gerät erkennen), getestet |
 | `website/prerender.ts` | läuft vor jedem Rendern: schreibt `_variables.yml`, `_generated/` und `_build/` (gitignored) |
 | `website/postrender.ts` | läuft nach jedem Rendern: rechtliche Seiten, `robots.txt`, `sitemap.xml`, `_headers` in die Ausgabe |
 | `website/qr.ts`, `website/site.ts` | QR-Code als SVG; Variablen, Kopfzeilen, Header, Sitemap (reine Funktionen, getestet) |
@@ -64,14 +63,12 @@ kommt ganz aus dem eigenen CSS.
   `brand/pattern.svg`, Lizenztext der Schrift); `robots.txt`, `sitemap.xml`; `_headers` mit strenger CSP. Die Seiten
   liegen als Ordner (`impressum/index.html`), damit die Vorschau und Cloudflare Pages dieselben Links bedienen.
 - **Echte Adressen nie ins Repo:** `index.qmd` enthält nur Variablen, `tests/website.test.ts` prüft das.
-- **Gewicht** (ungepackt): HTML 14 KB, CSS 22 KB, JavaScript 9 KB, Schrift 48 KB (latin), Symbol 13 KB, QR-Code
+- **Gewicht** (ungepackt): HTML 18 KB, CSS 25 KB, JavaScript 19 KB, Schrift 48 KB (latin), Symbol 13 KB, QR-Code
   23 KB. Ohne die zwei Screenshots also deutlich unter 150 KB. `npm run build:website` leert `dist-website/` vorher,
   denn Quarto räumt den Ausgabeordner nicht selbst auf.
-- **Noch offen:** `npm run deploy` bekommt in `scripts/deploy.mjs` ein drittes Ziel `website` (Projektname aus
-  `CF_PAGES_PROJECT_WEBSITE`, ohne `PUBLIC_APP_URL` kein Upload; Quarto muss installiert sein).
-- Die Arbeit läuft auf dem Branch `oeffentliche-version`, weil die Website `server/pages.ts` und
-  `scripts/deploy.mjs` von dort braucht. Es gelten dieselben Regeln: ein Commit pro Schritt mit Doku, kein Push und
-  kein Deploy ohne ausdrückliches Wort des Besitzers.
+- **Hochladen:** `npm run deploy:website` (`scripts/deploy.mjs`, Projektname aus `CF_PAGES_PROJECT_WEBSITE`, ohne
+  `PUBLIC_APP_URL` und `PUBLIC_SITE_URL` kein Upload; Quarto muss installiert sein). Nur von `main`, kein Push und kein
+  Deploy ohne ausdrückliches Wort des Besitzers.
 
 ## 4. Seitenaufbau
 
@@ -101,22 +98,24 @@ kommt ganz aus dem eigenen CSS.
    - Erklärungen per KI (Copy-Paste oder Gemini)
    - funktioniert offline
    - hell und dunkel
-   - Drive erst erwähnen, wenn es in der öffentlichen Ausgabe gebaut ist
+   - Google Drive, Gemini im Satz und das Unterstreichen gespeicherter Wörter stehen in den passenden Kacheln: Mit dem
+     Quiz (zwei Zeilen hoch) füllen acht Kacheln das Raster genau, eine neunte stünde allein in einer Zeile
 6. **Datenschutz-Versprechen** auf Navy-Grund:
    - kein Konto
    - kein Tracking
-   - die Daten liegen im eigenen Browser
+   - die Daten liegen im eigenen Browser, mit Abgleich auch im eigenen Google Drive
    - der Quellcode ist offen
 7. **Installieren** mit drei Reitern:
    - Android (Chrome)
    - Computer (Chrome, Edge)
-   - iPhone, mit dem Hinweis „nicht getestet“
+   - iPad und iPhone, mit dem Hinweis, die App zuerst auf den Home-Bildschirm zu legen. Ein iPad nennt sich meist Mac,
+     darum erkennt `visitorDevice` (`demo-lib.js`) es am Touchscreen
 8. **Fragen und Antworten:**
    - Was kostet das?
    - Brauche ich DeepL?
    - Wo liegen meine Bücher?
    - Welche Sprachen gehen? (nur Englisch → Deutsch)
-   - Geht das am iPhone?
+   - Geht das am iPad und iPhone?
    - Wie sichere ich meine Daten?
 9. **Fußzeile:** Impressum, Datenschutz, Lizenzen, Quellcode.
 
@@ -127,7 +126,7 @@ kommt ganz aus dem eigenen CSS.
 
 ## 5. Gestaltung (Dunkel & modern)
 
-- **Farben** aus `src/styles.css`, in `website/src/style.css` als Variablen:
+- **Farben** aus `src/styles.css`, in `website/assets/style.css` als Variablen:
 
   | Farbe | Wert | Einsatz |
   |---|---|---|
@@ -160,7 +159,7 @@ kommt ganz aus dem eigenen CSS.
 
 - **QR-Code** (fertig): `website/qr.ts` mit npm `qrcode` (MIT), Fehlerkorrektur H, das App-Emblem in der Mitte (deckt
   rund 7 % der Felder ab, H verkraftet 30 %), Navy auf Creme, runde Felder. Geprüft: Screenshot der gerenderten
-  Seite, mit jsQR dekodiert, Ergebnis genau `PUBLIC_APP_URL`. Der E2E-Test dafür kommt mit Schritt 6.
+  Seite, mit jsQR dekodiert, Ergebnis genau `PUBLIC_APP_URL`. Der E2E-Test prüft dasselbe bei jedem Lauf.
 
 - **Bilder:**
   - Vorschaubild zum Teilen (fertig): `website/make-og.ts` setzt es mit Playwright aus Überschrift (`# …` in
@@ -224,15 +223,14 @@ kommt ganz aus dem eigenen CSS.
    `app.<domain>`, `<domain>` und `www.<domain>` verbunden (Platzhalter des Anbieters ersetzt), `npm run deploy`
    von `main` (`docs/veroeffentlichen.md` 3.2, 3.4).
 
-## 8. Was der Besitzer vorher erledigen muss
+## 8. Was der Besitzer erledigt hat
 
 - **Zum Ansehen und Pflegen nichts:** `npm run dev:website` läuft lokal ohne Domain.
 - **Erledigt:** Domain gemietet (11.12.2026) und zu Cloudflare umgezogen (Nameserver und DNSSEC, 11.12.2026);
   Impressum-Angaben und `PUBLIC_SITE_URL` in `.env.public`; Weiterleitung der Kontaktadresse beim Anbieter.
-- **Vor dem Hochladen:**
-  - die Punkte aus `docs/veroeffentlichen.md`, Abschnitte 3 und 7: Domain, Cloudflare, Impressum, Google-Projekt
-  - zusätzlich ein drittes Cloudflare-Projekt für die Website mit der Custom Domain `<domain>`
-
+- **Ebenfalls erledigt** (12.12.2026, `docs/veroeffentlichen.md` Abschnitt 3): Google-Projekt und das dritte
+  Cloudflare-Projekt mit der Custom Domain `<domain>`.
+- **Noch offen:** die Tests auf echten Geräten vor dem Verteilen des QR-Codes (`docs/veroeffentlichen.md` Abschnitt 7).
 
 ## 9. Pflegen (für den Besitzer)
 

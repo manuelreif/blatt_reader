@@ -7,7 +7,8 @@ Offline-Wörterbuch und die DeepL-Übersetzung im Satzkontext. Gespeicherte Wör
 Originalsatz in einer lokalen Datenbank und werden per Quiz mit Spaced Repetition (FSRS) abgefragt.
 Erklärungen und Beispielsätze ergänzt Claude per Copy-Paste, ganz ohne API-Kosten.
 
-Läuft als installierbare Web-App (PWA) am Linux-Desktop, auf Android und im Browser.
+Läuft als installierbare Web-App (PWA) am Linux-Desktop, auf Android und im Browser, seit Ende 2026 auch auf iPad und
+iPhone (dort auf echten Geräten noch nicht gründlich getestet).
 
 ## Bausteine
 
@@ -44,7 +45,8 @@ Aus demselben Code entstehen zwei Ausgaben, jede als eigenes Cloudflare-Projekt:
   Drive-Ordnerabgleich. Das ist die Ausgabe, die dieser Abschnitt und die folgenden beschreiben.
 - **öffentlich** (`npm run build:public` → `dist-public/`): für alle, auf einer eigenen Domain, ohne Passwort;
   jedes Gerät bringt seinen eigenen DeepL-/Gemini-Key mit, Bücher aus Drive einzeln über Googles Auswahlfenster
-  („Aus Google Drive“ in der Bibliothek).
+  („Aus Google Drive“ in der Bibliothek). Auf Wunsch gleicht sie Vokabeln, Lernstand, Markierungen, Lesefortschritt und
+  diese Bücher über Google Drive zwischen den eigenen Geräten ab (Einstellungen → Google Drive).
 
 Die öffentliche Ausgabe startet auf jedem neuen Gerät mit einem **Einrichtungs-Assistenten**: Er erklärt die App,
 hilft Schritt für Schritt mit Links zum kostenlosen DeepL- und Gemini-Key (beide freiwillig) und bietet zum
@@ -103,7 +105,8 @@ wrangler aus `.env`).
 Anmeldeseite aus, keine App, kein Wörterbuch und keine Übersetzung. Nach der Anmeldung bleibt das
 Gerät 400 Tage angemeldet; bei Benutzung verlängert sich das von selbst. Abmelden: `/logout` aufrufen.
 Ein neues Passwort meldet alle Geräte ab. Öffentlich bleiben nur Manifest, Icons und die Bilder fürs
-Installationsfenster, die Chrome zum Installieren braucht, und das Hintergrundmuster der Anmeldeseite. Ohne `APP_PASSWORD` ist die App für jeden offen, der die Adresse kennt; dann
+Installationsfenster, die Chrome zum Installieren braucht, das Hintergrundmuster der Anmeldeseite sowie `/datenschutz`
+und `/lizenzen` mit ihren Lizenztexten. Ohne `APP_PASSWORD` ist die App für jeden offen, der die Adresse kennt; dann
 wenigstens `APP_TOKEN` setzen (und in der App unter **Einstellungen → App-Token** eintragen), damit
 niemand dein DeepL-Kontingent verbraucht.
 
@@ -135,7 +138,15 @@ ohne Sicherung daran (gezählt ab dem ersten gespeicherten Wort, „Später“ s
 Die Daten hängen an der Adresse: Wer später von `….pages.dev` auf eine eigene Domain wechselt,
 nimmt den Lernstand per Sicherung mit.
 
+**Auf iPad und iPhone installieren:** die Adresse in Safari oder Chrome öffnen → Teilen-Symbol → „Zum
+Home-Bildschirm“ → „Hinzufügen“, am besten bevor du Bücher lädst. Im Browser löscht das System nach sieben Tagen
+ohne Besuch alles, was eine Website gespeichert hat; am Home-Bildschirm bleibt es. Die App beginnt dort mit eigenem,
+leerem Speicher.
+
 ## Google Drive (optional)
+
+Dieser Abschnitt beschreibt den Ordnerabgleich der privaten Ausgabe. Was die öffentliche stattdessen kann, steht in
+[`docs/veroeffentlichen.md`](docs/veroeffentlichen.md#google-drive-kleiner-schlüssel-und-generalschlüssel).
 
 Ordner in Google Drive werden zur Quelle für Bücher, und Vokabeln, Lernstand und Lesefortschritt
 bleiben auf allen Geräten gleich:
@@ -189,7 +200,7 @@ Deploy. Fragt Google im Status „Testen“ alle 7 Tage neu nach, den Status auf
 Nach dem ersten Öffnen startet die App auch ohne Netz. Lesen, Quiz, Speichern und die Vokabelliste
 laufen lokal. Ohne Netz fehlen nur:
 
-- **DeepL**: Wörter, die du offline speicherst, bekommen ihre Übersetzung später automatisch
+- **DeepL und Gemini**: Wörter, die du offline speicherst, bekommen ihre Übersetzung später automatisch
   (beim nächsten Start, sobald das Gerät wieder online ist, oder unter **Einstellungen → Jetzt nachholen**).
 - **Teile des Wörterbuchs**, die noch nie geladen wurden. **Einstellungen → Ganzes Wörterbuch offline
   speichern** lädt alles auf einmal (ca. 30 MB, am besten im WLAN; geht nur über https).
@@ -237,21 +248,22 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
 
 ## Bedienung
 
-- **Modi** (Knopf oben rechts zeigt den aktuellen, ein Tipp schaltet weiter; Tasten `l` / `u` / `m`; am Tablet ein
+- **Modi** (Knopf oben rechts zeigt den aktuellen, ein Tipp schaltet weiter; Tasten `l` / `u` / `m`; am Handy und Tablet ein
   Tipp mit **zwei Fingern** ins Buch; der farbige Rand oben zeigt den Modus):
-  - 🔤 **Übersetzen** (Standard): **Wort antippen/anklicken** schlägt im Offline-Wörterbuch nach, sofort und
+  - **Übersetzen** (Standard): **Wort antippen/anklicken** schlägt im Offline-Wörterbuch nach, sofort und
     gratis. **„+ DeepL“** holt die Übersetzung im Satzkontext dazu (ohne DeepL-Key, aber mit Gemini-Key: **„+ Gemini“**). **Mehrere Wörter auswählen** (bis 6): Phrase
     nachschlagen (z. B. Phrasal Verbs). **Einen Satz oder mehr auswählen**: eigenes Popup, „+ Mit DeepL übersetzen“
     (bzw. Gemini) zeigt die Übersetzung (kommt nicht in die Vokabeln), „Markieren“ legt sie als Notiz einer Markierung ab.
   - **Auswählen am Handy/Tablet** (Übersetzen und Markieren): ein Wort kurz **gedrückt halten** und den Finger
-    weiterziehen, die Auswahl wächst wortweise mit. Die normale Textauswahl mit Griffen ist dort abgeschaltet, weil
-    Chrome daran seine Google-Suche („Touch to Search“) hängt. Mit der Maus wählt man wie gewohnt aus.
+    weiterziehen, die Auswahl wächst wortweise mit. Danach lässt sie sich an zwei Griffen am Anfang und
+    Ende nachziehen. Die Textauswahl des Browsers ist dort abgeschaltet, weil Chrome daran seine Google-Suche („Touch to
+    Search“) hängt. Mit der Maus wählt man wie gewohnt aus.
   - Wann DeepL von selbst fragt, steht unter **Einstellungen → Im Satz übersetzen**: nur auf Knopfdruck (Standard),
     wenn das Wörterbuch nichts findet, oder immer (dann auch für Sätze). Schon einmal Übersetztes kommt immer
-    kostenlos aus dem Cache. Gemini übersetzt, wenn kein DeepL-Key da ist oder dessen Monatskontingent aufgebraucht
+    kostenlos aus dem Cache. Gemini übersetzt, wenn kein DeepL-Key da ist oder dessen Kontingent aufgebraucht
     ist und ein Gemini-Key eingetragen ist.
-  - 📖 **Lesen**: Tippen löst nichts aus, nur das linke bzw. rechte Drittel blättert zurück/weiter.
-  - 🖍 **Markieren**: Wort antippen markiert es sofort; Text auswählen (beliebig lang, auch über Absätze) und dann
+  - **Lesen**: Tippen löst nichts aus, nur das linke bzw. rechte Drittel blättert zurück/weiter.
+  - **Markieren**: Wort antippen markiert es sofort; Text auswählen (beliebig lang, auch über Absätze) und dann
     eine Farbe antippen. Eine Markierung antippen: Farbe ändern, Notiz, Löschen, Nachschlagen. ☰ oben listet alle
     Markierungen des Buchs, ein Tipp springt hin. Markierungen kommen mit in die Sicherung und den Drive-Abgleich.
 - **Speichern** legt das Wort mit Satz an (danach steht dort ein grünes „✓ Gespeichert“, oben kurz eine Meldung);
@@ -264,7 +276,12 @@ Mit einem kostenlosen Gemini-Key entfällt das Kopieren: **Einstellungen → Liv
 - Blättern: Pfeiltasten, Wischen oder die Pfeile am Rand. Bei PDFs schaltet ⇔ zwischen ganzer Seite und voller Breite um.
 - **Quiz**: Leertaste zeigt die Antwort, 1–3 bewerten (Falsch / Richtig, langsam / Richtig, schnell). Oben im Quiz
   wählst du, welche Kartentypen drankommen (EN → DE, DE → EN, Lückentext, auch mehrere); ein neu gewählter Typ
-  bekommt sofort Karten für alle gespeicherten Wörter und gilt auch für neue Wörter.
+  bekommt sofort Karten für alle gespeicherten Wörter und gilt auch für neue Wörter. Ist nichts mehr fällig, geht es mit
+  **Weiter üben** beliebig lange weiter, bis du **Beenden** tippst. Wie oft du ein Wort gewusst hast, steht auf der
+  Rückseite der Karte und im Wortdetail.
+- **Kacheln** (Umschalter „Karten | Kacheln“ oben im Quiz): Die Wörter einer Runde liegen als Kacheln da. Antippen dreht
+  eine um, Ziehen sortiert sie nach „Kenn ich nicht“ (zählt als Falsch) oder „Kenn ich“ (Richtig, schnell). „↶“ nimmt
+  zurück. Tastatur: Leertaste dreht um, `←` / `→` sortiert, Strg+Z nimmt zurück. Kacheln fragen nur Englisch → Deutsch.
 - **Quiz pro Buch**: oben im Quiz ein Buch wählen oder in der Bibliothek unter dem Buch auf „Quiz“ tippen.
   Abgefragt werden nur Wörter, die du in diesem Buch gespeichert hast. Der Lernstand bleibt pro Wort gemeinsam:
   Ein Wort aus zwei Büchern, das du über Buch A wiederholt hast, ist auch in Buch B erst später wieder dran.
@@ -279,6 +296,7 @@ npm run e2e                       # End-to-End gegen den Dev-Server (Playwright,
 npm run build && E2E_PREVIEW=1 npm run e2e   # dasselbe gegen den Produktions-Build, inkl. CSP- und Passwort-Test
 E2E_EDITION=public npm run e2e    # öffentliche Ausgabe (e2e/public.spec.ts), Dev-Server auf Port 5180
 npm run build:public && E2E_PREVIEW=1 E2E_EDITION=public npm run e2e   # dasselbe gegen dist-public/ (Port 4180)
+E2E_EDITION=website npm run e2e   # Website frisch mit Testadressen bauen und prüfen (Port 4181, braucht Quarto)
 npm run e2e:ipad                  # öffentliche Ausgabe in WebKit 18.5 und 26.0 wie auf dem iPad (braucht podman oder docker)
 ```
 
@@ -352,6 +370,7 @@ functions/api/translate.ts   Cloudflare Pages Function → server/translate.ts (
 scripts/build-dictionary.mjs Ding → public/dict/en-de/<shard>.json
 scripts/make-icons.mjs       images/*.svg → Logo-Pfade, Icons, Wasserzeichen
 src/brand/                   Logo-Komponenten (rund, Schriftzug, Blatt)
+src/library/                 Bibliothek, Import, Hinweise (Sicherung, Home-Bildschirm)
 src/reader/                  foliate-js einbinden, Wort/Satz unter dem Finger finden, Modi, Markierungen
 src/dict/                    Wörterbuch nachschlagen, komplett offline speichern
 src/lookup/                  Popup: Wörterbuch + DeepL, Speichern
@@ -361,7 +380,11 @@ src/translate/               DeepL-Client, offline gespeicherte Wörter nachübe
 src/drive/                   Google-Login, Drive-Client, Bücher laden, Lernstand abgleichen
 src/enrich/                  Prompt bauen, Claude-Antwort prüfen und übernehmen, optional Gemini
 src/quiz/                    FSRS-Planung und Quiz
+src/vocab/                   Vokabelliste, Sicherung und Zusammenführen
+src/settings/                Einstellungen
 src/db/                      Dexie-Schema und Datenzugriff
+public/compat/               fehlendes JavaScript für PDF.js auf älteren iPads und iPhones
+website/                     Website mit QR-Code (Quarto)
 ```
 
 ## Lizenz

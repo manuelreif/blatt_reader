@@ -19,7 +19,7 @@ nach Änderungen hier nachtragen.
   Farben selbst mit; Palette dort mitziehen.
 - **Zwei Ausgaben** (`src/edition.ts`, Anleitung und Begründungen in `docs/veroeffentlichen.md`): `private` (Besitzer,
   Passwort, Server-DeepL-Key, Drive-Ordnerabgleich) und `public` (alle, eigene Domain, eigene Keys pro Gerät,
-  Drive nur einzeln über Googles Auswahlfenster). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
+  Bücher aus Drive nur einzeln über Googles Auswahlfenster, Abgleich optional). Gebaut wird die öffentliche mit `vite build --mode public` (`npm run
   build:public`, Ausgabe `dist-public/`); `vite.config.ts` macht aus dem Modus per `define`
   `import.meta.env.VITE_EDITION` (für den Dev-Server geht auch `VITE_EDITION=public`). Der Code fragt nur
   `features` ab (`driveMode`, `serverDeeplKey`, `appTokenField`, `onboarding`, `passwordGate`), nie den Namen der
@@ -35,7 +35,7 @@ nach Änderungen hier nachtragen.
     öffentlichen Ausgabe `_routes.json` (`server/pagesConfig.ts`). Ohne `_routes.json` ruft Pages für *jede*
     Anfrage die Middleware auf, und jeder Aufruf zählt gegen 100.000 Function-Requests pro Tag (Free-Plan);
     statische Dateien sind dagegen kostenlos und unbegrenzt. Die private Ausgabe braucht die Middleware überall
-    (Passwort), die öffentliche nur für `/api/*` und Seiten, die der Server erzeugt. `_headers` setzt `nosniff`,
+    (Passwort), die öffentliche nur für `/api/*`. `_headers` setzt `nosniff`,
     `Referrer-Policy`, `Permissions-Policy` und `frame-ancestors 'self'` (geht nur als Header, nicht im
     CSP-`<meta>`; `'self'` lässt foliates `blob:`-Frames zu), privat dazu `X-Robots-Tag: noindex`. Pages wendet
     `_headers` nur auf statische Antworten an, nicht auf Antworten von Functions.
@@ -247,7 +247,8 @@ nach Änderungen hier nachtragen.
 - **Website** (`website/`, Plan und Pflege: `docs/website.md`): eigenes Quarto-Projekt neben der App, ausgeliefert
   unter `<domain>`, die App unter `app.<domain>`. `minimal: true` (kein Bootstrap), Aussehen ganz aus
   `assets/style.css`, Verhalten aus `assets/site.js` ohne Build-Schritt. Die Texte stehen in `index.qmd`, Klassen
-  der `:::`-Blöcke steuern das Aussehen; Demo-Wörter tragen ihre Bedeutungen als Attribute (`[word]{.w de=…}`), den
+  der `:::`-Blöcke steuern das Aussehen; das Gerät für den Installations-Reiter bestimmt
+  `visitorDevice` (`demo-lib.js`, iPad wie `isAppleTouch`); Demo-Wörter tragen ihre Bedeutungen als Attribute (`[word]{.w de=…}`), den
   Satz sucht `site.js` mit `Intl.Segmenter`. `prerender.ts` (Node, vor jedem Rendern) schreibt `_variables.yml`
   (App-Adresse aus `PUBLIC_APP_URL`, Wörterbuchgröße, Quellcode-Link) und `_generated/` (QR-Code aus `qr.ts`,
   Symbol, Screenshots, Schrift) und `_build/` (Kopfzeilen `meta.html`, `build.json`), alle gitignored: So steht
@@ -435,8 +436,8 @@ nach Änderungen hier nachtragen.
     beim späteren Einschalten mitzählt. Ein entferntes Buch lässt sich jederzeit wieder holen. Ein Buch genau → es
     öffnet sich; mit Abgleich startet danach `syncDrive()` (das Token ist frisch). Die CSP der
     öffentlichen Ausgabe erlaubt dafür `script-src https://apis.google.com` und `frame-src https://docs.google.com`
-    (`cspFor` in `vite.config.ts`), die private bleibt ohne. Einstellungen zeigen öffentlich nur eine Erklärung und
-    „Google-Zugriff auf diesem Gerät beenden“ (`revokeToken`). E2E: `e2e/public.spec.ts` ersetzt GIS und
+    (`cspFor` in `vite.config.ts`), die private bleibt ohne. Einstellungen zeigen öffentlich eine Erklärung,
+    den Abgleich (nächster Punkt) und ohne ihn „Google-Zugriff auf diesem Gerät beenden“ (`revokeToken`). E2E: `e2e/public.spec.ts` ersetzt GIS und
     `api.js` durch Attrappen (`window.__pick` bestimmt die Auswahl) und prüft Scope, Schlüssel, Projektnummer,
     Download mit Token und Import.
   - **Abgleich in der öffentlichen Ausgabe** (seit 14.12.2026): Mit `drive.file` sieht die App genau den Ordner

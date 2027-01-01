@@ -274,8 +274,8 @@ Die Texte beschreiben sorgfältig, was die App tut, sind aber keine Rechtsberatu
 
 ### 3.6 Google-Projekt für die öffentliche Ausgabe (vor Drive)
 
-Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (kommt mit Schritt 7 des Plans, siehe
-`docs/stand.md`). Das private Projekt bleibt unverändert. Menünamen der Google Cloud Console Stand 12/2026, sie
+Nur nötig, damit die öffentliche Ausgabe Google Drive anbieten kann (Auswahlfenster seit 12.12.2026, Abgleich seit
+14.12.2026). Das private Projekt bleibt unverändert. Menünamen der Google Cloud Console Stand 12/2026, sie
 ändern sich gelegentlich.
 
 1. **Projekt anlegen:** [console.cloud.google.com](https://console.cloud.google.com) → oben die Projektauswahl →
@@ -415,6 +415,7 @@ Hochgeladen wird mit `wrangler pages deploy <ordner> --project-name <name> --bra
 - Die Android-Checkliste in `docs/stand.md` auf der öffentlichen Adresse durchgehen, dazu: QR mit Kamera-App und
   Google Lens scannen → Assistent → installieren; Samsung Internet und Firefox (Android), falls vorhanden; Chrome
   oder Edge am Computer installieren.
+- Die iPad-Checkliste in `docs/stand.md` ebenso.
 - Mit einem frischen Browserprofil den Assistenten einmal ganz durchgehen und dabei **echte** Keys holen, genau so,
   wie die Anleitung in der App es beschreibt. Stimmen Links und Menünamen? Sonst `KeyHelp.tsx` anpassen.
 - Ohne Keys (nur Wörterbuch) und mit eigenem DeepL-Key übersetzen.

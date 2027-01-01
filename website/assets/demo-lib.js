@@ -121,3 +121,14 @@ export function createTwoFingerTap() {
     },
   }
 }
+
+/**
+ * Which install tab fits the visitor's device. An iPad usually calls itself a Mac; no Mac has a touch
+ * screen, that tells them apart (like isAppleTouch in the app, src/util/platform.ts).
+ * @param {{ userAgent: string, maxTouchPoints?: number }} nav
+ * @returns {'ios' | 'android' | 'desktop'}
+ */
+export function visitorDevice({ userAgent, maxTouchPoints = 0 }) {
+  if (/iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) return 'ios'
+  return /Android/.test(userAgent) ? 'android' : 'desktop'
+}

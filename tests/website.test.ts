@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { imprintFromEnv, repoWebUrl as appRepoWebUrl, websitePages, type SiteInfo } from '../server/pages.ts'
-import { createTwoFingerTap, nextMode, parseSenses, sentenceAround, splitAt } from '../website/assets/demo-lib.js'
+import { createTwoFingerTap, nextMode, parseSenses, sentenceAround, splitAt, visitorDevice } from '../website/assets/demo-lib.js'
 import { qrSvg } from '../website/qr.ts'
 import {
   appUrlFrom,
@@ -37,6 +37,20 @@ describe('website: app address', () => {
   })
   it('reads the repository address with the function of the app', () => {
     expect(repoWebUrl).toBe(appRepoWebUrl)
+  })
+})
+
+describe('website: install tab for the device', () => {
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+  it('knows an iPad that calls itself a Mac by its touch screen', () => {
+    expect(visitorDevice({ userAgent: MAC, maxTouchPoints: 5 })).toBe('ios')
+    expect(visitorDevice({ userAgent: MAC, maxTouchPoints: 0 })).toBe('desktop')
+    expect(visitorDevice({ userAgent: MAC })).toBe('desktop')
+  })
+  it('knows iPhone, Android and computers', () => {
+    expect(visitorDevice({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', maxTouchPoints: 5 })).toBe('ios')
+    expect(visitorDevice({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)', maxTouchPoints: 5 })).toBe('android')
+    expect(visitorDevice({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 10 })).toBe('desktop')
   })
 })
 

@@ -110,7 +110,7 @@ in der Leiste über dem Buch den Modus-Knopf und die Tasten **l** (Lesen), **u**
 
 ::: note
 Die Bedeutungen dieser Vorschau sind von Hand geschrieben. In der App kommen sie aus dem Offline-Wörterbuch und,
-wenn du willst, von DeepL.
+wenn du willst, von DeepL oder Gemini.
 :::
 :::
 
@@ -161,7 +161,7 @@ Wörter um und ziehst sie zu „Kenn ich“ oder „Kenn ich nicht“.
 
 ::: {.tile icon="book"}
 ### EPUB und PDF
-Deine eigenen Bücher. Sie bleiben auf deinem Gerät, nichts wird hochgeladen.
+Deine eigenen Bücher, vom Gerät geöffnet oder aus deinem Google Drive geholt. Die App lädt sie nirgends hoch.
 :::
 
 ::: {.tile icon="translate"}
@@ -171,23 +171,26 @@ Deine eigenen Bücher. Sie bleiben auf deinem Gerät, nichts wird hochgeladen.
 
 ::: {.tile icon="lines"}
 ### DeepL im Satz
-Übersetzt das Wort so, wie es im Satz gemeint ist. Freiwillig, mit deinem eigenen kostenlosen Key.
+Übersetzt das Wort so, wie es im Satz gemeint ist. Freiwillig, mit deinem eigenen kostenlosen Key. Ohne DeepL-Key
+kann das auch Gemini.
 :::
 
 ::: {.tile icon="pen"}
 ### Markierungen
-Im Modus Markieren Textstellen in vier Farben hervorheben, mit Notizen versehen und pro Buch wiederfinden.
+Im Modus Markieren Textstellen in vier Farben hervorheben, mit Notizen versehen und pro Buch wiederfinden. Auf Wunsch
+unterstreicht die App deine gespeicherten Wörter im Text.
 :::
 
 ::: {.tile icon="spark"}
 ### Erklärungen per KI
-Erklärung, Beispielsatz und Lautschrift: per Kopieren und Einfügen mit Claude oder ChatGPT, oder direkt mit deinem
+Erklärung, Beispielsätze und Lautschrift: per Kopieren und Einfügen mit Claude oder ChatGPT, oder direkt mit deinem
 kostenlosen Gemini-Key.
 :::
 
 ::: {.tile icon="offline"}
 ### Funktioniert offline
-Einmal geöffnet, läuft die App auch ohne Netz. Nur DeepL und Gemini brauchen eine Internetverbindung.
+Einmal geöffnet, läuft die App auch ohne Netz. Speichere dafür das Wörterbuch ganz auf dem Gerät. Nur DeepL, Gemini
+und Google Drive brauchen eine Internetverbindung.
 :::
 
 ::: {.tile icon="moon"}
@@ -226,7 +229,9 @@ Jede Zeile ist öffentlich einsehbar. [Zum Quellcode]({{< var source_url >}})
 
 ::: hint
 Nur was du selbst einschaltest, verlässt dein Gerät: Mit einem DeepL- oder Gemini-Key gehen die Sätze, die du
-übersetzen oder erklären lässt, an diesen Dienst.
+übersetzen oder erklären lässt, an diesen Dienst. Mit dem Abgleich über Google Drive liegen Wörter, Lernstand,
+Markierungen und Lesefortschritt auch in deinem eigenen Drive, zusammen mit der Liste der Bücher, die du von dort
+geholt hast. Mehr dazu in der [Datenschutzerklärung](/datenschutz/).
 :::
 :::
 
@@ -251,11 +256,13 @@ Der Blatt-Reader läuft im Browser. Installiert bekommt er ein eigenes Symbol un
 3. Kein Symbol? Im Browsermenü unter „Apps“ bzw. „Streamen, speichern und teilen“.
 :::
 
-::: {.tab label="iPhone" device="ios"}
-1. Öffne [{{< var app_host >}}]({{< var app_url >}}) in Safari.
-2. Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.
+::: {.tab label="iPad, iPhone" device="ios"}
+1. Öffne [{{< var app_host >}}]({{< var app_url >}}) in Safari oder Chrome.
+2. Tippe auf das Teilen-Symbol (manchmal unter „⋯“), dann auf „Zum Home-Bildschirm“ und „Hinzufügen“.
+3. Starte die App ab jetzt über das neue Symbol.
 
-Am iPhone ist der Blatt-Reader noch nicht getestet.
+Mach das am besten, bevor du Bücher lädst: Im Browser können iPad und iPhone deine Bücher und Wörter löschen, wenn du
+eine Woche nicht hier warst. Am Home-Bildschirm bleiben sie, die App beginnt dort aber mit leerem Speicher.
 :::
 :::
 :::
@@ -272,21 +279,23 @@ Nichts. Der Blatt-Reader ist kostenlos, ohne Werbung und ohne Abo. Auch die frei
 Gemini bieten kostenlose Zugänge an.
 
 ### Brauche ich DeepL?
-Nein. Das Offline-Wörterbuch funktioniert immer. DeepL ergänzt eine Übersetzung, die den ganzen Satz berücksichtigt,
-wenn du einen eigenen kostenlosen Key einträgst. Die App erklärt dir, wie du ihn bekommst.
+Nein. Das Offline-Wörterbuch funktioniert ohne Key. DeepL ergänzt eine Übersetzung, die den ganzen Satz berücksichtigt,
+wenn du einen eigenen kostenlosen Key einträgst. Mit einem kostenlosen Gemini-Key geht das auch ohne DeepL. Die App
+erklärt dir, wie du die Keys bekommst.
 
 ### Wo liegen meine Bücher?
-Im Speicher deines Browsers, auf deinem Gerät. Bücher, Wörter und Lernstand werden auf keinen Server geladen.
+Im Speicher deines Browsers, auf deinem Gerät. Auf einem Server der App wird davon nichts gespeichert. Nur
+wenn du den Abgleich über Google Drive einschaltest, liegen Wörter, Lernstand, Markierungen und
+Lesefortschritt auch in deinem eigenen Drive.
 
 ### Welche Sprachen werden unterstützt?
 Englische Bücher mit Übersetzungen und Erklärungen auf Deutsch. 
 Natürlich kann man jedes beliebige Buch in jeder beliebigen Sprache lesen.
 Verwende dazu den Lesemodus!
 
-### Ist das iPhone unterstützt?
-Der Blatt-Reader läuft im Browser und sollte auch in Safari funktionieren. 
-Gebaut ist er für Android und den
-Computer, am iPhone ist er noch nicht getestet.
+### Geht das auch am iPad und iPhone?
+Ja, der Blatt-Reader ist auch dafür angepasst. Gründlich getestet ist er auf echten Geräten dort aber noch nicht.
+Leg ihn gleich am Anfang [auf den Home-Bildschirm](#installieren), damit deine Bücher erhalten bleiben.
 
 ### Wie sichere ich meine Daten?
 In den Einstellungen unter „Sicherung herunterladen“ speicherst du Wörter, 
@@ -294,7 +303,8 @@ Lernstand und Markierungen als Datei. Auf
 einem anderen Gerät spielst du sie mit „Sicherung einspielen“ wieder ein. 
 Die App erinnert dich regelmäßig daran.
 Bequemer geht es mit Google Drive: Schaltest du in den Einstellungen den Abgleich ein,
-bleiben Wörter, Lernstand und Lesefortschritt auf allen deinen Geräten gleich.
+bleiben Wörter, Lernstand, Markierungen und Lesefortschritt auf allen deinen Geräten gleich. 
+Bücher, die du aus Google Drive geholt hast, kommen auch auf die anderen Geräte.
 :::
 :::
 

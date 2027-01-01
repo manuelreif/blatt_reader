@@ -3,7 +3,13 @@
 Was fertig ist, was echt (nicht nur simuliert) geprüft wurde, was offen ist. Gefundene Fehler hier ergänzen,
 erledigte Punkte nach oben in den Stand übernehmen.
 
-## Stand (31.12.2026)
+## Stand (01.01.2027)
+
+**Website und Doku auf den aktuellen Stand gebracht (01.01.2027, noch nicht deployt):** Die Website nennt jetzt Google
+Drive (Bücher holen, Abgleich, was dabei im eigenen Drive liegt), Gemini als Übersetzer ohne DeepL, das Unterstreichen
+gespeicherter Wörter sowie iPad und iPhone mit dem Weg über den Home-Bildschirm. Behoben: Ein iPad, das sich als Mac
+ausgibt (Standard in Safari), bekam beim Installieren den Reiter „Computer“. README, `docs/website.md`,
+`docs/veroeffentlichen.md` und `docs/architektur.md` nachgezogen.
 
 **Behoben (31.12.2026, am Gerät noch zu bestätigen):** „Aus Google Drive“ endete in Googles Auswahlfenster mit einer Meldung über einen ungültigen
 API-Schlüssel. Ursache laut Googles Anleitung: Bei einem auf Websites eingeschränkten Schlüssel muss neben der App-Adresse auch
@@ -341,7 +347,7 @@ Gefundene Fehler hier ergänzen, erledigte Punkte nach oben in den Stand überne
       Hängt es, `accounts.google.com` direkt öffnen: Geht auch das nicht, sperrt die Schule Google
 - [ ] Flugmodus: App startet vom Home-Bildschirm, Buch lesbar
 
-Danach „noch nicht getestet“ streichen: `src/pwa/InstallButton.tsx`, `website/index.qmd`.
+Danach „noch nicht (gründlich) getestet“ streichen: `src/pwa/InstallButton.tsx`, `website/index.qmd`, `README.md`.
 
 **Offen aus dem Paper-Test (24.11.2026):**
 - ~~Grundform: Adverb auf -ly wird zum Adjektiv, „jointly“ → „joint“ (Wörterbuch dann „ausfugen“);

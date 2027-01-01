@@ -222,6 +222,22 @@ test.describe('computer', () => {
   })
 })
 
+test.describe('iPad', () => {
+  // Safari on the iPad asks for the computer version of a page: it calls itself a Mac
+  test.use({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+  })
+
+  test('chooses the install tab for iPad and iPhone', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }))
+    await page.goto('/')
+    await expect(page.getByRole('tab', { selected: true })).toHaveText('iPad, iPhone')
+    await expect(page.getByRole('tabpanel')).toContainText('Zum Home-Bildschirm')
+  })
+})
+
 test.describe('phone', () => {
   test.use(PHONE)
 

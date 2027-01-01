@@ -1,7 +1,7 @@
 // Behaviour of the website (index.qmd): the "Probier's aus" demo, the install tabs and the questions.
 // Plain JavaScript, no build step: Quarto copies this folder as it is. Without JavaScript the page still
 // shows everything (words underlined, all tabs and answers open).
-import { createTwoFingerTap, nextMode, parseSenses, sentenceAround, splitAt } from './demo-lib.js'
+import { createTwoFingerTap, nextMode, parseSenses, sentenceAround, splitAt, visitorDevice } from './demo-lib.js'
 
 /**
  * Small DOM helper: text only, never HTML strings.
@@ -329,8 +329,7 @@ function setupTabs() {
     })
   })
   // start with the visitor's device
-  const ua = navigator.userAgent
-  const device = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : 'desktop'
+  const device = visitorDevice(navigator)
   select(Math.max(0, panels.findIndex(p => p.dataset.device === device)))
 }
 
