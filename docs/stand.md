@@ -11,8 +11,8 @@ gespeichertes Wort zieht mit. Neue Einstellung „Bevorzugter Übersetzer“ (St
 übersetzt; ist dessen Kontingent leer, springt der andere ein, jetzt in beide Richtungen. Datenschutztexte ergänzt.
 - Behoben: „DeepL testen“ meldete bei leerem DeepL-Kontingent „OK“, wenn Gemini eingesprungen war.
 - Geprüft: Typen, Unit, E2E Dev beider Ausgaben, Website-E2E, `npm run e2e:ipad -- 18.5`; Screenshots 400 px hell und dunkel (beide Popups
-  vor, während und nach dem Umschalten und mit leerem Kontingent, Einstellungen). DeepL und Gemini waren dabei nachgestellt. Vor
-  dem Deploy fehlt noch der Lauf gegen den fertigen Build.
+  vor, während und nach dem Umschalten und mit leerem Kontingent, Einstellungen). Gegen den fertigen Build: beide
+  Ausgaben, dazu der neue Gemini-Test, `npm run e2e:ipad` in WebKit 18.5 und 26.0. DeepL und Gemini waren überall nachgestellt.
 - **Noch offen:** mit echtem Gemini-Key: „bank“ am Fluss → „Ufer“, „grabbed“ → Vergangenheit, Antwortzeit am Handy.
 - **Dabei gefunden, auch vorher schon so, offen:** Öffnet man ein EPUB ein zweites Mal, ohne die App neu zu laden (Buch → Einstellungen →
   zurück), meldet der Browser danach dauernd „ResizeObserver loop“, 60-mal pro Sekunde. Das Layout rechnet dann wohl in jedem
