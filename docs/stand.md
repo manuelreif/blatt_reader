@@ -46,7 +46,7 @@ Cloud Console, kein Fehler im Code).
 sie aus Google Drive zurück: beim Abgleich von selbst oder im Reader mit „Aus Google Drive neu laden“. Die Bibliothek zeigt
 „Datei fehlt“. Anlass: Am Android-Tablet war ein Buch nach einem Absturz nicht mehr lesbar (`docs/architektur.md`, „Verlorene
 Buchdatei“). Geprüft: Unit; E2E Dev beider Ausgaben, privater Build (auch ohne Netz nach Neustart); `npm run e2e:ipad` in WebKit 18.5 und 26.0.
-Am Tablet noch zu prüfen: Buch öffnen → Knopf → gleiche Stelle → Flugmodus → Buch noch einmal öffnen.
+Am Tablet bestätigt (01.01.2027): Das Buch geht wieder auf. Noch offen: dort im Flugmodus öffnen.
 
 **Behoben (deployt 31.12.2026):** Markieren in PDFs am iPad. Erster Test am Gerät (31.12.2026, Chrome):
 PDFs öffnen sich, aber Anfang und Ende der Auswahl saßen teils weit neben dem Wort. Vermutliche Ursache: Chrome passt die
