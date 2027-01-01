@@ -5,11 +5,20 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
-**Website und Doku auf den aktuellen Stand gebracht (01.01.2027, noch nicht deployt):** Die Website nennt jetzt Google
+**Website und Doku auf den aktuellen Stand gebracht (Website deployt 01.01.2027):** Die Website nennt jetzt Google
 Drive (Bücher holen, Abgleich, was dabei im eigenen Drive liegt), Gemini als Übersetzer ohne DeepL, das Unterstreichen
 gespeicherter Wörter sowie iPad und iPhone mit dem Weg über den Home-Bildschirm. Behoben: Ein iPad, das sich als Mac
 ausgibt (Standard in Safari), bekam beim Installieren den Reiter „Computer“. README, `docs/website.md`,
-`docs/veroeffentlichen.md` und `docs/architektur.md` nachgezogen.
+`docs/veroeffentlichen.md` und `docs/architektur.md` nachgezogen. Geprüft: Unit, E2E Dev beider Ausgaben, Website-E2E,
+Live-Seite gleich dem Build. Am echten iPad noch nicht geprüft.
+
+**Gefunden (01.01.2027, offen):** `wrangler pages deploy` lädt aus dem Repo-Ordner auch bei der Website `functions/` mit hoch.
+Dort läuft darum bei jeder Anfrage die Middleware (zählt gegen die 100.000 Function-Aufrufe am Tag, die sich alle Projekte
+teilen), und `/api/translate` antwortet (ohne Key, 503). Keine Secrets betroffen. Abhilfe: Website ohne `functions/`
+hochladen (z. B. `wrangler` aus einem anderen Ordner starten) oder ein `_routes.json` mitgeben.
+
+**Gefunden (01.01.2027, offen):** Der Laufzeit-Test „is fast enough for a long chapter“ (`tests/vocab-marks.test.ts`, Grenze
+150 ms) fällt im vollen Unit-Lauf manchmal durch, einzeln nicht.
 
 **Behoben (31.12.2026, am Gerät noch zu bestätigen):** „Aus Google Drive“ endete in Googles Auswahlfenster mit einer Meldung über einen ungültigen
 API-Schlüssel. Ursache laut Googles Anleitung: Bei einem auf Websites eingeschränkten Schlüssel muss neben der App-Adresse auch
