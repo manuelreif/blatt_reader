@@ -97,6 +97,21 @@ function preparePdf(): Promise<void> {
   return pdfReady
 }
 
+/**
+ * Closes the book view and takes it out of the page. Call it while the view is still in there: foliate stops
+ * watching the book text only if the text's iframe still has its document (ReaderView's layout effect).
+ * Left while it opens, before the first page is there, foliate's paginator throws; in an effect's cleanup
+ * that error would take the whole app down to a blank page.
+ */
+export function closeView(view: Pick<FoliateView, 'close' | 'remove'>) {
+  try {
+    view.close()
+  } catch (e) {
+    console.warn('closing the book view', e)
+  }
+  view.remove()
+}
+
 /** foliate metadata values can be strings, language maps or contributor objects. */
 export function metaString(x: unknown): string {
   if (!x) return ''

@@ -412,6 +412,13 @@ nach Änderungen hier nachtragen.
   gemountet). `sheetPlacement` (`src/util/visualViewport.ts`, mit `layoutBox`) setzt sie nach oben (`sheets-top`, der
   Toast dann nach unten), wenn der Bereich in der unteren Hälfte des sichtbaren Teils liegt. `--sheet-room` begrenzt ihre
   Höhe auf den Platz bis zum Text (30–55 %, nur unter 1100 px Breite).
+- **Buch schließen** (`closeView` in `src/reader/foliate.ts`, seit 01.01.2027): Der Effekt in `ReaderView`, der das Buch öffnet, ist ein
+  `useLayoutEffect`, und zwar wegen seines Aufräumens. Das läuft, solange das Buch noch in der Seite steht; bei `useEffect` hat
+  React es da schon entfernt. foliates `View.destroy()` meldet seinen `ResizeObserver` nur ab, wenn der iframe noch sein Dokument
+  hat (`if (this.document)`). Blieb er hängen, meldete Chrome in jedem Bild „ResizeObserver loop“, bis zum Neuladen der App.
+  foliate beobachtet zusätzlich seinen Rahmen und meldet ihn nie richtig ab (`observe(#container)`, `unobserve(this)`); das ist
+  gemessen harmlos. `closeView` fängt außerdem Fehler aus `close()` ab: Vor der ersten Seite hat der Paginator noch keine View und
+  wirft, und ein Fehler im Aufräumen eines Effekts nimmt in React die ganze App mit (weiße Seite).
 - **Markierungen** (`src/reader/highlights.ts`, Tabelle `highlights`): verankert über Offsets im Text von
   `buildBlockText(doc.body)` der Sektion (PDF: Seite) plus `text`; passt der Text nicht mehr, gilt das nächste
   Vorkommen. `cfi` nur zum Hinspringen. Gezeichnet mit der CSS Custom Highlight API (`vr-hl-<farbe>`,

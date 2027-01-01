@@ -66,6 +66,26 @@ export const selectParagraph = (frame: Frame, id: string) =>
     document.getSelection()!.addRange(r)
   }, id)
 
+/**
+ * "ResizeObserver loop" errors within a moment. A closed book whose observer was left behind reports one
+ * every frame, for as long as the app runs (src/reader/ReaderView.tsx).
+ */
+export const observerErrors = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>(done => {
+        let n = 0
+        const count = (e: ErrorEvent) => {
+          if (e.message.includes('ResizeObserver')) n++
+        }
+        addEventListener('error', count)
+        setTimeout(() => {
+          removeEventListener('error', count)
+          done(n)
+        }, 400)
+      }),
+  )
+
 /** How many ranges the CSS highlight `name` has in the book frame (0 if none). */
 export const highlightSize = (frame: Frame, name: string) =>
   frame.evaluate(n => (CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get(n)?.size ?? 0, name)

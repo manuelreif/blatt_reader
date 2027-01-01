@@ -5,6 +5,17 @@ erledigte Punkte nach oben in den Stand übernehmen.
 
 ## Stand (01.01.2027)
 
+**Behoben (Branch `epub-aufraeumen`, 01.01.2027, nicht deployt):** zwei Fehler beim Verlassen eines EPUBs, beide schon länger da.
+- **Weiße Seite:** Wer ein EPUB verließ, während es noch aufging (vor der ersten Seite), bekam eine leere App, bis er neu lud. foliate
+  wirft in diesem Moment beim Schließen einen Fehler, und der riss die ganze Oberfläche mit. Nachgestellt: vorher 68 von 69
+  Versuchen weiß, jetzt 0 von 120.
+- **Leerlauf:** Nach dem ersten Schließen eines EPUBs war Chrome in jedem Bild beschäftigt („ResizeObserver loop“, 60-mal pro
+  Sekunde), auch in Bibliothek und Quiz, bis zum Neuladen: rund 20 bis 25 statt 1 bis 3 ms Rechenzeit pro Sekunde. Das Layout wurde dabei
+  nicht neu berechnet, und Speicher ging keiner verloren. PDFs und WebKit 18.5 (iPad) waren nicht betroffen.
+- Ursache und Lösung: `docs/architektur.md`, „Buch schließen“.
+- Geprüft: Typen, Unit, E2E beider Ausgaben (Dev und fertiger Build), `npm run e2e:ipad` gegen den Build in WebKit 18.5 und 26.0. Der
+  neue Test für den Leerlauf ist ohne die Korrektur rot. **Nicht geprüft:** an echten Geräten.
+
 **Neu (Apps und Website deployt 01.01.2027):** Gemini ist neben DeepL wählbar. Sind beide eingerichtet, zeigen Wort- und
 Satz-Popup „+ DeepL“ und „+ Gemini“; hat man beide abgerufen, wechselt ein Tippen zwischen ihnen, ohne neue Anfrage. Ein
 gespeichertes Wort zieht mit. Neue Einstellung „Bevorzugter Übersetzer“ (Standard DeepL) für alles, was die App von selbst
@@ -15,9 +26,6 @@ gespeichertes Wort zieht mit. Neue Einstellung „Bevorzugter Übersetzer“ (St
   Ausgaben, dazu der neue Gemini-Test, `npm run e2e:ipad` in WebKit 18.5 und 26.0. DeepL und Gemini waren überall nachgestellt.
   Öffentliche App, Website und Datenschutzseiten live gleich dem Build.
 - **Noch offen:** mit echtem Gemini-Key: „bank“ am Fluss → „Ufer“, „grabbed“ → Vergangenheit, Antwortzeit am Handy.
-- **Dabei gefunden, auch vorher schon so, offen:** Öffnet man ein EPUB ein zweites Mal, ohne die App neu zu laden (Buch → Einstellungen →
-  zurück), meldet der Browser danach dauernd „ResizeObserver loop“, 60-mal pro Sekunde. Das Layout rechnet dann wohl in jedem
-  Bild neu (Akku?). Gemessen im Dev-Server in Chromium bei 400 und 1280 px; Ursache nicht gesucht.
 
 **Tests verschlankt (01.01.2027, nur Tests und Doku, kein Deploy nötig):** Ein voller Durchgang sind 79 statt 152 E2E-Läufe
 (rund 3½ statt gut 6 Minuten ohne Bauen), Unit 390 statt 417. Gegen den fertigen Build laufen nur noch die Tests für das,

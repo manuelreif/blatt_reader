@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createEmptyCard } from 'ts-fsrs'
 import { E2E_PASSWORD } from '../playwright.config'
 import { FakeDrive } from '../tests/fake-drive'
-import { bookFrame, clickWord, fixture, handleOffsets, HANDLES_AT_TEXT, highlightSize, selectParagraph, wordPoint } from './helpers'
+import { bookFrame, clickWord, fixture, handleOffsets, HANDLES_AT_TEXT, highlightSize, observerErrors, selectParagraph, wordPoint } from './helpers'
 
 const TRANSLATIONS: Record<string, string> = { estimator: 'Schätzer', statistical: 'statistisch', bank: 'Ufer' }
 
@@ -58,6 +58,7 @@ test('EPUB: tap a word, save it, enrich it with a pasted answer and review it', 
   // vocabulary list and detail
   await page.goto('/#/vocab')
   await expect(page.getByTestId('term-list')).toContainText('estimator')
+  expect(await observerErrors(page)).toBe(0) // nothing of the closed book goes on working
   await page.getByTestId('term-list').getByText('estimator').click()
   await expect(page.getByTestId('term-detail')).toContainText('The unbiased estimator was surprisingly reliable.')
 

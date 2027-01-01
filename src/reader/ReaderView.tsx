@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Emblem } from '../brand/Logo'
 import { db, STATUS_KNOWN, type Book, type Highlight, type HighlightColor } from '../db/schema'
 import { getBook, saveReadingState } from '../db/repo'
@@ -13,7 +13,7 @@ import type { LookupTarget } from '../lookup/lookupService'
 import { href } from '../router'
 import { getSettings, setSetting, useSettings } from '../settings/settings'
 import { layoutBox, sheetPlacement, trackVisualViewport } from '../util/visualViewport'
-import { flattenToc, loadFoliate, type FoliateView, type RelocateDetail } from './foliate'
+import { closeView, flattenToc, loadFoliate, type FoliateView, type RelocateDetail } from './foliate'
 import { guardPdfLayers } from './pdfLayers'
 import { HighlightList } from './HighlightList'
 import { addHighlight, bookHighlights, drawnRange, highlightAt, paintHighlights } from './highlights'
@@ -208,7 +208,10 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
     setPassage(null)
   }
 
-  useEffect(() => {
+  // A layout effect for its cleanup: that runs while the book is still in the page. A passive effect cleans up
+  // after React took it out; then foliate left its ResizeObserver behind, and Chrome was busy with it ("ResizeObserver
+  // loop" in every frame) until the app was loaded anew.
+  useLayoutEffect(() => {
     let cancelled = false
     let view: FoliateView | null = null
     let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -413,8 +416,7 @@ export function ReaderView({ bookId, cfi }: { bookId: string; cfi?: string }) {
       cancelled = true
       clearTimeout(saveTimer)
       removeEventListener('keydown', onKey)
-      view?.close()
-      view?.remove()
+      if (view) closeView(view)
       viewRef.current = null
       docs.current.clear()
     }

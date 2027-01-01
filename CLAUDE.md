@@ -130,6 +130,8 @@ Vite 8 + React 19 + TS (strict), Hash-Router `src/router.ts`, keine UI-Bibliothe
   **ungebündelt** geladen (PDF-Adapter holt PDF.js über `import.meta.url`). Nur über `loadFoliate()` in
   `src/reader/foliate.ts` mit **absoluter URL** laden; relativ hängt Vite `?import` an → 500. Nie aus `src/`
   importieren. foliate-js selbst nicht ändern.
+- **Buch nur über `closeView` schließen**, und solange es noch in der Seite steht: Der öffnende Effekt in `ReaderView` bleibt
+  ein `useLayoutEffect`, sonst läuft foliates `ResizeObserver` nach dem Schließen in jedem Bild weiter (`docs/architektur.md`).
 - **foliate stapelt PDF-Textlayer** (`render()` leert die Layer nie und läuft parallel): `guardPdfLayers`
   (`src/reader/pdfLayers.ts`) serialisiert und leert. Nicht entfernen.
 - **Zeilen in `books` nie neu schreiben** (`update`/`put`), außer um die Datei zu ersetzen: WebKit (iPad, iPhone) verliert
